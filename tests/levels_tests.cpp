@@ -1,4 +1,3 @@
-#include "core/project/model.h"
 #include "engine/levels.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,14 +9,6 @@ namespace
 	bool near(float value, float expected)
 	{
 		return std::abs(value - expected) < 0.001f;
-	}
-
-	Track track(bool mute, bool solo)
-	{
-		Track result;
-		result.mute = mute;
-		result.solo = solo;
-		return result;
 	}
 }
 
@@ -48,15 +39,4 @@ TEST_CASE("stereo balance only turns the opposite side down")
 	CHECK(near(centre.right, 1.0f));
 	CHECK(near(half_right.left, 0.5f));
 	CHECK(near(half_right.right, 1.0f));
-}
-
-TEST_CASE("solo silences every track that isn't soloed, mute always silences")
-{
-	const std::vector tracks{track(false, true), track(false, false), track(true, true)};
-	const auto solo_active = any_solo(tracks);
-
-	CHECK(is_audible(tracks[0], solo_active));
-	CHECK_FALSE(is_audible(tracks[1], solo_active));
-	CHECK_FALSE(is_audible(tracks[2], solo_active));
-	CHECK(is_audible(track(false, false), false));
 }

@@ -89,13 +89,23 @@ void Edit::record(Operation operation)
 
 TrackId Edit::add_track(Track track, size_t position)
 {
+	return insert_track(&Project::tracks, std::move(track), position);
+}
+
+TrackId Edit::add_bus(Track bus)
+{
+	return insert_track(&Project::buses, std::move(bus), current_project().buses.size());
+}
+
+TrackId Edit::insert_track(std::vector<Track> Project::* list, Track track, size_t position)
+{
 	track.id = current_project().allocate_track_id();
 	const auto id = track.id;
-	position = std::min(position, current_project().tracks.size());
+	position = std::min(position, (current_project().*list).size());
 
 	record({
-		[track, position](Project& target) { target.tracks.insert(target.tracks.begin() + (std::ptrdiff_t) position, track); },
-		[id](Project& target) { target.tracks.erase(target.tracks.begin() + target.index_of(id)); },
+		[list, track, position](Project& target) { (target.*list).insert((target.*list).begin() + (std::ptrdiff_t) position, track); },
+		[list, id](Project& target) { std::erase_if(target.*list, [id](const Track& existing) { return existing.id == id; }); },
 	});
 
 	return id;
@@ -103,16 +113,18 @@ TrackId Edit::add_track(Track track, size_t position)
 
 void Edit::remove_track(TrackId id)
 {
-	const auto index = current_project().index_of(id);
+	const auto list = current_project().is_bus(id) ? &Project::buses : &Project::tracks;
+	const auto& existing_tracks = current_project().*list;
+	const auto found = std::ranges::find(existing_tracks, id, &Track::id);
 
-	if (index == Project::NOT_FOUND)
+	if (found == existing_tracks.end())
 		return;
 
-	const auto removed = current_project().tracks[(size_t) index];
+	const auto position = found - existing_tracks.begin();
 
 	record({
-		[id](Project& target) { target.tracks.erase(target.tracks.begin() + target.index_of(id)); },
-		[removed, index](Project& target) { target.tracks.insert(target.tracks.begin() + index, removed); },
+		[list, id](Project& target) { std::erase_if(target.*list, [id](const Track& existing) { return existing.id == id; }); },
+		[list, removed = *found, position](Project& target) { (target.*list).insert((target.*list).begin() + position, removed); },
 	});
 }
 

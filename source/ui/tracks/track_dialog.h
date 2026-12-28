@@ -29,7 +29,6 @@ private:
 	void show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input);
 	void list_inputs(TrackInput preferred);
 	void confirm();
-	juce::StringArray device_input_names() const;
 	TrackChannels chosen_channels() const;
 	TrackInput chosen_input() const;
 
@@ -40,6 +39,6 @@ private:
 	juce::ComboBox input;
 	juce::TextButton cancel_button{"Cancel"};
 	juce::TextButton confirm_button;
-	std::vector<TrackInput> input_choices;
+	std::vector<TrackInput> choices;
 	std::array<Row, 3> rows;
 };

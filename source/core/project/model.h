@@ -84,6 +84,17 @@ struct Plugin
 	juce::MemoryBlock state;
 };
 
+inline constexpr TrackId MASTER_TRACK{-1};
+
+struct Send
+{
+	TrackId bus;
+	float level_db = 0.0f;
+	bool pre_fader = false;
+
+	bool operator==(const Send&) const = default;
+};
+
 struct Track
 {
 	TrackId id;
@@ -100,16 +111,14 @@ struct Track
 	float pan = 0.0f;
 	std::vector<Clip> clips;
 	std::vector<Plugin> plugins;
+	TrackId output = MASTER_TRACK;
+	std::vector<Send> sends;
 };
-
-inline constexpr TrackId MASTER_TRACK{-1};
 
 Track master_track();
 int channel_count(TrackChannels channels);
 juce::String describe_channels(TrackChannels channels);
 juce::String describe_input(const TrackInput& input, TrackChannels channels);
-bool any_solo(const std::vector<Track>& tracks);
-bool is_audible(const Track& track, bool solo_active);
 
 struct LoopRange
 {
@@ -127,6 +136,7 @@ struct Project
 	Track* find_track(TrackId id);
 	const Track* find_track(TrackId id) const;
 	int index_of(TrackId id) const;
+	bool is_bus(TrackId id) const;
 	Clip* find_clip(ClipId id);
 	const Clip* find_clip(ClipId id) const;
 	Track* find_track_of(ClipId id);
@@ -149,6 +159,7 @@ struct Project
 	Grid grid;
 	float master_volume_db = 0.0f;
 	std::vector<Track> tracks;
+	std::vector<Track> buses;
 	Track master = master_track();
 	int next_id = 1;
 	int revision = 0;

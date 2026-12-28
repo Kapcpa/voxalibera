@@ -2,6 +2,7 @@
 
 #include "core/clipboard.h"
 #include "core/project/model.h"
+#include "core/project/routing.h"
 #include "core/project/takes.h"
 
 #include <algorithm>
@@ -11,6 +12,7 @@
 namespace
 {
 	constexpr auto DEFAULT_NAME = "Audio";
+	constexpr auto DEFAULT_BUS_NAME = "Bus";
 	constexpr float MIN_VOLUME_DB = -60.0f;
 	constexpr float MAX_VOLUME_DB = 6.0f;
 	constexpr float MIN_GAIN_DB = -48.0f;
@@ -78,6 +80,39 @@ void TrackEditor::change_settings(TrackId id, const TrackSettings& settings)
 	edit.set(id, &Track::input, settings.input);
 }
 
+Track TrackEditor::new_bus() const
+{
+	Track bus;
+	bus.name = juce::String(DEFAULT_BUS_NAME) + " " + juce::String(project.buses.size() + 1);
+	bus.channels = TrackChannels::stereo;
+	bus.input = {TrackInput::NONE};
+	bus.colour = TRACK_COLOURS[(size_t) project.next_id % TRACK_COLOURS.size()].argb;
+	return bus;
+}
+
+TrackId TrackEditor::add_bus()
+{
+	const auto id = edits.begin("Add Bus").add_bus(new_bus());
+	selection.select_only(id);
+	return id;
+}
+
+void TrackEditor::detach_bus(Edit& edit, const Track& bus)
+{
+	const auto id = bus.id;
+	const auto next_output = bus.output;
+
+	for (const auto* track : std::as_const(project).chain_owners()) {
+		if (track->output == id)
+			edit.set(track->id, &Track::output, next_output);
+
+		auto sends = track->sends;
+
+		if (std::erase_if(sends, [id](const Send& send) { return send.bus == id; }) > 0)
+			edit.set(track->id, &Track::sends, sends);
+	}
+}
+
 void TrackEditor::remove_selected()
 {
 	if (selection.tracks.empty())
@@ -85,8 +120,12 @@ void TrackEditor::remove_selected()
 
 	auto edit = edits.begin(selection.tracks.size() == 1 ? "Delete Track" : "Delete Tracks");
 
-	for (const auto id : selection.tracks)
+	for (const auto id : selection.tracks) {
+		if (project.is_bus(id))
+			detach_bus(edit, *project.find_track(id));
+
 		edit.remove_track(id);
+	}
 
 	selection.clear();
 }
@@ -148,6 +187,107 @@ void TrackEditor::set_pan(TrackId id, float pan)
 	edits.begin("Track Pan", "pan:" + juce::String(id.value)).set(id, &Track::pan, std::clamp(pan, -1.0f, 1.0f));
 }
 
+void TrackEditor::connect_outputs(Edit& edit, const std::vector<TrackId>& ids, TrackId target)
+{
+	for (const auto id : ids)
+		if (const auto* track = project.find_track(id); track != nullptr && track->output != target && can_route(project, id, target))
+			edit.set(id, &Track::output, target);
+}
+
+void TrackEditor::set_output(const std::vector<TrackId>& ids, TrackId target)
+{
+	auto edit = edits.begin("Track Output");
+	connect_outputs(edit, ids, target);
+}
+
+void TrackEditor::set_output_to_new_bus(std::vector<TrackId> ids)
+{
+	if (ids.empty())
+		return;
+
+	const auto output_of = [&](TrackId id) { return project.find_track(id)->output; };
+	const auto shared_output = output_of(ids.front());
+
+	auto bus = new_bus();
+	bus.output = std::ranges::all_of(ids, [&](TrackId id) { return output_of(id) == shared_output; }) ? shared_output : MASTER_TRACK;
+
+	auto edit = edits.begin(ids.size() == 1 ? "Track Output" : "Group Tracks");
+	const auto id = edit.add_bus(bus);
+	connect_outputs(edit, ids, id);
+	selection.select_only(id);
+}
+
+void TrackEditor::connect_sends(Edit& edit, const std::vector<TrackId>& ids, TrackId bus)
+{
+	for (const auto id : ids) {
+		const auto* track = project.find_track(id);
+
+		if (track == nullptr || !project.is_bus(bus) || !can_route(project, id, bus) || std::ranges::find(track->sends, bus, &Send::bus) != track->sends.end())
+			continue;
+
+		auto sends = track->sends;
+		sends.push_back({bus});
+		edit.set(id, &Track::sends, sends);
+	}
+}
+
+void TrackEditor::add_send(const std::vector<TrackId>& ids, TrackId bus)
+{
+	auto edit = edits.begin("Add Send");
+	connect_sends(edit, ids, bus);
+}
+
+void TrackEditor::add_send_to_new_bus(std::vector<TrackId> ids)
+{
+	if (ids.empty())
+		return;
+
+	auto edit = edits.begin("Add Send");
+	const auto id = edit.add_bus(new_bus());
+	connect_sends(edit, ids, id);
+	selection.select_only(id);
+}
+
+void TrackEditor::remove_send(TrackId id, TrackId bus)
+{
+	const auto* track = project.find_track(id);
+
+	if (track == nullptr)
+		return;
+
+	auto sends = track->sends;
+
+	if (std::erase_if(sends, [bus](const Send& send) { return send.bus == bus; }) > 0)
+		edits.begin("Remove Send").set(id, &Track::sends, sends);
+}
+
+void TrackEditor::change_send(TrackId id, TrackId bus, const juce::String& action_name, const juce::String& merge_key, const std::function<void(Send&)>& change)
+{
+	const auto* track = project.find_track(id);
+
+	if (track == nullptr)
+		return;
+
+	auto sends = track->sends;
+	const auto send = std::ranges::find(sends, bus, &Send::bus);
+
+	if (send == sends.end())
+		return;
+
+	change(*send);
+	edits.begin(action_name, merge_key).set(id, &Track::sends, sends);
+}
+
+void TrackEditor::set_send_level(TrackId id, TrackId bus, float level_db)
+{
+	change_send(id, bus, "Send Level", "send:" + juce::String(id.value) + ":" + juce::String(bus.value), [level_db](Send& send) { send.level_db = std::clamp(level_db, MIN_VOLUME_DB, MAX_VOLUME_DB); });
+}
+
+void TrackEditor::toggle_send_pre_fader(TrackId id, TrackId bus)
+{
+	change_send(id, bus, "Send Pre-fader", {}, [](Send& send) { send.pre_fader = !send.pre_fader; });
+}
+
 void TrackEditor::set_master_volume(float volume_db)
 {
 	edits.begin("Master Volume", "master-volume").set(&Project::master_volume_db, std::clamp(volume_db, MIN_VOLUME_DB, MAX_VOLUME_DB));
@@ -161,14 +301,19 @@ void TrackEditor::toggle(TrackId id, bool Track::* flag, const juce::String& act
 
 void TrackEditor::toggle_selected(bool Track::* flag, const juce::String& action_name)
 {
-	if (selection.tracks.empty())
+	auto targets = selection.tracks;
+
+	if (flag == &Track::armed)
+		std::erase_if(targets, [this](TrackId id) { return project.is_bus(id); });
+
+	if (targets.empty())
 		return;
 
-	const auto* first = project.find_track(selection.tracks.front());
+	const auto* first = project.find_track(targets.front());
 	const auto value = first != nullptr && !(first->*flag);
 	auto edit = edits.begin(action_name);
 
-	for (const auto id : selection.tracks)
+	for (const auto id : targets)
 		edit.set(id, flag, value);
 }
 

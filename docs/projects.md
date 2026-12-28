@@ -48,6 +48,8 @@ JSON with `kebab-case` keys, stable key order and pretty printing, so diffs show
       "mute": false,
       "solo": false,
       "expanded": false,
+      "output": 50,
+      "sends": [{"bus": 51, "level-db": -12.0, "pre-fader": false}],
       "plugins": [
         {
           "id": 12,
@@ -74,6 +76,7 @@ JSON with `kebab-case` keys, stable key order and pretty printing, so diffs show
       ]
     }
   ],
+  "buses": [{"id": 50, "name": "Guitars"}, {"id": 51, "name": "Reverb"}],
   "master": {"plugins-bypassed": false, "plugins": []},
   "markers": [{"id": 40, "name": "Chorus", "position": 3528000}]
 }
@@ -81,6 +84,7 @@ JSON with `kebab-case` keys, stable key order and pretty printing, so diffs show
 
 - **Ids** are integers unique within the project and never reused. Everything that refers to something (clips to files, sends to tracks, automation to parameters) uses ids, never names or list positions.
 - **Positions and lengths are in samples** at the project's sample rate. Bars and beats are derived from the tempo, so changing the tempo of a recorded song doesn't silently move audio.
+- **Buses** have the same fields as tracks, without clips. `output` is a bus id, or `null` for the master.
 - **`format`** is an integer bumped whenever the structure changes. Opening an older project runs small migration steps (format 1 to 2, 2 to 3...). A project from a newer app version opens read-only with a warning instead of being damaged.
 - **Takes** are ordinary clips. `lane` says which take lane a clip sits on, `active` whether it plays; the comp is simply the active clips.
 - The undo history isn't saved.

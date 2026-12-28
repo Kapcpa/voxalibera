@@ -27,6 +27,7 @@ namespace
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
 	constexpr double PAN_STEP = 0.01;
 	constexpr int PAN_PERCENT = 100;
+	constexpr int OUTPUT_BAR_HEIGHT = 3;
 
 	juce::String describe_pan(double pan)
 	{
@@ -55,7 +56,9 @@ MixerStrip::MixerStrip(AppContext& context, TrackId id) : context(context), id(i
 {
 	name.setFont(juce::FontOptions(NAME_FONT_SIZE, juce::Font::bold));
 	name.setJustificationType(juce::Justification::centred);
+	name.setEditable(false, true, false);
 	name.setInterceptsMouseClicks(false, false);
+	name.onTextChange = [this] { this->context.tracks.rename(this->id, name.getText()); };
 
 	pan.setRange(-1.0, 1.0, PAN_STEP);
 	pan.setDoubleClickReturnValue(true, 0.0);
@@ -118,11 +121,15 @@ void MixerStrip::show_volume(float volume_db)
 		volume_value.setText(describe_volume(volume_db), juce::dontSendNotification);
 }
 
-void MixerStrip::show_track(const Track& track, bool is_selected, LevelMeter* meter)
+void MixerStrip::show_track(const Track& track, std::optional<juce::Colour> bus_colour, bool is_selected, LevelMeter* meter)
 {
 	colour = juce::Colour(track.colour);
 	selected = is_selected;
-	name.setText(track.name, juce::dontSendNotification);
+
+	if (!name.isBeingEdited())
+		name.setText(track.name, juce::dontSendNotification);
+
+	output_colour = bus_colour;
 	mute_button.setToggleState(track.mute, juce::dontSendNotification);
 	solo_button.setToggleState(track.solo, juce::dontSendNotification);
 	plugins_button.show(track);
@@ -169,6 +176,11 @@ void MixerStrip::paint(juce::Graphics& graphics)
 	graphics.setColour(colour.withAlpha(NAME_PLATE_ALPHA));
 	graphics.fillRect(name_plate);
 
+	if (output_colour) {
+		graphics.setColour(*output_colour);
+		graphics.fillRect(name_plate.withHeight(OUTPUT_BAR_HEIGHT));
+	}
+
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawVerticalLine(getWidth() - 1, 0.0f, (float) getHeight());
 }
@@ -204,6 +216,11 @@ void MixerStrip::mouseDown(const juce::MouseEvent& event)
 {
 	if (is_master()) {
 		context.selection.select_master();
+		return;
+	}
+
+	if (event.getNumberOfClicks() == 2 && name_plate.contains(event.getPosition())) {
+		name.showEditor();
 		return;
 	}
 

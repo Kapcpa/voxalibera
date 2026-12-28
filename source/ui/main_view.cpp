@@ -8,7 +8,7 @@ namespace
 	constexpr int HEIGHT = 880;
 	constexpr int TRANSPORT_HEIGHT = 48;
 	constexpr int MIXER_HEIGHT = 260;
-	constexpr int PLUGIN_CHAIN_HEIGHT = 160;
+	constexpr int PLUGIN_CHAIN_HEIGHT = 168;
 	constexpr int GAP = 2;
 }
 

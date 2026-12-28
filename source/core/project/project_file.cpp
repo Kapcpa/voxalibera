@@ -1,5 +1,7 @@
 #include "core/project/project_file.h"
 
+#include "core/project/routing.h"
+
 #include <set>
 
 namespace
@@ -64,8 +66,22 @@ namespace
 		return object.get();
 	}
 
+	juce::var write_send(const Send& send)
+	{
+		Object object = new juce::DynamicObject();
+		object->setProperty("bus", send.bus.value);
+		object->setProperty("level-db", send.level_db);
+		object->setProperty("pre-fader", send.pre_fader);
+		return object.get();
+	}
+
 	juce::var write_track(const Track& track)
 	{
+		juce::Array<juce::var> sends;
+
+		for (const auto& send : track.sends)
+			sends.add(write_send(send));
+
 		juce::Array<juce::var> clips;
 
 		for (const auto& clip : track.clips)
@@ -89,6 +105,8 @@ namespace
 		object->setProperty("expanded", track.expanded);
 		object->setProperty("volume-db", track.volume_db);
 		object->setProperty("pan", track.pan);
+		object->setProperty("output", track.output == MASTER_TRACK ? juce::var() : juce::var(track.output.value));
+		object->setProperty("sends", sends);
 		object->setProperty("clips", clips);
 		object->setProperty("plugins", plugins);
 		return object.get();
@@ -125,8 +143,18 @@ namespace
 		return plugin;
 	}
 
+	Send read_send(const juce::var& json)
+	{
+		Send send;
+		send.bus = TrackId{(int) read(json, "bus", 0)};
+		send.level_db = (float) read(json, "level-db", 0.0);
+		send.pre_fader = (bool) read(json, "pre-fader", false);
+		return send;
+	}
+
 	Track read_track(const juce::var& json)
 	{
+		const auto output = read(json, "output", juce::var());
 		const auto input = read(json, "input", juce::var());
 
 		Track track;
@@ -143,6 +171,12 @@ namespace
 		track.volume_db = (float) read(json, "volume-db", 0.0);
 		track.pan = (float) read(json, "pan", 0.0);
 
+		track.output = output.isVoid() ? MASTER_TRACK : TrackId{(int) output};
+
+		if (const auto* sends = read(json, "sends", juce::var()).getArray())
+			for (const auto& send : *sends)
+				track.sends.push_back(read_send(send));
+
 		if (const auto* clips = read(json, "clips", juce::var()).getArray())
 			for (const auto& clip : *clips)
 				track.clips.push_back(read_clip(clip));
@@ -152,6 +186,16 @@ namespace
 				track.plugins.push_back(read_plugin(plugin));
 
 		return track;
+	}
+
+	Track read_bus(const juce::var& json)
+	{
+		auto bus = read_track(json);
+		bus.channels = TrackChannels::stereo;
+		bus.input = {TrackInput::NONE};
+		bus.armed = false;
+		bus.clips.clear();
+		return bus;
 	}
 
 	bool is_usable(const Clip& clip)
@@ -170,13 +214,16 @@ namespace
 
 		const auto claim = [&](int id) { return id > 0 && ids.insert(id).second; };
 
-		std::erase_if(project.tracks, [&](const Track& track) {
+		const auto has_bad_id = [&](const Track& track) {
 			if (claim(track.id.value))
 				return false;
 
 			problems.add("Skipped a track with a missing or repeated id (" + juce::String(track.id.value) + ")");
 			return true;
-		});
+		};
+
+		std::erase_if(project.tracks, has_bad_id);
+		std::erase_if(project.buses, has_bad_id);
 
 		for (auto* owner : project.chain_owners()) {
 			auto& track = *owner;
@@ -197,6 +244,8 @@ namespace
 				return true;
 			});
 		}
+
+		drop_broken_routes(project, problems);
 
 		const auto highest = ids.empty() ? 0 : *ids.rbegin();
 		project.next_id = std::max(project.next_id, highest + 1);
@@ -277,6 +326,11 @@ juce::String write_project(const Project& project, const juce::String& app_versi
 	for (const auto& track : project.tracks)
 		tracks.add(write_track(track));
 
+	juce::Array<juce::var> buses;
+
+	for (const auto& bus : project.buses)
+		buses.add(write_track(bus));
+
 	Object tempo = new juce::DynamicObject();
 	tempo->setProperty("quarter-notes-per-minute", project.tempo.quarter_notes_per_minute);
 	tempo->setProperty("time-signature", juce::Array<juce::var>{project.tempo.signature.beats_per_bar, project.tempo.signature.beat_unit});
@@ -294,6 +348,7 @@ juce::String write_project(const Project& project, const juce::String& app_versi
 	root->setProperty("next-id", project.next_id);
 	root->setProperty("master", write_master(project.master));
 	root->setProperty("tracks", tracks);
+	root->setProperty("buses", buses);
 	return juce::JSON::toString(root.get());
 }
 
@@ -326,6 +381,10 @@ std::optional<LoadedProject> read_project(const juce::String& text)
 	if (const auto* tracks = read(json, "tracks", juce::var()).getArray())
 		for (const auto& track : *tracks)
 			project.tracks.push_back(read_track(track));
+
+	if (const auto* buses = read(json, "buses", juce::var()).getArray())
+		for (const auto& bus : *buses)
+			project.buses.push_back(read_bus(bus));
 
 	project.master = read_master(read(json, "master", juce::var()));
 
