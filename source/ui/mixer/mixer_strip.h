@@ -7,6 +7,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <optional>
 
 class MixerStrip : public juce::Component
 {
@@ -16,7 +17,7 @@ public:
 	MixerStrip(AppContext& context, TrackId id);
 
 	bool is_master() const { return id == MASTER_TRACK; }
-	void show_track(const Track& track, bool selected, LevelMeter* meter);
+	void show_track(const Track& track, std::optional<juce::Colour> bus_colour, bool selected, LevelMeter* meter);
 	void show_master(const Track& master, float volume_db, bool selected, LevelMeter* meter);
 	void update_meter();
 
@@ -35,6 +36,7 @@ private:
 	TrackId id;
 	juce::Colour colour;
 	bool selected = false;
+	std::optional<juce::Colour> output_colour;
 	juce::Rectangle<int> name_plate;
 	juce::Label name;
 	juce::Slider pan{juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox};

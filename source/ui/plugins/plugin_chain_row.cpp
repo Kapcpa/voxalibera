@@ -1,21 +1,29 @@
 #include "ui/plugins/plugin_chain_row.h"
 
+#include "ui/plugins/chain_routes.h"
 #include "ui/theme.h"
 
 namespace
 {
-	constexpr auto OUTPUT_TEXT = "Output";
+	constexpr auto ADD_SOURCE_TEXT = "+ Add source";
+	constexpr auto ADD_SEND_TEXT = "+ Add send";
 	constexpr int PADDING = 12;
-	constexpr int MAX_NODE_HEIGHT = 96;
-	constexpr int END_NODE_WIDTH = 110;
-	constexpr int SLOT_WIDTH = 130;
-	constexpr int GAP_WIDTH = 44;
+	constexpr int MAX_NODE_HEIGHT = 136;
+	constexpr int MAX_SLOT_HEIGHT = 96;
+	constexpr int INPUT_WIDTH = 140;
+	constexpr int ROUTES_WIDTH = 200;
+	constexpr int BRANCH_WIDTH = 48;
+	constexpr int BRANCH_MARGIN = 2;
+	constexpr int TRACK_WIDTH = 120;
 	constexpr int STRIPE_WIDTH = 4;
-	constexpr int END_TEXT_MARGIN = 10;
-	constexpr int END_TEXT_LINES = 2;
-	constexpr float END_FONT_SIZE = 13.0f;
+	constexpr int NAME_MARGIN = 10;
+	constexpr int NAME_LINES = 2;
+	constexpr float NAME_FONT_SIZE = 13.0f;
 	constexpr float CORNER_RADIUS = 4.0f;
 	constexpr float BORDER_WIDTH = 1.0f;
+	constexpr float SEND_WIRE_WIDTH = 1.5f;
+	constexpr int SLOT_WIDTH = 130;
+	constexpr int GAP_WIDTH = 44;
 	constexpr float WIRE_WIDTH = 2.0f;
 	constexpr float ARROW_SIZE = 6.0f;
 	constexpr float PLUS_RADIUS = 9.0f;
@@ -23,8 +31,17 @@ namespace
 	constexpr float DROP_MARKER_WIDTH = 3.0f;
 }
 
-PluginChainRow::PluginChainRow(AppContext& context) : context(context)
+PluginChainRow::PluginChainRow(AppContext& context) : context(context), sources(context), targets(context)
 {
+	sources.on_choose = [this](juce::Component& target) { show_input_menu(this->context, track_id, target); };
+	sources.on_add = [this](juce::Component& target) { show_add_source_menu(this->context, track_id, target); };
+	targets.on_choose = [this](juce::Component& target) { show_output_menu(this->context, track_id, target); };
+	targets.on_add = [this](juce::Component& target) { show_add_send_menu(this->context, track_id, target); };
+
+	for (auto* column : {&sources, &targets}) {
+		column->on_scroll = [this] { repaint(); };
+		addAndMakeVisible(column);
+	}
 }
 
 void PluginChainRow::show(const Track& track)
@@ -36,8 +53,7 @@ void PluginChainRow::show(const Track& track)
 		resized();
 	}
 
-	track_name = track.name;
-	track_colour = juce::Colour(track.colour);
+	show_routes(track);
 
 	for (size_t index = 0; index < slots.size(); ++index) {
 		const auto& plugin = track.plugins[index];
@@ -47,8 +63,18 @@ void PluginChainRow::show(const Track& track)
 	repaint();
 }
 
+void PluginChainRow::show_routes(const Track& track)
+{
+	const auto others = context.selection.contains(track.id) ? (int) context.selection.tracks.size() - 1 : 0;
+	track_name = others > 0 ? track.name + " +" + juce::String(others) : track.name;
+	track_colour = juce::Colour(track.colour);
+	sources.show(routes_into(context.project, track), context.project.is_bus(track.id) ? ADD_SOURCE_TEXT : "");
+	targets.show(routes_out_of(context.project, track), track.id == MASTER_TRACK ? "" : ADD_SEND_TEXT);
+}
+
 void PluginChainRow::rebuild(const Track& track)
 {
+	has_sources = track.id == MASTER_TRACK || context.project.is_bus(track.id);
 	track_id = track.id;
 	slots.clear();
 	hovered_gap.reset();
@@ -67,7 +93,7 @@ void PluginChainRow::rebuild(const Track& track)
 
 int PluginChainRow::preferred_width() const
 {
-	return output_area().getRight() + PADDING;
+	return targets_area().getRight() + PADDING;
 }
 
 juce::Rectangle<int> PluginChainRow::node_band() const
@@ -76,24 +102,34 @@ juce::Rectangle<int> PluginChainRow::node_band() const
 	return {0, (getHeight() - height) / 2, getWidth(), height};
 }
 
-juce::Rectangle<int> PluginChainRow::input_area() const
+juce::Rectangle<int> PluginChainRow::branch_band() const
 {
-	return node_band().withX(PADDING).withWidth(END_NODE_WIDTH);
+	return getLocalBounds().reduced(0, BRANCH_MARGIN);
+}
+
+juce::Rectangle<int> PluginChainRow::sources_area() const
+{
+	return branch_band().withX(PADDING).withWidth(has_sources ? ROUTES_WIDTH : INPUT_WIDTH);
+}
+
+juce::Rectangle<int> PluginChainRow::track_area() const
+{
+	return node_band().withX(sources_area().getRight() + BRANCH_WIDTH).withWidth(TRACK_WIDTH).withSizeKeepingCentre(TRACK_WIDTH, std::min(node_band().getHeight(), MAX_SLOT_HEIGHT));
 }
 
 juce::Rectangle<int> PluginChainRow::gap_area(size_t gap) const
 {
-	return node_band().withX(input_area().getRight() + (int) gap * (GAP_WIDTH + SLOT_WIDTH)).withWidth(GAP_WIDTH);
+	return node_band().withX(track_area().getRight() + (int) gap * (GAP_WIDTH + SLOT_WIDTH)).withWidth(GAP_WIDTH);
 }
 
 juce::Rectangle<int> PluginChainRow::slot_area(size_t index) const
 {
-	return node_band().withX(gap_area(index).getRight()).withWidth(SLOT_WIDTH);
+	return node_band().withX(gap_area(index).getRight()).withWidth(SLOT_WIDTH).withSizeKeepingCentre(SLOT_WIDTH, std::min(node_band().getHeight(), MAX_SLOT_HEIGHT));
 }
 
-juce::Rectangle<int> PluginChainRow::output_area() const
+juce::Rectangle<int> PluginChainRow::targets_area() const
 {
-	return node_band().withX(gap_area(slots.size()).getRight()).withWidth(END_NODE_WIDTH);
+	return branch_band().withX(gap_area(slots.size()).getRight() + BRANCH_WIDTH).withWidth(ROUTES_WIDTH);
 }
 
 juce::Rectangle<float> PluginChainRow::plus_area(size_t gap) const
@@ -121,31 +157,51 @@ std::optional<size_t> PluginChainRow::index_of(PluginId id) const
 
 void PluginChainRow::resized()
 {
+	sources.setBounds(sources_area());
+	targets.setBounds(targets_area());
+
 	for (size_t index = 0; index < slots.size(); ++index)
 		slots[index]->setBounds(slot_area(index));
 }
 
 void PluginChainRow::paint(juce::Graphics& graphics)
 {
-	paint_end_node(graphics, input_area(), track_name, track_colour);
-	paint_end_node(graphics, output_area(), OUTPUT_TEXT, theme::DIM_TEXT);
+	const auto centre = node_band().toFloat().getCentreY();
+	paint_branches(graphics, sources, {(float) track_area().getX(), centre}, (float) sources_area().getRight());
+	paint_branches(graphics, targets, {(float) gap_area(slots.size()).getRight(), centre}, (float) targets_area().getX());
+	paint_track(graphics);
 
 	for (size_t gap = 0; gap < gap_count(); ++gap)
 		paint_gap(graphics, gap);
 }
 
-void PluginChainRow::paint_end_node(juce::Graphics& graphics, juce::Rectangle<int> area, const juce::String& text, juce::Colour stripe) const
+void PluginChainRow::paint_track(juce::Graphics& graphics) const
 {
+	auto area = track_area();
 	const auto bounds = area.toFloat();
 	graphics.setColour(theme::PANEL_BACKGROUND);
 	graphics.fillRoundedRectangle(bounds, CORNER_RADIUS);
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawRoundedRectangle(bounds, CORNER_RADIUS, BORDER_WIDTH);
-	graphics.setColour(stripe);
+	graphics.setColour(track_colour);
 	graphics.fillRect(area.removeFromLeft(STRIPE_WIDTH));
 	graphics.setColour(theme::TEXT);
-	graphics.setFont(juce::FontOptions(END_FONT_SIZE, juce::Font::bold));
-	graphics.drawFittedText(text, area.reduced(END_TEXT_MARGIN), juce::Justification::centredLeft, END_TEXT_LINES);
+	graphics.setFont(juce::FontOptions(NAME_FONT_SIZE, juce::Font::bold));
+	graphics.drawFittedText(track_name, area.reduced(NAME_MARGIN), juce::Justification::centredLeft, NAME_LINES);
+}
+
+void PluginChainRow::paint_branches(juce::Graphics& graphics, const RouteColumn& column, juce::Point<float> trunk, float column_edge) const
+{
+	const auto middle = (trunk.x + column_edge) / 2.0f;
+
+	for (const auto& branch : column.visible_branches()) {
+		const auto y = (float) column.getY() + branch.y;
+		juce::Path wire;
+		wire.startNewSubPath(trunk);
+		wire.cubicTo(middle, trunk.y, middle, y, column_edge, y);
+		graphics.setColour(branch.is_send ? branch.colour : theme::DIM_TEXT);
+		graphics.strokePath(wire, juce::PathStrokeType(branch.is_send ? SEND_WIRE_WIDTH : WIRE_WIDTH));
+	}
 }
 
 void PluginChainRow::paint_gap(juce::Graphics& graphics, size_t gap) const
@@ -157,11 +213,14 @@ void PluginChainRow::paint_gap(juce::Graphics& graphics, size_t gap) const
 	const auto y = area.getCentreY();
 
 	graphics.setColour(colour);
-	graphics.drawLine(area.getX(), y, area.getRight() - ARROW_SIZE, y, WIRE_WIDTH);
+	const auto leads_to_effect = gap < slots.size();
+	graphics.drawLine(area.getX(), y, area.getRight() - (leads_to_effect ? ARROW_SIZE : 0.0f), y, WIRE_WIDTH);
 
-	juce::Path arrow;
-	arrow.addTriangle(area.getRight() - ARROW_SIZE, y - ARROW_SIZE / 2, area.getRight() - ARROW_SIZE, y + ARROW_SIZE / 2, area.getRight(), y);
-	graphics.fillPath(arrow);
+	if (leads_to_effect) {
+		juce::Path arrow;
+		arrow.addTriangle(area.getRight() - ARROW_SIZE, y - ARROW_SIZE / 2, area.getRight() - ARROW_SIZE, y + ARROW_SIZE / 2, area.getRight(), y);
+		graphics.fillPath(arrow);
+	}
 
 	if (drop_gap == gap) {
 		graphics.setColour(theme::ACCENT);

@@ -9,13 +9,13 @@ A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song
 - audio import (WAV, FLAC, Ogg, MP3, AIFF), drag and drop
 - clip editing: move, trim, split, fades, gain, copy and paste across tracks
 - grid and snap, loop range, cycle recording into take lanes with comping
-- mixer, reordering tracks
+- mixer with buses, groups and sends, reordering tracks
 - VST3 and LV2 effects on tracks and the master: scanning, browser, chains, plugin windows, bypass, latency compensation
 - our own effects: noise gate, drives, cabinet with IR loading, graphic EQ
 - export to WAV (16-bit with dither, 24-bit, 32-bit float), whole song or loop range
 - projects saved as JSON folders, undo and redo, autosave and crash recovery
 
-Next up: MIDI and instruments. See [docs/plan.md](docs/plan.md).
+Next up: automation, effect presets, our own reverb, delay and compressor. See [docs/plan.md](docs/plan.md).
 
 ## Build
 

@@ -37,32 +37,22 @@ juce::String describe_input(const TrackInput& input, TrackChannels channels)
 	return channels == TrackChannels::stereo ? "In " + juce::String(first) + "+" + juce::String(first + 1) : "In " + juce::String(first);
 }
 
-bool any_solo(const std::vector<Track>& tracks)
-{
-	return std::any_of(tracks.begin(), tracks.end(), [](const Track& track) { return track.solo; });
-}
-
-bool is_audible(const Track& track, bool solo_active)
-{
-	return !track.mute && (!solo_active || track.solo);
-}
-
 Track* Project::find_track(TrackId id)
 {
-	if (id == MASTER_TRACK)
-		return &master;
+	for (auto* track : chain_owners())
+		if (track->id == id)
+			return track;
 
-	const auto index = index_of(id);
-	return index == NOT_FOUND ? nullptr : &tracks[(size_t) index];
+	return nullptr;
 }
 
 const Track* Project::find_track(TrackId id) const
 {
-	if (id == MASTER_TRACK)
-		return &master;
+	for (auto* track : chain_owners())
+		if (track->id == id)
+			return track;
 
-	const auto index = index_of(id);
-	return index == NOT_FOUND ? nullptr : &tracks[(size_t) index];
+	return nullptr;
 }
 
 int Project::index_of(TrackId id) const
@@ -72,6 +62,11 @@ int Project::index_of(TrackId id) const
 			return (int) position;
 
 	return NOT_FOUND;
+}
+
+bool Project::is_bus(TrackId id) const
+{
+	return std::ranges::find(buses, id, &Track::id) != buses.end();
 }
 
 TrackId Project::allocate_track_id()
@@ -126,6 +121,9 @@ std::vector<Track*> Project::chain_owners()
 	for (auto& track : tracks)
 		owners.push_back(&track);
 
+	for (auto& bus : buses)
+		owners.push_back(&bus);
+
 	owners.push_back(&master);
 	return owners;
 }
@@ -136,6 +134,9 @@ std::vector<const Track*> Project::chain_owners() const
 
 	for (const auto& track : tracks)
 		owners.push_back(&track);
+
+	for (const auto& bus : buses)
+		owners.push_back(&bus);
 
 	owners.push_back(&master);
 	return owners;

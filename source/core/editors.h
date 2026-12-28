@@ -21,6 +21,7 @@ public:
 	TrackId add(Edit& edit, const TrackSettings& settings);
 	TrackId add(const TrackSettings& settings);
 	void change_settings(TrackId id, const TrackSettings& settings);
+	TrackId add_bus();
 	void remove_selected();
 	void rename(TrackId id, const juce::String& name);
 	void move_selected(int direction);
@@ -28,6 +29,13 @@ public:
 	void set_colour(TrackId id, std::uint32_t colour);
 	void set_volume(TrackId id, float volume_db);
 	void set_pan(TrackId id, float pan);
+	void set_output(const std::vector<TrackId>& ids, TrackId target);
+	void set_output_to_new_bus(std::vector<TrackId> ids);
+	void add_send(const std::vector<TrackId>& ids, TrackId bus);
+	void add_send_to_new_bus(std::vector<TrackId> ids);
+	void remove_send(TrackId id, TrackId bus);
+	void set_send_level(TrackId id, TrackId bus, float level_db);
+	void toggle_send_pre_fader(TrackId id, TrackId bus);
 	void set_master_volume(float volume_db);
 	void toggle(TrackId id, bool Track::* flag, const juce::String& action_name);
 	void toggle_selected(bool Track::* flag, const juce::String& action_name);
@@ -41,6 +49,11 @@ public:
 
 private:
 	size_t insert_position() const;
+	Track new_bus() const;
+	void connect_outputs(Edit& edit, const std::vector<TrackId>& ids, TrackId target);
+	void connect_sends(Edit& edit, const std::vector<TrackId>& ids, TrackId bus);
+	void detach_bus(Edit& edit, const Track& bus);
+	void change_send(TrackId id, TrackId bus, const juce::String& action_name, const juce::String& merge_key, const std::function<void(Send&)>& change);
 
 	Project& project;
 	EditHistory& edits;

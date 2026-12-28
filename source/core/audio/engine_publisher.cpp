@@ -11,6 +11,7 @@ namespace
 	constexpr std::int64_t ROUNDING_SAMPLES = 2;
 	constexpr double STEP_KEY_SCALE = 1.0e9;
 	constexpr double MICRO_FADE_SECONDS = 0.003;
+	constexpr int BUS_CHANNELS = 2;
 
 	bool same_rate(double first, double second)
 	{
@@ -27,7 +28,7 @@ void EnginePublisher::update(double now)
 	const auto rate = engine.sample_rate.load();
 	const auto retry_due = files_missing && now >= next_retry;
 
-	if (project.revision != published_revision || plugins.revision() != published_plugin_revision || !same_rate(rate, published_rate) || retry_due)
+	if (project.revision != published_revision || plugins.revision() != published_plugin_revision || !same_rate(rate, published_rate) || bus_latency_changed() || retry_due)
 		publish(now);
 
 	engine.snapshots.release_retired(engine.running.load());
@@ -48,7 +49,7 @@ void EnginePublisher::publish(double now)
 	plugins.use_rate(rate);
 	plugins.forget_removed(project);
 
-	auto snapshot = build_snapshot(rate, [this](const Track& track) { return plugins.chain_for(track); }, ResamplingKernel::REALTIME_TAPS, problems);
+	auto snapshot = build_snapshot(rate, [this](const Track& track) { return plugins.chain_for(track); }, ResamplingKernel::REALTIME_TAPS, route_delays, problems);
 	std::vector<ReadAheadRegion> regions;
 
 	for (size_t index = 0; index < snapshot->tracks.size(); ++index) {
@@ -57,6 +58,17 @@ void EnginePublisher::publish(double now)
 
 		for (const auto& clip : track.clips)
 			regions.push_back({clip.file, clip.start, clip.length, clip.file_start, clip.resampler != nullptr ? clip.resampler->step() : 1.0});
+	}
+
+	const auto buses = buses_in_order(project);
+	published_bus_latencies.clear();
+
+	for (size_t index = 0; index < snapshot->buses.size(); ++index) {
+		auto& bus = snapshot->buses[index].track;
+		bus.meter = assign_meter(buses[index]->id);
+
+		if (bus.plugins != nullptr)
+			published_bus_latencies.emplace_back(bus.plugins, bus.plugins->total_latency());
 	}
 
 	engine.snapshots.publish(std::move(snapshot));
@@ -70,9 +82,14 @@ void EnginePublisher::publish(double now)
 	next_retry = now + MISSING_FILE_RETRY_SECONDS;
 }
 
-std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, SnapshotProblems& problems)
+bool EnginePublisher::bus_latency_changed() const
 {
-	const auto solo_active = any_solo(project.tracks);
+	return std::ranges::any_of(published_bus_latencies, [](const auto& entry) { return entry.first->total_latency() != entry.second; });
+}
+
+std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, RouteDelays& delays, SnapshotProblems& problems)
+{
+	const auto buses = buses_in_order(project);
 
 	auto snapshot = std::make_unique<EngineSnapshot>();
 	snapshot->tempo = project.tempo;
@@ -81,18 +98,76 @@ std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, con
 	snapshot->master_plugins = chain_for(project.master);
 
 	for (const auto& track : project.tracks)
-		snapshot->tracks.push_back(build_track(track, solo_active, rate, chain_for, resampler_taps, problems));
+		snapshot->tracks.push_back(build_track(track, rate, chain_for, resampler_taps, problems));
 
+	for (const auto* bus : buses)
+		snapshot->buses.push_back({build_track(*bus, rate, chain_for, resampler_taps, problems), std::make_shared<juce::AudioBuffer<float>>(BUS_CHANNELS, MixRenderer::CHUNK_SAMPLES)});
+
+	add_routes(*snapshot, buses, delays);
 	return snapshot;
 }
 
-TrackPlayback EnginePublisher::build_track(const Track& track, bool solo_active, double rate, const ChainForTrack& chain_for, int resampler_taps, SnapshotProblems& problems)
+void EnginePublisher::add_routes(EngineSnapshot& snapshot, const std::vector<const Track*>& buses, RouteDelays& delays) const
+{
+	std::map<TrackId, int> bus_indexes;
+	std::map<TrackId, int> chain_latencies;
+
+	for (size_t index = 0; index < buses.size(); ++index) {
+		const auto& chain = snapshot.buses[index].track.plugins;
+		bus_indexes[buses[index]->id] = (int) index;
+		chain_latencies[buses[index]->id] = chain != nullptr ? chain->total_latency() : 0;
+	}
+
+	const SoloRouting solo(project);
+	const RouteLatencies latencies(project, [&](const Track& bus) { return chain_latencies[bus.id]; });
+	RouteDelays used_delays;
+
+	const auto delay_for = [&](const Track& track, TrackId target, bool is_send, int samples) -> std::shared_ptr<DelayLine> {
+		if (samples <= 0)
+			return nullptr;
+
+		const auto key = std::tuple{track.id, target, is_send};
+		const auto existing = delays.find(key);
+		const auto reusable = existing != delays.end() && existing->second->length() == samples;
+		return used_delays[key] = reusable ? existing->second : std::make_shared<DelayLine>(samples);
+	};
+
+	const auto connect = [&](const Track& track, TrackPlayback& playback) {
+		playback.latency_after = playback.monitors_input ? latencies.through(track.output) : latencies.after(track);
+		playback.routes.clear();
+
+		const auto add_route = [&](TrackId target, bool is_send, float gain, bool pre_fader) {
+			RoutePlayback route;
+			route.bus = target == MASTER_TRACK ? RoutePlayback::TO_MASTER : bus_indexes.at(target);
+			route.gain = !track.mute && solo.is_heard(track.id, target) ? gain : 0.0f;
+			route.pre_fader = pre_fader;
+			route.delay = delay_for(track, target, is_send, playback.latency_after - latencies.through(target));
+			playback.routes.push_back(std::move(route));
+		};
+
+		add_route(track.output, false, 1.0f, false);
+
+		for (const auto& send : track.sends)
+			add_route(send.bus, true, fader_gain(send.level_db), send.pre_fader);
+
+		playback.audible = !track.mute && std::ranges::any_of(route_targets(track), [&](TrackId target) { return solo.is_heard(track.id, target); });
+	};
+
+	for (size_t index = 0; index < project.tracks.size(); ++index)
+		connect(project.tracks[index], snapshot.tracks[index]);
+
+	for (size_t index = 0; index < buses.size(); ++index)
+		connect(*buses[index], snapshot.buses[index].track);
+
+	delays = std::move(used_delays);
+}
+
+TrackPlayback EnginePublisher::build_track(const Track& track, double rate, const ChainForTrack& chain_for, int resampler_taps, SnapshotProblems& problems)
 {
 	TrackPlayback playback;
 	playback.channels = channel_count(track.channels);
 	playback.first_input = track.input.first_channel;
 	playback.monitors_input = track.armed && track.input.is_connected();
-	playback.audible = is_audible(track, solo_active);
 
 	const auto gain = fader_gain(track.volume_db);
 	const auto pan = playback.channels == 1 ? mono_pan_gains(track.pan) : stereo_balance_gains(track.pan);

@@ -23,6 +23,7 @@ public:
 private:
 	void sync_strips();
 	void layout_strips();
+	std::vector<const Track*> shown_tracks() const;
 	LevelMeter* meter_for(TrackId id);
 
 	AppContext& context;

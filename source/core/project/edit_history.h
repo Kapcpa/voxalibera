@@ -73,6 +73,7 @@ public:
 	}
 
 	TrackId add_track(Track track, size_t position);
+	TrackId add_bus(Track bus);
 	void remove_track(TrackId id);
 	void move_track(TrackId id, size_t position);
 	ClipId add_clip(TrackId track_id, Clip clip);
@@ -85,6 +86,7 @@ public:
 
 private:
 	Project& current_project();
+	TrackId insert_track(std::vector<Track> Project::* list, Track track, size_t position);
 	void record(Operation operation);
 
 	EditHistory* history;

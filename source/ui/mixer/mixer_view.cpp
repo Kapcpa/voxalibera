@@ -2,6 +2,11 @@
 
 #include "ui/theme.h"
 
+namespace
+{
+	constexpr int BUS_GAP = 8;
+}
+
 MixerView::MixerView(AppContext& context) : context(context), master(context, MASTER_TRACK)
 {
 	master.on_show_plugins = [this](TrackId id) {
@@ -18,6 +23,19 @@ LevelMeter* MixerView::meter_for(TrackId id)
 {
 	const auto meter = context.publisher.meter_of(id);
 	return meter == NO_METER ? nullptr : &context.engine.mixer.track_meters[(size_t) meter];
+}
+
+std::vector<const Track*> MixerView::shown_tracks() const
+{
+	std::vector<const Track*> shown;
+
+	for (const auto& track : context.project.tracks)
+		shown.push_back(&track);
+
+	for (const auto& bus : context.project.buses)
+		shown.push_back(&bus);
+
+	return shown;
 }
 
 void MixerView::update()
@@ -39,7 +57,8 @@ void MixerView::sync_strips()
 {
 	std::erase_if(strips, [&](const auto& entry) { return context.project.find_track(entry.first) == nullptr; });
 
-	for (const auto& track : context.project.tracks) {
+	for (const auto* shown : shown_tracks()) {
+		const auto& track = *shown;
 		auto& strip = strips[track.id];
 
 		if (strip == nullptr) {
@@ -51,7 +70,8 @@ void MixerView::sync_strips()
 			strip_row.addAndMakeVisible(*strip);
 		}
 
-		strip->show_track(track, context.selection.contains(track.id), meter_for(track.id));
+		const auto bus_colour = track.output == MASTER_TRACK ? std::nullopt : std::optional(juce::Colour(context.project.find_track(track.output)->colour));
+		strip->show_track(track, bus_colour, context.selection.contains(track.id), meter_for(track.id));
 	}
 
 	master.show_master(context.project.master, context.project.master_volume_db, context.selection.master, &context.engine.mixer.master_meter);
@@ -59,11 +79,14 @@ void MixerView::sync_strips()
 
 void MixerView::layout_strips()
 {
-	const auto& tracks = context.project.tracks;
-	strip_row.setSize((int) tracks.size() * MixerStrip::WIDTH, viewport.getMaximumVisibleHeight());
+	const auto shown = shown_tracks();
+	const auto track_count = context.project.tracks.size();
+	const auto left_of = [&](size_t position) { return (int) position * MixerStrip::WIDTH + (position >= track_count ? BUS_GAP : 0); };
+	strip_row.setSize(left_of(shown.size()), viewport.getMaximumVisibleHeight());
 
-	for (size_t position = 0; position < tracks.size(); ++position)
-		strips[tracks[position].id]->setBounds((int) position * MixerStrip::WIDTH, 0, MixerStrip::WIDTH, strip_row.getHeight());
+	for (size_t position = 0; position < shown.size(); ++position)
+		if (const auto strip = strips.find(shown[position]->id); strip != strips.end())
+			strip->second->setBounds(left_of(position), 0, MixerStrip::WIDTH, strip_row.getHeight());
 }
 
 void MixerView::paint(juce::Graphics& graphics)

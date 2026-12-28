@@ -255,6 +255,49 @@ TEST_CASE("a bypassed plugin's latency is not compensated")
 	file.deleteFile();
 }
 
+TEST_CASE("a dry track and its send through a latent bus arrive together across blocks")
+{
+	const auto file = write_ramp_file();
+	constexpr int BLOCK = 48;
+	constexpr int LENGTH = 480;
+	constexpr float SEND_GAIN = 0.25f;
+
+	TrackPlayback track;
+	track.channels = 1;
+	track.gains = {1.0f, 0.5f};
+	track.clips.push_back({AudioFile::open(file), 100, 300, 200.0, 1.0f, nullptr});
+	track.latency_after = PLUGIN_LATENCY;
+	track.routes = {{RoutePlayback::TO_MASTER, 1.0f, false, std::make_shared<DelayLine>(PLUGIN_LATENCY)}, {0, SEND_GAIN, true, nullptr}};
+
+	BusPlayback bus;
+	bus.track.channels = 2;
+	bus.track.gains = {1.0f, 1.0f};
+	bus.track.plugins = std::make_shared<PluginChain>(std::vector<PluginChain::Slot>{{std::make_shared<DelayProcessor>(PLUGIN_LATENCY), false}});
+	bus.input = std::make_shared<juce::AudioBuffer<float>>(2, MixRenderer::CHUNK_SAMPLES);
+
+	EngineSnapshot snapshot;
+	snapshot.tracks.push_back(track);
+	snapshot.buses.push_back(bus);
+
+	MixRenderer renderer;
+	std::vector<float> left(LENGTH), right(LENGTH);
+
+	for (int start = 0; start < LENGTH; start += BLOCK) {
+		float* outputs[]{left.data() + start, right.data() + start};
+		renderer.render(snapshot, {}, outputs, 2, BLOCK, {.playing = true, .start = start});
+	}
+
+	for (const auto sample : {100, 250, 399}) {
+		const auto source = (float) (sample + 100) / FILE_LENGTH;
+		CHECK(near(left[(size_t) sample], source * (1.0f + SEND_GAIN)));
+		CHECK(near(right[(size_t) sample], source * (0.5f + SEND_GAIN)));
+	}
+
+	CHECK(near(left[99], 0.0f));
+	CHECK(near(left[400], 0.0f));
+	file.deleteFile();
+}
+
 namespace
 {
 	class RingingProcessor : public PluginProcessor

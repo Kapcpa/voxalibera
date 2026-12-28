@@ -60,6 +60,7 @@ private:
 	void show_export_result(const ExportResult& result);
 	void toggle_mixer();
 	void toggle_plugin_chain();
+	void show_plugin_chain();
 	void show_plugins_of(TrackId track);
 	void show_settings(int page);
 	void show_about();

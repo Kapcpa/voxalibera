@@ -220,7 +220,8 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 		return "The project has no sample rate yet. Open an audio device first.";
 
 	SnapshotProblems problems;
-	auto snapshot = publisher.build_snapshot(rate, [&](const Track& track) { return plugins.export_chain_for(track, rate); }, ResamplingKernel::EXPORT_TAPS, problems);
+	RouteDelays delays;
+	auto snapshot = publisher.build_snapshot(rate, [&](const Track& track) { return plugins.export_chain_for(track, rate); }, ResamplingKernel::EXPORT_TAPS, delays, problems);
 
 	if (problems.files_missing)
 		return "Some clips' audio files are missing, so the export would be incomplete.";
@@ -239,11 +240,16 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 		job.length = ticks_to_samples(project.loop.end, project.tempo, rate) - job.start;
 	}
 
-	for (const auto& track : snapshot->tracks)
-		if (track.plugins != nullptr) {
-			job.pre_roll = std::max<std::int64_t>(job.pre_roll, track.plugins->total_latency());
+	for (const auto& track : snapshot->tracks) {
+		job.pre_roll = std::max<std::int64_t>(job.pre_roll, track.total_latency());
+
+		if (track.plugins != nullptr)
 			job.tail = std::max<std::int64_t>(job.tail, track.plugins->longest_tail());
-		}
+	}
+
+	for (const auto& bus : snapshot->buses)
+		if (bus.track.plugins != nullptr)
+			job.tail += bus.track.plugins->longest_tail();
 
 	if (snapshot->master_plugins != nullptr) {
 		job.pre_roll += snapshot->master_latency();

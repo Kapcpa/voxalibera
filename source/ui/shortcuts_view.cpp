@@ -56,6 +56,9 @@ namespace
 			 {"Click effect, click again", "Select, then open its window"},
 			 {"Drag effect onto a wire", "Move it there"},
 			 {"Click wire, then +", "Add an effect there"},
+			 {"Click a source or output", "Go to that track or bus"},
+			 {"Drag a send sideways", "Send level"},
+			 {"Right-click a send", "Pre-fader, reset, remove"},
 		 }},
 	};
 }

@@ -1,6 +1,7 @@
 #include "ui/tracks/track_dialog.h"
 
 #include "ui/settings/settings_parts.h"
+#include "ui/tracks/input_choices.h"
 
 #include <algorithm>
 
@@ -8,20 +9,10 @@ namespace
 {
 	constexpr int WIDTH = 480;
 	constexpr int HEIGHT = 200;
-	constexpr int FALLBACK_INPUT_COUNT = 2;
 	constexpr int MONO_ID = 1;
 	constexpr int STEREO_ID = 2;
 	constexpr auto CREATE_TEXT = "Create";
 	constexpr auto APPLY_TEXT = "Apply";
-
-	TrackInput aligned_to(TrackInput input, TrackChannels channels)
-	{
-		if (!input.is_connected())
-			return input;
-
-		const auto step = channel_count(channels);
-		return {input.first_channel - input.first_channel % step};
-	}
 }
 
 TrackDialog::TrackDialog(AppContext& context) : context(context)
@@ -35,7 +26,7 @@ TrackDialog::TrackDialog(AppContext& context) : context(context)
 
 	channels.addItem("Mono", MONO_ID);
 	channels.addItem("Stereo", STEREO_ID);
-	channels.onChange = [this] { list_inputs(aligned_to(chosen_input(), chosen_channels())); };
+	channels.onChange = [this] { list_inputs(aligned_input(chosen_input(), chosen_channels())); };
 
 	name.onReturnKey = [this] { confirm(); };
 	name.onEscapeKey = [this] { on_finished(); };
@@ -80,19 +71,6 @@ void TrackDialog::show(const juce::String& track_name, TrackChannels track_chann
 	name.grabKeyboardFocus();
 }
 
-juce::StringArray TrackDialog::device_input_names() const
-{
-	if (auto* device = context.engine.device_manager.getCurrentAudioDevice())
-		return device->getInputChannelNames();
-
-	juce::StringArray names;
-
-	for (int channel = 1; channel <= FALLBACK_INPUT_COUNT; ++channel)
-		names.add("Input " + juce::String(channel));
-
-	return names;
-}
-
 TrackChannels TrackDialog::chosen_channels() const
 {
 	return channels.getSelectedId() == STEREO_ID ? TrackChannels::stereo : TrackChannels::mono;
@@ -101,31 +79,21 @@ TrackChannels TrackDialog::chosen_channels() const
 TrackInput TrackDialog::chosen_input() const
 {
 	const auto chosen = input.getSelectedItemIndex();
-	return chosen < 0 || (size_t) chosen >= input_choices.size() ? TrackInput{} : input_choices[(size_t) chosen];
+	return chosen < 0 || (size_t) chosen >= choices.size() ? TrackInput{} : choices[(size_t) chosen];
 }
 
 void TrackDialog::list_inputs(TrackInput preferred)
 {
-	const auto names = device_input_names();
 	const auto track_channels = chosen_channels();
-	const auto step = channel_count(track_channels);
 
 	input.clear(juce::dontSendNotification);
-	input_choices.clear();
+	choices = input_choices(context.engine.device_manager, track_channels, preferred);
 
-	for (int first = 0; first + step <= names.size(); first += step)
-		input_choices.push_back({first});
+	for (size_t index = 0; index < choices.size(); ++index)
+		input.addItem(describe_input(choices[index], track_channels), (int) index + 1);
 
-	if (std::find(input_choices.begin(), input_choices.end(), preferred) == input_choices.end() && preferred.is_connected())
-		input_choices.push_back(preferred);
-
-	input_choices.push_back({TrackInput::NONE});
-
-	for (size_t index = 0; index < input_choices.size(); ++index)
-		input.addItem(describe_input(input_choices[index], track_channels), (int) index + 1);
-
-	const auto selected = std::find(input_choices.begin(), input_choices.end(), preferred);
-	input.setSelectedItemIndex(selected == input_choices.end() ? 0 : (int) (selected - input_choices.begin()), juce::dontSendNotification);
+	const auto selected = std::find(choices.begin(), choices.end(), preferred);
+	input.setSelectedItemIndex(selected == choices.end() ? 0 : (int) (selected - choices.begin()), juce::dontSendNotification);
 }
 
 void TrackDialog::confirm()

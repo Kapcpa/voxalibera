@@ -38,8 +38,14 @@ void MixRenderer::render_chunk(const EngineSnapshot& snapshot, Inputs inputs, in
 {
 	master_buffer.clear(0, sample_count);
 
+	for (const auto& bus : snapshot.buses)
+		bus.input->clear(0, sample_count);
+
 	for (const auto& track : snapshot.tracks)
 		render_track(track, inputs, offset, sample_count, block, snapshot);
+
+	for (const auto& bus : snapshot.buses)
+		render_bus(bus, sample_count, block, snapshot);
 
 	process_master(snapshot, sample_count, block);
 	master_buffer.applyGain(0, sample_count, snapshot.master_gain);
@@ -57,9 +63,7 @@ void MixRenderer::process_master(const EngineSnapshot& snapshot, int sample_coun
 
 void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
 {
-	const auto latency = (track.plugins != nullptr ? track.plugins->total_latency() : 0) + snapshot.master_latency();
-	const auto source_position = position_ahead(block, latency);
-	const auto& tempo = snapshot.tempo;
+	const auto source_position = position_ahead(block, track.total_latency() + snapshot.master_latency());
 	const auto before_loop_end = block.wraps_ahead() && source_position < block.loop.end ? (int) std::min<std::int64_t>(sample_count, block.loop.end - source_position) : sample_count;
 
 	track_buffer.clear(0, sample_count);
@@ -77,8 +81,25 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 	if (track.channels == 1)
 		track_buffer.copyFrom(RIGHT, 0, track_buffer, LEFT, 0, sample_count);
 
+	process_and_route(track, sample_count, block, snapshot);
+}
+
+void MixRenderer::render_bus(const BusPlayback& bus, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
+{
+	for (const auto channel : {LEFT, RIGHT})
+		track_buffer.copyFrom(channel, 0, *bus.input, channel, 0, sample_count);
+
+	process_and_route(bus.track, sample_count, block, snapshot);
+}
+
+void MixRenderer::process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
+{
+	const auto source_position = position_ahead(block, track.total_latency() + snapshot.master_latency());
+
 	if (track.plugins != nullptr)
-		track.plugins->process(track_buffer, sample_count, {block.playing, block.recording, source_position, tempo, block.wraps_ahead() ? block.loop : Transport::Loop{}});
+		track.plugins->process(track_buffer, sample_count, {block.playing, block.recording, source_position, snapshot.tempo, block.wraps_ahead() ? block.loop : Transport::Loop{}});
+
+	add_to_routes(track, true, sample_count, snapshot);
 
 	track_buffer.applyGain(LEFT, 0, sample_count, track.audible ? track.gains.left : 0.0f);
 	track_buffer.applyGain(RIGHT, 0, sample_count, track.audible ? track.gains.right : 0.0f);
@@ -86,8 +107,25 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 	if (track.meter != NO_METER && track.meter < (int) MAX_TRACK_METERS)
 		track_meters[(size_t) track.meter].measure(track_buffer.getArrayOfReadPointers(), track_buffer.getNumChannels(), sample_count);
 
-	master_buffer.addFrom(LEFT, 0, track_buffer, LEFT, 0, sample_count);
-	master_buffer.addFrom(RIGHT, 0, track_buffer, RIGHT, 0, sample_count);
+	add_to_routes(track, false, sample_count, snapshot);
+}
+
+void MixRenderer::add_to_routes(const TrackPlayback& track, bool pre_fader, int sample_count, const EngineSnapshot& snapshot)
+{
+	for (const auto& route : track.routes) {
+		if (route.pre_fader != pre_fader)
+			continue;
+
+		auto& destination = route.bus == RoutePlayback::TO_MASTER ? master_buffer : *snapshot.buses[(size_t) route.bus].input;
+
+		if (route.delay != nullptr) {
+			route.delay->add_to(destination, track_buffer, sample_count, route.gain);
+			continue;
+		}
+
+		for (const auto channel : {LEFT, RIGHT})
+			destination.addFrom(channel, 0, track_buffer, channel, 0, sample_count, route.gain);
+	}
 }
 
 void MixRenderer::add_clips(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)
