@@ -8,6 +8,7 @@
 #include "engine/plugins/builtin/noise_gate.h"
 #include "engine/plugins/builtin/overdrive.h"
 #include "engine/plugins/builtin/parametric_eq.h"
+#include "engine/plugins/builtin/reverb.h"
 
 #include <array>
 #include <functional>
@@ -23,7 +24,7 @@ struct BuiltinPlugin
 inline constexpr auto BUILTIN_FORMAT = "builtin";
 inline constexpr auto BUILTIN_MANUFACTURER = "Voxalibera";
 
-inline const std::array<BuiltinPlugin, 8> BUILTIN_PLUGINS{{
+inline const std::array<BuiltinPlugin, 9> BUILTIN_PLUGINS{{
 	{"noise-gate", "Noise Gate", [] { return std::make_shared<NoiseGate>(); }},
 	{"overdrive", "Overdrive", [] { return std::make_shared<Overdrive>(); }},
 	{"blues-drive", "Blues Drive", [] { return std::make_shared<BluesDrive>(); }},
@@ -32,6 +33,7 @@ inline const std::array<BuiltinPlugin, 8> BUILTIN_PLUGINS{{
 	{"cabinet", "Cabinet", [] { return std::make_shared<Cabinet>(); }},
 	{"graphic-eq", "Graphic Eq", [] { return std::make_shared<GraphicEq>(); }},
 	{"parametric-eq", "Parametric Eq", [] { return std::make_shared<ParametricEq>(); }},
+	{"reverb", "Reverb", [] { return std::make_shared<Reverb>(); }},
 }};
 
 inline std::shared_ptr<PluginProcessor> create_builtin_plugin(const juce::String& identifier)
