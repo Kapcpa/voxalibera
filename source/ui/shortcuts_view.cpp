@@ -60,6 +60,13 @@ namespace
 			 {"Drag a send sideways", "Send level"},
 			 {"Right-click a send", "Pre-fader, reset, remove"},
 		 }},
+		{"Parametric Eq",
+		 {
+			 {"Double-click", "Add a band, or remove it"},
+			 {"Drag a band", "Frequency and gain (Q on cuts)"},
+			 {"Wheel", "Q"},
+			 {"Right-click a band", "Shape, remove"},
+		 }},
 	};
 }
 

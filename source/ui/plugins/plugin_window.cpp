@@ -2,6 +2,7 @@
 
 #include "core/media/impulse_import.h"
 #include "ui/plugins/builtin_editor.h"
+#include "ui/plugins/parametric_eq_editor.h"
 #include "ui/theme.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -21,6 +22,9 @@ namespace
 			context.plugins.use_media_folder(context.project.folder);
 			return relative;
 		};
+
+		if (auto* parametric_eq = dynamic_cast<ParametricEq*>(&processor))
+			return std::make_unique<ParametricEqEditor>(*parametric_eq, name);
 
 		if (auto* builtin = dynamic_cast<BuiltinProcessor*>(&processor))
 			return std::make_unique<BuiltinEditor>(*builtin, name, import_into_project, impulse_wildcard());
