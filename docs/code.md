@@ -94,8 +94,9 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `plugins/builtin/noise_gate` - a basic gate with threshold, hold, release and range; goes before the drives.
 - `plugins/builtin/graphic_eq` - a seven-band graphic EQ (100 Hz to 6.4 kHz) with an output level.
 - `plugins/builtin/parametric_eq` - up to eight bands (bell, shelves, low and high cut) with frequency, gain and Q; a band fades in and out when it's added, removed or changes shape.
+- `plugins/builtin/reverb` - an algorithmic reverb: diffusers, then eight delay lines feeding each other through a matrix that keeps their energy, with a slow drift so the tail doesn't ring. Decay is the time to fall by 60 dB, and a longer one isn't louder.
 - `plugins/builtin/cabinet` - two impulse responses (mic A and B) with blend, B alignment and polarity, then low and high cut, resonance and presence. IRs are read on the message thread and handed to the audio thread through a queue.
-- `dsp/` - building blocks for our effects: filters (`OnePole` for first order, `Svf` for second order, with `magnitude_db` for drawing the response), diode and rail clipping, envelope follower, oversampler, impulse response loading.
+- `dsp/` - building blocks for our effects: filters (`OnePole` for first order, `Svf` for second order, with `magnitude_db` for drawing the response), diode and rail clipping, envelope follower, a delay line readable between samples (`FractionalDelay`), oversampler, impulse response loading.
 - `plugins/hosted_plugin` - `HostedPlugin`: a VST3 or LV2 plugin behind `PluginProcessor` (channel layout, playhead, state, change notifications, editor).
 
 `transport.play()` / `stop()` / `record()` / `locate(sample)` - safe to call from the UI; applied at the next audio block.

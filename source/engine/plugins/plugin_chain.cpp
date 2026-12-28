@@ -33,6 +33,7 @@ int PluginChain::longest_tail() const
 
 void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead)
 {
+	const juce::ScopedNoDenormals no_denormals;
 	const auto input_silent = buffer.getMagnitude(0, sample_count) < SILENCE;
 
 	if (input_silent && !ringing && remaining_tail <= 0)
