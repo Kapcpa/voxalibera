@@ -147,6 +147,15 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - The snapshot holds buses ordered so that each one comes after everything feeding it, each with its own input buffer allocated by the publisher.
 - A track reads ahead by its slowest path to the master (`RouteLatencies`); faster routes wait in a `DelayLine`. The publisher keeps delay lines between snapshots, so moving a fader doesn't interrupt them. An armed track's own output is never delayed, so monitoring stays fast.
 
+### Automation
+
+- An `AutomationCurve` (`engine/automation`) is a list of points sorted by position, each with a value and a bend for the way to the next one; two points at one position make a jump. In the model positions are in ticks, like the loop, so they stay on the bars when the tempo changes; the publisher converts them to device samples.
+- Curves live with what they automate: `Track::volume_automation` and `pan_automation`, `Send::automation`, `Plugin::automation` by parameter key. Moving or deleting an effect or a send takes its automation along, also through undo. `ParameterAddress` names any of them; read with `automation_of`, change with `edit.set_automation(address, curve)`.
+- Volume and sends are in dB, pan from -1 to 1, effect parameters from 0 to 1 along the knob. Changing the range or `centre` of a released parameter would move saved automation. Parameter keys are `BuiltinParameterInfo::key`, or JUCE's parameter ID for VST3 and LV2.
+- A curve with points replaces the fader or knob. `BuiltinParameter::value()` is what plays now, `chosen_value()` what the user set and what gets saved. Hosted plugins have only one value, so theirs stays where automation left it.
+- `MixRenderer` reads fader curves every 64 samples and ramps between them; `PluginChain` splits blocks for automated effects into 256 samples and calls `follow_automation` before each part. Both use the position of the sound being processed, with latency and the loop accounted for. When stopped, everything follows the playhead.
+- Without automation, faders, mute and solo glide over `RampedGain::GLIDE_SAMPLES`. Those ramps, like the delay lines, are kept between snapshots in `MixState`.
+
 ### Export
 
 - File > Export Mix (Ctrl+Shift+E) renders the whole song or the loop range to WAV at the project's rate: 16-bit with TPDF dither, 24-bit or 32-bit float. It runs on its own thread (`MixExport`), so playback and the UI keep going; the dialog stays open with a progress bar and blocks other commands.

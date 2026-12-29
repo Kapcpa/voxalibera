@@ -52,6 +52,11 @@ StereoGains stereo_balance_gains(float pan)
 	return {std::min(1.0f, 1.0f - clamped), std::min(1.0f, 1.0f + clamped)};
 }
 
+StereoGains pan_gains(float pan, int channels)
+{
+	return channels == 1 ? mono_pan_gains(pan) : stereo_balance_gains(pan);
+}
+
 void LevelMeter::measure(const float* const* channels, int channel_count, int sample_count)
 {
 	for (int channel = 0; channel < CHANNELS && channel < channel_count; ++channel) {

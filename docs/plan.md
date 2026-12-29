@@ -98,8 +98,7 @@ The core loop: arm a track, record, hear it back, record again.
 Everything needed to finish a mix of recorded tracks without leaving the app.
 
 - Sends, buses, groups; latency compensation extended to all of them.
-- Automation lanes for volume, pan and any effect parameter (read, write, touch, latch), curve editing.
-- Presets for effects: save and load a plugin's state as a file, factory presets for our own effects.
+- Automation lanes for volume, pan, sends and any effect parameter, curve editing.
 - Our own reverb, delay, compressor and limiter.
 
 ### 5. Beats
@@ -133,6 +132,8 @@ Drums from your own samples, clicked in like FL's step sequencer.
 ### Later
 
 CPU strategies, in order of need: freeze (render a track with its effects to a file in the background and play that instead, until it's unfrozen), spreading independent tracks across processor cores, anticipative processing (render tracks that aren't live ahead of time on worker threads, keeping only live tracks at low latency).
+
+Writing automation from faders and knobs (write, touch, latch), presets for effects (a plugin's state as a file, factory presets for our own).
 
 Clip launcher (session grid), CLAP, out-of-process plugin sandboxing, time-stretch (Rubber Band), stem separation (offline, open models), DAWproject import/export, scripting (Lua), tempo changes and time-signature changes, video.
 

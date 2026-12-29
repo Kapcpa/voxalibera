@@ -16,6 +16,7 @@ public:
 
 		bool is_active() const { return enabled && end > start; }
 		std::int64_t length() const { return end - start; }
+		std::int64_t wrap(std::int64_t position) const { return !is_active() || position < end ? position : start + (position - end) % length(); }
 		bool operator==(const Loop&) const = default;
 	};
 

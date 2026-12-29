@@ -1,10 +1,12 @@
 #pragma once
 
 #include "engine/audio_file.h"
+#include "engine/automation.h"
 #include "engine/delay_line.h"
 #include "engine/levels.h"
 #include "engine/musical_time.h"
 #include "engine/plugins/plugin_chain.h"
+#include "engine/ramped_gain.h"
 #include "engine/resampler.h"
 
 #include <cstdint>
@@ -35,6 +37,8 @@ struct RoutePlayback
 	float gain = 1.0f;
 	bool pre_fader = false;
 	std::shared_ptr<DelayLine> delay;
+	AutomationCurve level = {};
+	std::shared_ptr<RampedGain> ramp = std::make_shared<RampedGain>();
 };
 
 struct TrackPlayback
@@ -49,6 +53,10 @@ struct TrackPlayback
 	std::shared_ptr<PluginChain> plugins;
 	int latency_after = 0;
 	std::vector<RoutePlayback> routes{RoutePlayback{}};
+	AutomationCurve volume;
+	AutomationCurve pan;
+	ChainAutomation effects;
+	std::shared_ptr<StereoRampedGain> ramp = std::make_shared<StereoRampedGain>();
 
 	int total_latency() const { return latency_after + (plugins != nullptr ? plugins->total_latency() : 0); }
 };
@@ -64,7 +72,10 @@ struct EngineSnapshot
 	Tempo tempo;
 	bool metronome = false;
 	float master_gain = 1.0f;
+	AutomationCurve master_volume;
+	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
 	std::shared_ptr<PluginChain> master_plugins;
+	ChainAutomation master_effects;
 	std::vector<TrackPlayback> tracks;
 	std::vector<BusPlayback> buses;
 

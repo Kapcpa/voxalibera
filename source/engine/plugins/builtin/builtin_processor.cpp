@@ -2,20 +2,45 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace
 {
 	constexpr auto FILES_KEY = "files";
+	constexpr auto NOT_AUTOMATED = std::numeric_limits<float>::quiet_NaN();
 }
 
-BuiltinParameter::BuiltinParameter(BuiltinParameterInfo parameter_info) : info(std::move(parameter_info)), current(info.default_value)
+BuiltinParameter::BuiltinParameter(BuiltinParameterInfo parameter_info) : info(std::move(parameter_info)), chosen(info.default_value), automated(NOT_AUTOMATED), range(info.minimum, info.maximum)
 {
+	if (info.centre)
+		range.setSkewForCentre(*info.centre);
+}
+
+float BuiltinParameter::value() const
+{
+	const auto followed = automated.load(std::memory_order_relaxed);
+	return std::isnan(followed) ? chosen_value() : followed;
+}
+
+float BuiltinParameter::value_at(float position) const
+{
+	return usable(range.convertFrom0to1(position));
+}
+
+float BuiltinParameter::usable(float value) const
+{
+	const auto clamped = std::clamp(value, info.minimum, info.maximum);
+	return is_choice() ? std::round(clamped) : clamped;
+}
+
+void BuiltinParameter::stop_following()
+{
+	automated.store(NOT_AUTOMATED, std::memory_order_relaxed);
 }
 
 void BuiltinParameter::store(float value)
 {
-	const auto clamped = std::clamp(value, info.minimum, info.maximum);
-	current.store(is_choice() ? std::round(clamped) : clamped, std::memory_order_relaxed);
+	chosen.store(usable(value), std::memory_order_relaxed);
 }
 
 BuiltinParameter& BuiltinProcessor::add_parameter(BuiltinParameterInfo info)
@@ -40,6 +65,29 @@ void BuiltinProcessor::set_parameter(BuiltinParameter& parameter, float value)
 	mark_changed();
 }
 
+int BuiltinProcessor::parameter_index(const juce::String& key) const
+{
+	const auto found = std::ranges::find_if(parameter_list, [&](const auto& parameter) { return parameter->info.key == key; });
+	return found == parameter_list.end() ? NO_PARAMETER : (int) (found - parameter_list.begin());
+}
+
+void BuiltinProcessor::follow_automation(std::span<const ParameterCurve> curves, std::int64_t position)
+{
+	if (curves.empty() && !following)
+		return;
+
+	for (size_t index = 0; index < parameter_list.size(); ++index) {
+		const auto found = std::ranges::find(curves, (int) index, &ParameterCurve::parameter);
+
+		if (found == curves.end())
+			parameter_list[index]->stop_following();
+		else
+			parameter_list[index]->follow(found->curve.value_at(position));
+	}
+
+	following = !curves.empty();
+}
+
 void BuiltinProcessor::set_file(BuiltinFile& file, const juce::String& relative_path)
 {
 	file.relative_path = relative_path;
@@ -60,7 +108,7 @@ juce::MemoryBlock BuiltinProcessor::get_state() const
 	auto* values = new juce::DynamicObject();
 
 	for (const auto& parameter : parameter_list)
-		values->setProperty(parameter->info.key, parameter->value());
+		values->setProperty(parameter->info.key, parameter->chosen_value());
 
 	if (!file_list.empty()) {
 		auto* paths = new juce::DynamicObject();

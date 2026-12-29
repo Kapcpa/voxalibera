@@ -10,14 +10,45 @@ namespace
 	constexpr int RIGHT = 1;
 	constexpr float MONO_SUM_GAIN = 0.5f;
 
-	std::int64_t wrapped_into_loop(std::int64_t position, const Transport::Loop& loop)
-	{
-		return position < loop.end ? position : loop.start + (position - loop.end) % loop.length();
-	}
+	constexpr int GAIN_STEP_SAMPLES = 64;
 
 	std::int64_t position_ahead(const Transport::Block& block, int latency)
 	{
-		return block.wraps_ahead() ? wrapped_into_loop(block.start + latency, block.loop) : block.start + latency;
+		return block.wraps_ahead() ? block.loop.wrap(block.start + latency) : block.start + latency;
+	}
+
+	std::int64_t heard_position(const Transport::Block& block, int offset)
+	{
+		return block.playing ? position_ahead(block, offset) : block.start;
+	}
+
+	PluginPlayhead playhead_ahead(const Transport::Block& block, int latency, const Tempo& tempo)
+	{
+		return {block.playing, block.recording, block.playing ? block.start + latency : block.start, tempo, block.wraps_ahead() ? block.loop : Transport::Loop{}};
+	}
+
+	float automated_level(const AutomationCurve& curve, std::int64_t position)
+	{
+		return curve.is_empty() ? 1.0f : fader_gain(curve.value_at(position));
+	}
+
+	StereoGains automated_gains(const TrackPlayback& track, std::int64_t position)
+	{
+		const auto volume = automated_level(track.volume, position);
+		const auto pan = track.pan.is_empty() ? StereoGains{} : pan_gains(track.pan.value_at(position), track.channels);
+		return {volume * pan.left, volume * pan.right};
+	}
+
+	GainSpan next_gain(RampedGain& ramp, float wanted, bool automated, int sample_count)
+	{
+		return automated ? ramp.follow(wanted) : ramp.glide_to(wanted, sample_count);
+	}
+
+	template <typename Step>
+	void in_gain_steps(int sample_count, const Step& step)
+	{
+		for (int offset = 0; offset < sample_count; offset += GAIN_STEP_SAMPLES)
+			step(offset, std::min(GAIN_STEP_SAMPLES, sample_count - offset));
 	}
 }
 
@@ -48,7 +79,7 @@ void MixRenderer::render_chunk(const EngineSnapshot& snapshot, Inputs inputs, in
 		render_bus(bus, sample_count, block, snapshot);
 
 	process_master(snapshot, sample_count, block);
-	master_buffer.applyGain(0, sample_count, snapshot.master_gain);
+	apply_master_fader(snapshot, sample_count, block);
 	master_meter.measure(master_buffer.getArrayOfReadPointers(), master_buffer.getNumChannels(), sample_count);
 }
 
@@ -57,8 +88,15 @@ void MixRenderer::process_master(const EngineSnapshot& snapshot, int sample_coun
 	if (snapshot.master_plugins == nullptr)
 		return;
 
-	const auto source_position = position_ahead(block, snapshot.master_latency());
-	snapshot.master_plugins->process(master_buffer, sample_count, {block.playing, block.recording, source_position, snapshot.tempo, block.wraps_ahead() ? block.loop : Transport::Loop{}});
+	snapshot.master_plugins->process(master_buffer, sample_count, playhead_ahead(block, snapshot.master_latency(), snapshot.tempo), snapshot.master_effects);
+}
+
+void MixRenderer::apply_master_fader(const EngineSnapshot& snapshot, int sample_count, Transport::Block block)
+{
+	in_gain_steps(sample_count, [&](int offset, int count) {
+		const auto gain = next_gain(*snapshot.master_ramp, snapshot.master_gain * automated_level(snapshot.master_volume, heard_position(block, offset + count)), !snapshot.master_volume.is_empty(), count);
+		master_buffer.applyGainRamp(offset, count, gain.from, gain.to);
+	});
 }
 
 void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
@@ -94,38 +132,58 @@ void MixRenderer::render_bus(const BusPlayback& bus, int sample_count, Transport
 
 void MixRenderer::process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
 {
-	const auto source_position = position_ahead(block, track.total_latency() + snapshot.master_latency());
-
 	if (track.plugins != nullptr)
-		track.plugins->process(track_buffer, sample_count, {block.playing, block.recording, source_position, snapshot.tempo, block.wraps_ahead() ? block.loop : Transport::Loop{}});
+		track.plugins->process(track_buffer, sample_count, playhead_ahead(block, track.total_latency() + snapshot.master_latency(), snapshot.tempo), track.effects);
 
-	add_to_routes(track, true, sample_count, snapshot);
-
-	track_buffer.applyGain(LEFT, 0, sample_count, track.audible ? track.gains.left : 0.0f);
-	track_buffer.applyGain(RIGHT, 0, sample_count, track.audible ? track.gains.right : 0.0f);
+	add_to_routes(track, true, sample_count, block, snapshot);
+	apply_fader(track, sample_count, block, track.latency_after + snapshot.master_latency());
 
 	if (track.meter != NO_METER && track.meter < (int) MAX_TRACK_METERS)
 		track_meters[(size_t) track.meter].measure(track_buffer.getArrayOfReadPointers(), track_buffer.getNumChannels(), sample_count);
 
-	add_to_routes(track, false, sample_count, snapshot);
+	add_to_routes(track, false, sample_count, block, snapshot);
 }
 
-void MixRenderer::add_to_routes(const TrackPlayback& track, bool pre_fader, int sample_count, const EngineSnapshot& snapshot)
+void MixRenderer::apply_fader(const TrackPlayback& track, int sample_count, Transport::Block block, int latency)
 {
-	for (const auto& route : track.routes) {
-		if (route.pre_fader != pre_fader)
-			continue;
+	const auto fader = track.audible ? track.gains : StereoGains{0.0f, 0.0f};
+	const auto is_automated = !track.volume.is_empty() || !track.pan.is_empty();
 
-		auto& destination = route.bus == RoutePlayback::TO_MASTER ? master_buffer : *snapshot.buses[(size_t) route.bus].input;
+	in_gain_steps(sample_count, [&](int offset, int count) {
+		const auto automated = automated_gains(track, heard_position(block, latency + offset + count));
+		const auto left = next_gain(track.ramp->left, fader.left * automated.left, is_automated, count);
+		const auto right = next_gain(track.ramp->right, fader.right * automated.right, is_automated, count);
+		track_buffer.applyGainRamp(LEFT, offset, count, left.from, left.to);
+		track_buffer.applyGainRamp(RIGHT, offset, count, right.from, right.to);
+	});
+}
 
-		if (route.delay != nullptr) {
-			route.delay->add_to(destination, track_buffer, sample_count, route.gain);
-			continue;
+void MixRenderer::add_to_routes(const TrackPlayback& track, bool pre_fader, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
+{
+	for (const auto& route : track.routes)
+		if (route.pre_fader == pre_fader)
+			add_to_route(route, sample_count, block, track.latency_after + snapshot.master_latency(), snapshot);
+}
+
+void MixRenderer::add_to_route(const RoutePlayback& route, int sample_count, Transport::Block block, int latency, const EngineSnapshot& snapshot)
+{
+	auto& destination = route.bus == RoutePlayback::TO_MASTER ? master_buffer : *snapshot.buses[(size_t) route.bus].input;
+
+	in_gain_steps(sample_count, [&](int offset, int count) {
+		const auto gain = next_gain(*route.ramp, route.gain * automated_level(route.level, heard_position(block, latency + offset + count)), !route.level.is_empty(), count);
+
+		for (const auto channel : {LEFT, RIGHT}) {
+			const auto* source = track_buffer.getReadPointer(channel, offset);
+
+			if (route.delay != nullptr)
+				route_buffer.copyFromWithRamp(channel, offset, source, count, gain.from, gain.to);
+			else
+				destination.addFromWithRamp(channel, offset, source, count, gain.from, gain.to);
 		}
+	});
 
-		for (const auto channel : {LEFT, RIGHT})
-			destination.addFrom(channel, 0, track_buffer, channel, 0, sample_count, route.gain);
-	}
+	if (route.delay != nullptr)
+		route.delay->add_to(destination, route_buffer, sample_count);
 }
 
 void MixRenderer::add_clips(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)

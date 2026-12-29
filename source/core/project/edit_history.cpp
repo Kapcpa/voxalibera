@@ -231,6 +231,17 @@ void Edit::move_plugin(PluginId id, TrackId target, size_t position)
 	});
 }
 
+void Edit::set_automation(const ParameterAddress& address, const AutomationCurve& curve)
+{
+	if (!can_automate(current_project(), address))
+		return;
+
+	record({
+		[address, curve](Project& target) { store_automation(target, address, curve); },
+		[address, old_curve = automation_of(current_project(), address)](Project& target) { store_automation(target, address, old_curve); },
+	});
+}
+
 void Edit::commit()
 {
 	if (history == nullptr || transaction.operations.empty())

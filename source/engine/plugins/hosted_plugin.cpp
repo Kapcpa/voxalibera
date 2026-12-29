@@ -66,6 +66,26 @@ void HostedPlugin::prepare(const PluginProcessContext& context)
 	tail = (int) (std::clamp(std::isfinite(tail_seconds) ? tail_seconds : MAX_TAIL_SECONDS, MIN_TAIL_SECONDS, MAX_TAIL_SECONDS) * sample_rate);
 }
 
+int HostedPlugin::parameter_index(const juce::String& key) const
+{
+	for (int index = 0; index < instance->getParameters().size(); ++index)
+		if (const auto* parameter = instance->getHostedParameter(index); parameter != nullptr && parameter->getParameterID() == key)
+			return index;
+
+	return NO_PARAMETER;
+}
+
+void HostedPlugin::follow_automation(std::span<const ParameterCurve> curves, std::int64_t position)
+{
+	for (const auto& [index, curve] : curves) {
+		auto* parameter = instance->getParameters()[index];
+		const auto value = std::clamp(curve.value_at(position), 0.0f, 1.0f);
+
+		if (parameter != nullptr && !juce::exactlyEqual(parameter->getValue(), value))
+			parameter->setValue(value);
+	}
+}
+
 void HostedPlugin::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead)
 {
 	playhead_now = playhead;

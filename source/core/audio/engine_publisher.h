@@ -14,7 +14,15 @@
 
 using ChainForTrack = std::function<std::shared_ptr<PluginChain>(const Track&)>;
 
-using RouteDelays = std::map<std::tuple<TrackId, TrackId, bool>, std::shared_ptr<DelayLine>>;
+struct MixState
+{
+	using RouteKey = std::tuple<TrackId, TrackId, bool>;
+
+	std::map<RouteKey, std::shared_ptr<DelayLine>> delays;
+	std::map<RouteKey, std::shared_ptr<RampedGain>> route_ramps;
+	std::map<TrackId, std::shared_ptr<StereoRampedGain>> track_ramps;
+	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
+};
 
 struct SnapshotProblems
 {
@@ -28,14 +36,16 @@ public:
 	EnginePublisher(AudioEngine& engine, const Project& project, AudioFilePool& files, PluginPool& plugins, ReadAhead& read_ahead);
 
 	void update(double now);
-	std::unique_ptr<EngineSnapshot> build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, RouteDelays& delays, SnapshotProblems& problems);
+	std::unique_ptr<EngineSnapshot> build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, MixState& state, SnapshotProblems& problems);
 	int meter_of(TrackId id) const;
 	double mismatched_file_rate() const { return mismatched_rate; }
 
 private:
 	void publish(double now);
 	TrackPlayback build_track(const Track& track, double rate, const ChainForTrack& chain_for, int resampler_taps, SnapshotProblems& problems);
-	void add_routes(EngineSnapshot& snapshot, const std::vector<const Track*>& buses, RouteDelays& delays) const;
+	void add_routes(EngineSnapshot& snapshot, double rate, const std::vector<const Track*>& buses, MixState& state) const;
+	AutomationCurve automation_in_samples(const AutomationCurve& curve, double rate) const;
+	ChainAutomation chain_automation(const Track& track, const PluginChain* chain, double rate) const;
 	bool bus_latency_changed() const;
 	std::optional<ClipPlayback> build_clip(const Clip& clip, double rate, int resampler_taps, SnapshotProblems& problems);
 	std::shared_ptr<const ResamplingKernel> resampler_for(double step, int taps);
@@ -54,7 +64,7 @@ private:
 	double mismatched_rate = 0.0;
 	double next_retry = 0.0;
 	std::map<TrackId, int> meters;
-	RouteDelays route_delays;
+	MixState mix_state;
 	std::vector<std::pair<std::shared_ptr<PluginChain>, int>> published_bus_latencies;
 	std::set<juce::String> reported_rate_mismatches;
 	std::map<std::pair<std::int64_t, int>, std::shared_ptr<const ResamplingKernel>> resamplers;

@@ -49,6 +49,27 @@ namespace
 		return object.get();
 	}
 
+	juce::var write_curve(const AutomationCurve& curve)
+	{
+		juce::Array<juce::var> points;
+
+		for (const auto& point : curve.points) {
+			Object object = new juce::DynamicObject();
+			object->setProperty("position", (juce::int64) point.position);
+			object->setProperty("value", point.value);
+			object->setProperty("bend", point.bend);
+			points.add(object.get());
+		}
+
+		return points;
+	}
+
+	void write_curve(juce::DynamicObject& object, const juce::String& key, const AutomationCurve& curve)
+	{
+		if (!curve.is_empty())
+			object.setProperty(key, write_curve(curve));
+	}
+
 	juce::var write_plugin(const Plugin& plugin)
 	{
 		Object object = new juce::DynamicObject();
@@ -63,6 +84,15 @@ namespace
 		if (!plugin.state.isEmpty())
 			object->setProperty("state", plugin.state.toBase64Encoding());
 
+		if (!plugin.automation.empty()) {
+			Object automation = new juce::DynamicObject();
+
+			for (const auto& [parameter, curve] : plugin.automation)
+				write_curve(*automation, parameter, curve);
+
+			object->setProperty("automation", automation.get());
+		}
+
 		return object.get();
 	}
 
@@ -72,6 +102,7 @@ namespace
 		object->setProperty("bus", send.bus.value);
 		object->setProperty("level-db", send.level_db);
 		object->setProperty("pre-fader", send.pre_fader);
+		write_curve(*object, "level-automation", send.automation);
 		return object.get();
 	}
 
@@ -105,11 +136,25 @@ namespace
 		object->setProperty("expanded", track.expanded);
 		object->setProperty("volume-db", track.volume_db);
 		object->setProperty("pan", track.pan);
+		write_curve(*object, "volume-automation", track.volume_automation);
+		write_curve(*object, "pan-automation", track.pan_automation);
 		object->setProperty("output", track.output == MASTER_TRACK ? juce::var() : juce::var(track.output.value));
 		object->setProperty("sends", sends);
 		object->setProperty("clips", clips);
 		object->setProperty("plugins", plugins);
 		return object.get();
+	}
+
+	AutomationCurve read_curve(const juce::var& json)
+	{
+		AutomationCurve curve;
+
+		if (const auto* points = json.getArray())
+			for (const auto& point : *points)
+				curve.points.push_back({std::max<std::int64_t>(0, read_samples(point, "position")), (float) read(point, "value", 0.0), std::clamp((float) read(point, "bend", 0.0), -1.0f, 1.0f)});
+
+		std::ranges::stable_sort(curve.points, {}, &AutomationPoint::position);
+		return curve;
 	}
 
 	Clip read_clip(const juce::var& json)
@@ -140,6 +185,12 @@ namespace
 		plugin.version = read(json, "version", "").toString();
 		plugin.bypass = (bool) read(json, "bypass", false);
 		plugin.state.fromBase64Encoding(read(json, "state", "").toString());
+
+		if (const auto* automation = read(json, "automation", juce::var()).getDynamicObject())
+			for (const auto& [parameter, points] : automation->getProperties())
+				if (auto curve = read_curve(points); !curve.is_empty())
+					plugin.automation[parameter.toString()] = std::move(curve);
+
 		return plugin;
 	}
 
@@ -149,6 +200,7 @@ namespace
 		send.bus = TrackId{(int) read(json, "bus", 0)};
 		send.level_db = (float) read(json, "level-db", 0.0);
 		send.pre_fader = (bool) read(json, "pre-fader", false);
+		send.automation = read_curve(read(json, "level-automation", juce::var()));
 		return send;
 	}
 
@@ -170,6 +222,8 @@ namespace
 		track.expanded = (bool) read(json, "expanded", false);
 		track.volume_db = (float) read(json, "volume-db", 0.0);
 		track.pan = (float) read(json, "pan", 0.0);
+		track.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
+		track.pan_automation = read_curve(read(json, "pan-automation", juce::var()));
 
 		track.output = output.isVoid() ? MASTER_TRACK : TrackId{(int) output};
 
@@ -260,6 +314,7 @@ namespace
 
 		Object object = new juce::DynamicObject();
 		object->setProperty("plugins-bypassed", master.plugins_bypassed);
+		write_curve(*object, "volume-automation", master.volume_automation);
 		object->setProperty("plugins", plugins);
 		return object.get();
 	}
@@ -268,6 +323,7 @@ namespace
 	{
 		auto master = master_track();
 		master.plugins_bypassed = (bool) read(json, "plugins-bypassed", false);
+		master.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
 
 		if (const auto* plugins = read(json, "plugins", juce::var()).getArray())
 			for (const auto& plugin : *plugins)

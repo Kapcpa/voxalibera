@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/project/automation.h"
 #include "core/project/model.h"
 
 #include <functional>
@@ -82,6 +83,7 @@ public:
 	PluginId add_plugin(TrackId track_id, Plugin plugin, size_t position);
 	void remove_plugin(PluginId id);
 	void move_plugin(PluginId id, TrackId target, size_t position);
+	void set_automation(const ParameterAddress& address, const AutomationCurve& curve);
 	void commit();
 
 private:

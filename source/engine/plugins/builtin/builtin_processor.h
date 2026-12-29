@@ -26,7 +26,9 @@ class BuiltinParameter
 public:
 	explicit BuiltinParameter(BuiltinParameterInfo info);
 
-	float value() const { return current.load(std::memory_order_relaxed); }
+	float value() const;
+	float chosen_value() const { return chosen.load(std::memory_order_relaxed); }
+	float value_at(float position) const;
 	bool is_choice() const { return !info.choices.isEmpty(); }
 
 	const BuiltinParameterInfo info;
@@ -35,8 +37,13 @@ private:
 	friend class BuiltinProcessor;
 
 	void store(float value);
+	void follow(float position) { automated.store(value_at(position), std::memory_order_relaxed); }
+	void stop_following();
+	float usable(float value) const;
 
-	std::atomic<float> current;
+	std::atomic<float> chosen;
+	std::atomic<float> automated;
+	juce::NormalisableRange<float> range;
 };
 
 struct BuiltinFileInfo
@@ -70,6 +77,9 @@ public:
 	const std::vector<std::unique_ptr<BuiltinFile>>& files() const { return file_list; }
 	void set_file(BuiltinFile& file, const juce::String& relative_path);
 	juce::File resolve(const BuiltinFile& file) const;
+	int parameter_index(const juce::String& key) const override;
+	void follow_automation(std::span<const ParameterCurve> curves, std::int64_t position) override;
+
 	void use_media_folder(const juce::File& folder) { media_folder = folder; }
 
 	virtual ReductionMeter* reduction_meter() { return nullptr; }
@@ -88,4 +98,5 @@ private:
 	std::vector<std::unique_ptr<BuiltinParameter>> parameter_list;
 	std::vector<std::unique_ptr<BuiltinFile>> file_list;
 	juce::File media_folder;
+	bool following = false;
 };

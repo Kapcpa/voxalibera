@@ -55,7 +55,7 @@ std::shared_ptr<PluginChain> PluginPool::chain_for(const Track& track)
 
 	for (const auto& plugin : track.plugins)
 		if (auto instance = instance_for(plugin))
-			slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed});
+			slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed, plugin.id.value});
 
 	auto& chain = chains[track.id];
 
@@ -78,7 +78,7 @@ std::shared_ptr<PluginChain> PluginPool::export_chain_for(const Track& track, do
 			continue;
 
 		instance->set_non_realtime(true);
-		slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed});
+		slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed, plugin.id.value});
 	}
 
 	return slots.empty() ? nullptr : std::make_shared<PluginChain>(std::move(slots));

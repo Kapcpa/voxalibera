@@ -15,12 +15,14 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/clipboard.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editors.cpp
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/project/automation.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/project_file.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/routing.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/takes.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/audio_file.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/automation.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/delay_line.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/levels.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/mix_renderer.cpp
@@ -29,6 +31,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/passthrough.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_chain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_processor.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/ramped_gain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/recording_session.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/resampler.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/transport.cpp
