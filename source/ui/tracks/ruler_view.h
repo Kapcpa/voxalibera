@@ -12,7 +12,7 @@ class RulerView : public juce::Component
 public:
 	static constexpr int HEIGHT = 28;
 
-	RulerView(AppContext& context, const TimelineViewport& viewport);
+	RulerView(AppContext& context, const TimelineViewport& viewport, const TrackRows& rows);
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;

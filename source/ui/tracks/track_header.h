@@ -37,7 +37,6 @@ private:
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
 	void choose_colour();
 	juce::Rectangle<int> expander_area() const;
-	void paint_expander(juce::Graphics& graphics);
 
 	AppContext& context;
 	TrackId id;

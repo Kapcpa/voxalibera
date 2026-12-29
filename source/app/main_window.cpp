@@ -108,7 +108,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::MUTE_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::mute, "Mute Track"); }},
 		{command::SOLO_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::solo, "Solo Track"); }},
 		{command::BYPASS_TRACK_PLUGINS, [this] { this->context.tracks.toggle_selected(&Track::plugins_bypassed, "Bypass Effects"); }},
-		{command::EXPAND_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::expanded, "Expand Track"); }},
+		{command::EXPAND_TRACKS, [this] { main_view.track_area.toggle_selected_lanes(); }},
 		{command::MOVE_TRACKS_UP, [this] { this->context.tracks.move_selected(-1); }},
 		{command::MOVE_TRACKS_DOWN, [this] { this->context.tracks.move_selected(1); }},
 		{command::AUDIO_SETTINGS, [this] { show_settings(SettingsView::AUDIO_PAGE); }},

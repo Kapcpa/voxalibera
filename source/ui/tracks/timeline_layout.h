@@ -23,8 +23,22 @@ struct TimelineViewport
 
 	double pixels_per_beat = 24.0;
 	double first_beat = 0.0;
-	int scroll_y = 0;
 	int revision = 0;
+};
+
+struct TrackRows
+{
+	enum class Kind
+	{
+		tracks,
+		buses_and_master,
+	};
+
+	std::vector<const Track*> of(const Project& project) const;
+	int height(const Project& project) const;
+
+	Kind kind = Kind::tracks;
+	int scroll_y = 0;
 };
 
 struct ClipUnder
@@ -41,7 +55,6 @@ struct LaneUnder
 
 int track_height(const Track& track);
 int automation_height(const Track& track);
-int tracks_height(const Project& project);
 
 struct TimelineLayout
 {
@@ -65,4 +78,5 @@ struct TimelineLayout
 
 	const AppContext& context;
 	const TimelineViewport& viewport;
+	const TrackRows& rows;
 };

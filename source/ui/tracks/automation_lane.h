@@ -10,7 +10,7 @@
 class AutomationLane : public juce::Component
 {
 public:
-	AutomationLane(AppContext& context, const TimelineViewport& viewport, const ParameterAddress& address);
+	AutomationLane(AppContext& context, const TimelineLayout& layout, const ParameterAddress& address);
 
 	void show(juce::Colour track_colour);
 	void paint(juce::Graphics& graphics) override;

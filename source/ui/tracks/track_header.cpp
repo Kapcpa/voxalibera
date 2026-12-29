@@ -2,6 +2,7 @@
 
 #include "core/project/automation.h"
 #include "core/project/takes.h"
+#include "ui/parts/chevron.h"
 #include "ui/theme.h"
 #include "ui/tracks/timeline_layout.h"
 
@@ -18,9 +19,6 @@ namespace
 	constexpr int DETAILS_WIDTH = 82;
 	constexpr int EXPANDER_HEIGHT = 11;
 	constexpr int REORDER_THRESHOLD = 4;
-	constexpr float CHEVRON_HALF_WIDTH = 5.0f;
-	constexpr float CHEVRON_HALF_HEIGHT = 2.5f;
-	constexpr float CHEVRON_THICKNESS = 1.5f;
 	constexpr int KEEP_COMP_WIDTH = 78;
 	constexpr int VOLUME_TEXT_WIDTH = 54;
 	constexpr float NAME_FONT_SIZE = 14.0f;
@@ -149,27 +147,13 @@ void TrackHeader::paint(juce::Graphics& graphics)
 	graphics.fillRect(getLocalBounds().removeFromLeft(COLOUR_STRIP_WIDTH));
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawHorizontalLine(getHeight() - 1, 0.0f, (float) getWidth());
-	paint_expander(graphics);
+	paint_expander(graphics, expander_area().toFloat().getCentre(), expanded, expander_hovered ? theme::TEXT : automated ? theme::ACCENT
+																														 : theme::DIM_TEXT);
 }
 
 juce::Rectangle<int> TrackHeader::expander_area() const
 {
 	return getLocalBounds().withTrimmedLeft(COLOUR_STRIP_WIDTH).removeFromBottom(EXPANDER_HEIGHT);
-}
-
-void TrackHeader::paint_expander(juce::Graphics& graphics)
-{
-	const auto centre = expander_area().toFloat().getCentre();
-	const auto tip = expanded ? -CHEVRON_HALF_HEIGHT : CHEVRON_HALF_HEIGHT;
-
-	juce::Path chevron;
-	chevron.startNewSubPath(centre.x - CHEVRON_HALF_WIDTH, centre.y - tip);
-	chevron.lineTo(centre.x, centre.y + tip);
-	chevron.lineTo(centre.x + CHEVRON_HALF_WIDTH, centre.y - tip);
-
-	graphics.setColour(expander_hovered ? theme::TEXT : automated ? theme::ACCENT
-																  : theme::DIM_TEXT);
-	graphics.strokePath(chevron, juce::PathStrokeType(CHEVRON_THICKNESS, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void TrackHeader::resized()

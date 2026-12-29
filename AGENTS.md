@@ -156,7 +156,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - `MixRenderer` reads fader curves every 64 samples and ramps between them; `PluginChain` splits blocks for automated effects into 256 samples and calls `follow_automation` before each part. Both use the position of the sound being processed, with latency and the loop accounted for. When stopped, everything follows the playhead.
 - Points are joined along the fader or knob, not in dB: the publisher turns levels into fader positions (`curve_of_positions`), the renderer turns them back with `fader_level`. A straight line in a lane is an even fader move.
 - Lanes a track shows are in `Track::automation_lanes`, saved with the project and visible when the track is expanded. Lanes of a removed effect or send stay in the list and are skipped (`shown_automation`), so undo brings them back. All changes go through `context.automation`; one mouse gesture uses one merge key.
-- Buses and the master have rows below the tracks, in the order of `Project::chain_owners`, and work the same way there. They hold no clips and keep their place, so anything about clips or reordering uses `Project::tracks`, whose indexes come first.
+- Buses and the master have their own `TrackListView` in a section that is closed by default and pinned below the tracks, with the same headers and lanes. It scrolls up and down on its own and shares zoom, sideways scroll and the playhead with the tracks.
 - `context.position_now(address)` is where a fader or knob is at the playhead. Automated controls are disabled and follow it every frame.
 - Without automation, faders, mute and solo glide over `RampedGain::GLIDE_SAMPLES`. Those ramps, like the delay lines, are kept between snapshots in `MixState`.
 

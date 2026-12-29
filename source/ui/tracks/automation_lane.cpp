@@ -34,7 +34,7 @@ namespace
 	}
 }
 
-AutomationLane::AutomationLane(AppContext& context, const TimelineViewport& viewport, const ParameterAddress& address) : context(context), layout{context, viewport}, address(address)
+AutomationLane::AutomationLane(AppContext& context, const TimelineLayout& layout, const ParameterAddress& address) : context(context), layout(layout), address(address)
 {
 }
 

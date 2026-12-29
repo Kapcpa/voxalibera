@@ -25,14 +25,27 @@ int automation_height(const Track& track)
 	return (int) shown_automation(track).size() * TimelineViewport::AUTOMATION_HEIGHT + TimelineViewport::ADD_AUTOMATION_HEIGHT;
 }
 
-int tracks_height(const Project& project)
+std::vector<const Track*> TrackRows::of(const Project& project) const
 {
-	auto height = 0;
+	std::vector<const Track*> shown;
 
-	for (const auto* track : project.chain_owners())
-		height += track_height(*track);
+	for (const auto& track : kind == Kind::tracks ? project.tracks : project.buses)
+		shown.push_back(&track);
 
-	return height;
+	if (kind == Kind::buses_and_master)
+		shown.push_back(&project.master);
+
+	return shown;
+}
+
+int TrackRows::height(const Project& project) const
+{
+	auto total = 0;
+
+	for (const auto* track : of(project))
+		total += track_height(*track);
+
+	return total;
 }
 
 void TimelineViewport::zoom_around(double x, double factor)
@@ -100,8 +113,8 @@ std::int64_t TimelineLayout::sample_at(int x, const juce::ModifierKeys& modifier
 
 int TimelineLayout::track_top(size_t track_index) const
 {
-	const auto tracks = context.project.chain_owners();
-	auto top = -viewport.scroll_y;
+	const auto tracks = rows.of(context.project);
+	auto top = -rows.scroll_y;
 
 	for (size_t index = 0; index < std::min(track_index, tracks.size()); ++index)
 		top += track_height(*tracks[index]);
@@ -116,7 +129,7 @@ int TimelineLayout::lane_top(size_t track_index, int lane) const
 
 int TimelineLayout::automation_top(size_t track_index, size_t lane) const
 {
-	const auto& track = *context.project.chain_owners()[track_index];
+	const auto& track = *rows.of(context.project)[track_index];
 	return track_top(track_index) + track_height(track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
 }
 
@@ -136,10 +149,10 @@ juce::Rectangle<float> TimelineLayout::lane_clip_area(size_t track_index, int la
 
 std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) const
 {
-	const auto& tracks = context.project.tracks;
+	const auto tracks = rows.of(context.project);
 
 	for (size_t index = 0; index < tracks.size(); ++index)
-		for (const auto& clip : tracks[index].clips)
+		for (const auto& clip : tracks[index]->clips)
 			if (const auto area = clip_area(index, clip.start, clip.length); clip.active && area.contains(position.toFloat()))
 				return ClipUnder{clip.id, area};
 
@@ -153,7 +166,7 @@ std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position)
 	if (!lane)
 		return std::nullopt;
 
-	for (const auto& clip : context.project.tracks[lane->track_index].clips)
+	for (const auto& clip : rows.of(context.project)[lane->track_index]->clips)
 		if (const auto area = lane_clip_area(lane->track_index, clip.lane, clip.start, clip.length); clip.lane == lane->lane && area.contains(position.toFloat()))
 			return ClipUnder{clip.id, area};
 
@@ -163,15 +176,15 @@ std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position)
 std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 {
 	const auto index = track_index_at(y);
-	const auto& tracks = context.project.tracks;
+	const auto tracks = rows.of(context.project);
 
-	if (index < 0 || index >= (int) tracks.size() || !shows_lanes(tracks[(size_t) index]))
+	if (index < 0 || index >= (int) tracks.size() || !shows_lanes(*tracks[(size_t) index]))
 		return std::nullopt;
 
 	const auto below_comp = y - track_top((size_t) index) - TimelineViewport::TRACK_HEIGHT;
 	const auto lane = below_comp / TimelineViewport::LANE_HEIGHT;
 
-	if (below_comp < 0 || lane >= lane_count(tracks[(size_t) index]))
+	if (below_comp < 0 || lane >= lane_count(*tracks[(size_t) index]))
 		return std::nullopt;
 
 	return LaneUnder{(size_t) index, lane};
@@ -179,8 +192,8 @@ std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 
 int TimelineLayout::track_index_at(int y) const
 {
-	const auto tracks = context.project.chain_owners();
-	auto bottom = -viewport.scroll_y;
+	const auto tracks = rows.of(context.project);
+	auto bottom = -rows.scroll_y;
 
 	if (y < bottom)
 		return -1;
