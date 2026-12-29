@@ -79,11 +79,10 @@ void TrackAreaView::show_changes()
 
 void TrackAreaView::sync_headers()
 {
-	const auto& tracks = context.project.tracks;
-
 	std::erase_if(headers, [&](const auto& entry) { return context.project.find_track(entry.first) == nullptr; });
 
-	for (const auto& track : tracks) {
+	for (const auto* shown : context.project.chain_owners()) {
+		const auto& track = *shown;
 		auto& header = headers[track.id];
 
 		if (header == nullptr) {
@@ -109,17 +108,17 @@ void TrackAreaView::sync_automation()
 {
 	std::vector<ParameterAddress> wanted;
 
-	for (const auto& track : context.project.tracks)
-		for (const auto& address : shown_automation(track))
+	for (const auto* track : context.project.chain_owners())
+		for (const auto& address : shown_automation(*track))
 			wanted.push_back(address);
 
 	std::erase_if(automation_lanes, [&](const auto& views) { return std::ranges::find(wanted, views.address) == wanted.end(); });
 
-	for (const auto& track : context.project.tracks)
-		for (const auto& address : shown_automation(track)) {
-			auto& views = lane_views(track.id, address);
-			views.header->show(juce::Colour(track.colour));
-			views.lane->show(juce::Colour(track.colour));
+	for (const auto* track : context.project.chain_owners())
+		for (const auto& address : shown_automation(*track)) {
+			auto& views = lane_views(track->id, address);
+			views.header->show(juce::Colour(track->colour));
+			views.lane->show(juce::Colour(track->colour));
 		}
 }
 
@@ -130,18 +129,18 @@ void TrackAreaView::sync_add_rows()
 		return track == nullptr || !track->expanded;
 	});
 
-	for (const auto& track : context.project.tracks) {
-		if (!track.expanded)
+	for (const auto* track : context.project.chain_owners()) {
+		if (!track->expanded)
 			continue;
 
-		auto& row = automation_add_rows[track.id];
+		auto& row = automation_add_rows[track->id];
 
 		if (row == nullptr) {
-			row = std::make_unique<AutomationAddRow>(context, track.id);
+			row = std::make_unique<AutomationAddRow>(context, track->id);
 			header_column.addAndMakeVisible(*row);
 		}
 
-		row->show(juce::Colour(track.colour));
+		row->show(juce::Colour(track->colour));
 	}
 }
 
@@ -159,7 +158,7 @@ TrackAreaView::LaneViews& TrackAreaView::lane_views(TrackId track, const Paramet
 void TrackAreaView::layout_automation(size_t track_index)
 {
 	const TimelineLayout layout{context, viewport};
-	const auto& track = context.project.tracks[track_index];
+	const auto& track = *context.project.chain_owners()[track_index];
 	const auto shown = shown_automation(track);
 
 	if (const auto row = automation_add_rows.find(track.id); row != automation_add_rows.end())
@@ -175,12 +174,12 @@ void TrackAreaView::layout_automation(size_t track_index)
 
 void TrackAreaView::layout_headers()
 {
-	const auto& tracks = context.project.tracks;
+	const auto tracks = context.project.chain_owners();
 
 	const TimelineLayout layout{context, viewport};
 
 	for (size_t position = 0; position < tracks.size(); ++position) {
-		const auto& track = tracks[position];
+		const auto& track = *tracks[position];
 		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(track) - automation_height(track));
 		layout_automation(position);
 	}

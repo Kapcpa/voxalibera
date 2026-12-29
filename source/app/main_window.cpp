@@ -256,8 +256,9 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::MUTE_TRACKS:
 		case command::SOLO_TRACKS:
 		case command::BYPASS_TRACK_PLUGINS:
-		case command::EXPAND_TRACKS:
 			return !context.selection.tracks.empty();
+		case command::EXPAND_TRACKS:
+			return !context.selection.tracks.empty() || context.selection.master;
 		case command::MOVE_TRACKS_UP:
 		case command::MOVE_TRACKS_DOWN:
 			return !context.selection.tracks.empty() && !context.recorder.is_recording();

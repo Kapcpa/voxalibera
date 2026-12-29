@@ -135,8 +135,8 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `theme` - all colours, and `ThemeLookAndFeel`, which applies them to every JUCE widget and draws our own faders and knobs.
 - `parts/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
 - `parts/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
-- `tracks/track_area_view` - headers, ruler and timeline together; scrolling, zoom, following the playhead, the drop line while a track is dragged to a new place.
-- `tracks/track_header` - one track's name, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
+- `tracks/track_area_view` - headers, ruler and timeline together, with a row for every track, bus and the master; scrolling, zoom, following the playhead, the drop line while a track is dragged to a new place.
+- `tracks/track_header` - the name of a track, bus or the master, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
 - `tracks/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
 - `tracks/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
 - `tracks/automation_lane_header` - what the lane automates, its value now, and a button to hide it.

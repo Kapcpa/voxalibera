@@ -148,6 +148,31 @@ namespace
 		return object.get();
 	}
 
+	void write_lanes(juce::DynamicObject& object, const Track& track)
+	{
+		object.setProperty("expanded", track.expanded);
+
+		if (track.automation_lanes.empty())
+			return;
+
+		juce::Array<juce::var> lanes;
+
+		for (const auto& address : track.automation_lanes)
+			lanes.add(write_lane(address));
+
+		object.setProperty("automation-lanes", lanes);
+	}
+
+	void read_lanes(const juce::var& json, Track& track)
+	{
+		track.expanded = (bool) read(json, "expanded", false);
+
+		if (const auto* lanes = read(json, "automation-lanes", juce::var()).getArray())
+			for (const auto& lane : *lanes)
+				if (const auto address = read_lane(lane, track.id); address && std::ranges::find(track.automation_lanes, *address) == track.automation_lanes.end())
+					track.automation_lanes.push_back(*address);
+	}
+
 	juce::var write_track(const Track& track)
 	{
 		juce::Array<juce::var> sends;
@@ -175,21 +200,12 @@ namespace
 		object->setProperty("mute", track.mute);
 		object->setProperty("solo", track.solo);
 		object->setProperty("plugins-bypassed", track.plugins_bypassed);
-		object->setProperty("expanded", track.expanded);
 		object->setProperty("volume-db", track.volume_db);
 		object->setProperty("pan", track.pan);
 		write_curve(*object, "volume-automation", track.volume_automation);
 		write_curve(*object, "pan-automation", track.pan_automation);
 
-		if (!track.automation_lanes.empty()) {
-			juce::Array<juce::var> lanes;
-
-			for (const auto& address : track.automation_lanes)
-				lanes.add(write_lane(address));
-
-			object->setProperty("automation-lanes", lanes);
-		}
-
+		write_lanes(*object, track);
 		object->setProperty("output", track.output == MASTER_TRACK ? juce::var() : juce::var(track.output.value));
 		object->setProperty("sends", sends);
 		object->setProperty("clips", clips);
@@ -271,17 +287,12 @@ namespace
 		track.mute = (bool) read(json, "mute", false);
 		track.solo = (bool) read(json, "solo", false);
 		track.plugins_bypassed = (bool) read(json, "plugins-bypassed", false);
-		track.expanded = (bool) read(json, "expanded", false);
 		track.volume_db = (float) read(json, "volume-db", 0.0);
 		track.pan = (float) read(json, "pan", 0.0);
 		track.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
 		track.pan_automation = read_curve(read(json, "pan-automation", juce::var()));
 
-		if (const auto* lanes = read(json, "automation-lanes", juce::var()).getArray())
-			for (const auto& lane : *lanes)
-				if (const auto address = read_lane(lane, track.id); address && std::ranges::find(track.automation_lanes, *address) == track.automation_lanes.end())
-					track.automation_lanes.push_back(*address);
-
+		read_lanes(json, track);
 		track.output = output.isVoid() ? MASTER_TRACK : TrackId{(int) output};
 
 		if (const auto* sends = read(json, "sends", juce::var()).getArray())
@@ -372,6 +383,7 @@ namespace
 		Object object = new juce::DynamicObject();
 		object->setProperty("plugins-bypassed", master.plugins_bypassed);
 		write_curve(*object, "volume-automation", master.volume_automation);
+		write_lanes(*object, master);
 		object->setProperty("plugins", plugins);
 		return object.get();
 	}
@@ -381,6 +393,7 @@ namespace
 		auto master = master_track();
 		master.plugins_bypassed = (bool) read(json, "plugins-bypassed", false);
 		master.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
+		read_lanes(json, master);
 
 		if (const auto* plugins = read(json, "plugins", juce::var()).getArray())
 			for (const auto& plugin : *plugins)

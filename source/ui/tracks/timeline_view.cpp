@@ -94,13 +94,14 @@ void TimelineView::paint(juce::Graphics& graphics)
 
 void TimelineView::paint_lanes(juce::Graphics& graphics)
 {
-	const auto& tracks = context.project.tracks;
+	const auto tracks = context.project.chain_owners();
 
 	for (size_t position = 0; position < tracks.size(); ++position) {
+		const auto& track = *tracks[position];
 		const auto top = layout.track_top(position);
-		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(tracks[position]));
+		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(track));
 
-		if (context.selection.contains(tracks[position].id)) {
+		if (context.selection.contains(track.id)) {
 			graphics.setColour(theme::LANE_SELECTED);
 			graphics.fillRect(row.withHeight(TimelineViewport::TRACK_HEIGHT));
 		}
@@ -109,12 +110,12 @@ void TimelineView::paint_lanes(juce::Graphics& graphics)
 		graphics.fillRect(row.withTrimmedTop(TimelineViewport::TRACK_HEIGHT));
 		graphics.setColour(theme::GRID_BEAT);
 
-		if (shows_lanes(tracks[position]))
-			for (int lane = 0; lane < lane_count(tracks[position]); ++lane)
+		if (shows_lanes(track))
+			for (int lane = 0; lane < lane_count(track); ++lane)
 				graphics.drawHorizontalLine(layout.lane_top(position, lane), 0.0f, (float) getWidth());
 
-		if (tracks[position].expanded)
-			for (size_t lane = 0; lane <= shown_automation(tracks[position]).size(); ++lane)
+		if (track.expanded)
+			for (size_t lane = 0; lane <= shown_automation(track).size(); ++lane)
 				graphics.drawHorizontalLine(layout.automation_top(position, lane), 0.0f, (float) getWidth());
 
 		graphics.drawHorizontalLine(row.getBottom() - 1, 0.0f, (float) getWidth());
@@ -151,10 +152,16 @@ void TimelineView::paint_drop_place(juce::Graphics& graphics)
 	const auto row = drop_place->track ? context.project.index_of(*drop_place->track) : (int) context.project.tracks.size();
 	const auto y = layout.track_top((size_t) row);
 
-	graphics.setColour(theme::DROP_TARGET);
-	graphics.fillRect(0, y, getWidth(), TimelineViewport::TRACK_HEIGHT);
+	if (drop_place->track) {
+		graphics.setColour(theme::DROP_TARGET);
+		graphics.fillRect(0, y, getWidth(), TimelineViewport::TRACK_HEIGHT);
+	}
 
 	graphics.setColour(theme::ACCENT);
+
+	if (!drop_place->track)
+		graphics.fillRect(0.0f, (float) y - DROP_LINE_WIDTH / 2.0f, (float) getWidth(), DROP_LINE_WIDTH);
+
 	graphics.fillRect((float) layout.sample_to_x(drop_place->start), (float) y, DROP_LINE_WIDTH, (float) TimelineViewport::TRACK_HEIGHT);
 }
 

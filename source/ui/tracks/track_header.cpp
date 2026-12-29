@@ -22,7 +22,7 @@ namespace
 	constexpr float CHEVRON_HALF_HEIGHT = 2.5f;
 	constexpr float CHEVRON_THICKNESS = 1.5f;
 	constexpr int KEEP_COMP_WIDTH = 78;
-	constexpr int VOLUME_TEXT_WIDTH = 46;
+	constexpr int VOLUME_TEXT_WIDTH = 54;
 	constexpr float NAME_FONT_SIZE = 14.0f;
 	constexpr float DETAILS_FONT_SIZE = 12.0f;
 	constexpr double MIN_VOLUME_DB = -60.0;
@@ -68,10 +68,35 @@ TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id
 	volume.setNumDecimalPlacesToDisplay(1);
 	volume.setTextBoxStyle(juce::Slider::TextBoxRight, false, VOLUME_TEXT_WIDTH, ROW_HEIGHT);
 	volume.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-	volume.onValueChange = [this] { this->context.tracks.set_volume(this->id, (float) volume.getValue()); };
+	volume.onValueChange = [this] { set_volume((float) volume.getValue()); };
 
 	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
 		addAndMakeVisible(child);
+
+	arm_button.setVisible(is_track());
+	mute_button.setVisible(!is_master());
+	solo_button.setVisible(!is_master());
+}
+
+bool TrackHeader::is_track() const
+{
+	return !is_master() && !context.project.is_bus(id);
+}
+
+juce::String TrackHeader::describe(const Track& track) const
+{
+	if (is_master())
+		return "Output";
+
+	return is_track() ? describe_channels(track.channels) + " · " + describe_input(track.input, track.channels) : juce::String("Bus");
+}
+
+void TrackHeader::set_volume(float volume_db)
+{
+	if (is_master())
+		context.set_master_volume(volume_db);
+	else
+		context.tracks.set_volume(id, volume_db);
 }
 
 void TrackHeader::style_toggle(juce::TextButton& button, juce::Colour on_colour)
@@ -89,7 +114,7 @@ void TrackHeader::show(const Track& track, bool is_selected)
 	if (!name.isBeingEdited())
 		name.setText(track.name, juce::dontSendNotification);
 
-	details.setText(describe_channels(track.channels) + " · " + describe_input(track.input, track.channels), juce::dontSendNotification);
+	details.setText(describe(track), juce::dontSendNotification);
 	automated = !automated_parameters(track).empty();
 	expanded = track.expanded;
 	takes_count.setText(juce::String(lane_count(track)) + " takes", juce::dontSendNotification);
@@ -102,7 +127,7 @@ void TrackHeader::show(const Track& track, bool is_selected)
 	plugins_button.show(track);
 
 	if (!volume.isMouseButtonDown())
-		volume.setValue(track.volume_db, juce::dontSendNotification);
+		volume.setValue(is_master() ? context.project.master_volume_db : track.volume_db, juce::dontSendNotification);
 
 	repaint();
 }
@@ -154,6 +179,9 @@ void TrackHeader::resized()
 	auto top = area.removeFromTop(ROW_HEIGHT);
 
 	for (auto* button : {&solo_button, &mute_button, &arm_button}) {
+		if (!button->isVisible())
+			continue;
+
 		button->setBounds(top.removeFromRight(TOGGLE_SIZE));
 		top.removeFromRight(TOGGLE_GAP);
 	}
@@ -203,7 +231,7 @@ void TrackHeader::mouseDown(const juce::MouseEvent& event)
 		return;
 	}
 
-	if (event.x < COLOUR_STRIP_WIDTH + PADDING) {
+	if (event.x < COLOUR_STRIP_WIDTH + PADDING && !is_master()) {
 		choose_colour();
 		return;
 	}
@@ -214,13 +242,16 @@ void TrackHeader::mouseDown(const juce::MouseEvent& event)
 		context.selection.select_only(id);
 
 	if (event.getNumberOfClicks() != 2) {
-		reorder_allowed = !event.mods.isShiftDown();
+		reorder_allowed = is_track() && !event.mods.isShiftDown();
 		return;
 	}
 
+	if (is_master())
+		return;
+
 	if (name.getBounds().contains(event.getPosition()))
 		name.showEditor();
-	else if (details.getBounds().contains(event.getPosition()) && on_edit)
+	else if (details.getBounds().contains(event.getPosition()) && is_track() && on_edit)
 		on_edit(id);
 }
 

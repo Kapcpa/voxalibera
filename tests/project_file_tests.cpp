@@ -135,6 +135,8 @@ TEST_CASE("master effects survive writing and reading back")
 	limiter.name = "Limiter";
 	original.master.plugins.push_back(limiter);
 	original.master.plugins_bypassed = true;
+	original.master.expanded = true;
+	original.master.automation_lanes = {ParameterAddress::volume_of(MASTER_TRACK), ParameterAddress::effect_of(limiter.id, "gain")};
 
 	const auto loaded = read_project(write_project(original, "test"));
 
@@ -144,6 +146,8 @@ TEST_CASE("master effects survive writing and reading back")
 	const auto& master = loaded->project.master;
 	CHECK(master.id == MASTER_TRACK);
 	CHECK(master.plugins_bypassed);
+	CHECK(master.expanded);
+	CHECK(master.automation_lanes == original.master.automation_lanes);
 	REQUIRE(master.plugins.size() == 1);
 	CHECK(master.plugins[0].name == "Limiter");
 	CHECK(loaded->project.find_plugin(limiter.id) == &master.plugins[0]);

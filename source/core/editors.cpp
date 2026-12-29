@@ -303,6 +303,9 @@ void TrackEditor::toggle_selected(bool Track::* flag, const juce::String& action
 {
 	auto targets = selection.tracks;
 
+	if (selection.master && flag == &Track::expanded)
+		targets = {MASTER_TRACK};
+
 	if (flag == &Track::armed)
 		std::erase_if(targets, [this](TrackId id) { return project.is_bus(id); });
 

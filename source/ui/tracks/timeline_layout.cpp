@@ -29,8 +29,8 @@ int tracks_height(const Project& project)
 {
 	auto height = 0;
 
-	for (const auto& track : project.tracks)
-		height += track_height(track);
+	for (const auto* track : project.chain_owners())
+		height += track_height(*track);
 
 	return height;
 }
@@ -100,11 +100,11 @@ std::int64_t TimelineLayout::sample_at(int x, const juce::ModifierKeys& modifier
 
 int TimelineLayout::track_top(size_t track_index) const
 {
-	const auto& tracks = context.project.tracks;
+	const auto tracks = context.project.chain_owners();
 	auto top = -viewport.scroll_y;
 
 	for (size_t index = 0; index < std::min(track_index, tracks.size()); ++index)
-		top += track_height(tracks[index]);
+		top += track_height(*tracks[index]);
 
 	return top + (int) (track_index - std::min(track_index, tracks.size())) * TimelineViewport::TRACK_HEIGHT;
 }
@@ -116,7 +116,7 @@ int TimelineLayout::lane_top(size_t track_index, int lane) const
 
 int TimelineLayout::automation_top(size_t track_index, size_t lane) const
 {
-	const auto& track = context.project.tracks[track_index];
+	const auto& track = *context.project.chain_owners()[track_index];
 	return track_top(track_index) + track_height(track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
 }
 
@@ -179,14 +179,14 @@ std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 
 int TimelineLayout::track_index_at(int y) const
 {
-	const auto& tracks = context.project.tracks;
+	const auto tracks = context.project.chain_owners();
 	auto bottom = -viewport.scroll_y;
 
 	if (y < bottom)
 		return -1;
 
 	for (size_t index = 0; index < tracks.size(); ++index) {
-		bottom += track_height(tracks[index]);
+		bottom += track_height(*tracks[index]);
 
 		if (y < bottom)
 			return (int) index;
