@@ -105,13 +105,11 @@ void TimelineMouse::finish_comp(const juce::MouseEvent& event)
 	const auto gesture = *comp;
 	comp.reset();
 
-	const auto tracks = layout.rows.of(context.project);
-
-	if (gesture.track_index >= tracks.size())
+	if (gesture.track_index >= context.project.tracks.size())
 		return;
 
 	if (event.mouseWasDraggedSinceMouseDown() && gesture.current_sample != gesture.grab_sample) {
-		context.clips.comp(tracks[gesture.track_index]->id, gesture.lane, gesture.grab_sample, gesture.current_sample);
+		context.clips.comp(context.project.tracks[gesture.track_index].id, gesture.lane, gesture.grab_sample, gesture.current_sample);
 		return;
 	}
 
@@ -122,9 +120,9 @@ void TimelineMouse::finish_comp(const juce::MouseEvent& event)
 void TimelineMouse::select_track_at(const juce::MouseEvent& event)
 {
 	const auto index = layout.track_index_at(event.y);
-	const auto tracks = layout.rows.of(context.project);
+	const auto tracks = shown_tracks(context.project);
 
-	if (index < 0 || index >= (int) tracks.size()) {
+	if (index < 0 || index >= (int) tracks.size() || event.y < layout.track_top((size_t) index)) {
 		context.selection.clear();
 		return;
 	}

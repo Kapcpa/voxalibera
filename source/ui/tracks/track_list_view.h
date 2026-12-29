@@ -17,15 +17,14 @@
 class TrackListView : public juce::Component
 {
 public:
-	TrackListView(AppContext& context, const TimelineViewport& viewport, TrackRows::Kind kind);
+	TrackListView(AppContext& context, TimelineViewport& viewport);
 
 	void sync();
 	void layout_rows();
 	void show_automated_values();
-	void scroll(int pixels) { rows.scroll_y += pixels; }
+	void reveal(TrackId id);
 	void repaint_timeline() { timeline.repaint(); }
 	const TimelineView& timeline_view() const { return timeline; }
-	int content_height() const { return rows.height(context.project); }
 
 	void paint(juce::Graphics& graphics) override;
 	void paintOverChildren(juce::Graphics& graphics) override;
@@ -53,7 +52,7 @@ private:
 	void drop_track(TrackId id, int y);
 
 	AppContext& context;
-	TrackRows rows;
+	TimelineViewport& viewport;
 	TimelineLayout layout;
 	TimelineView timeline;
 	juce::Component header_column;

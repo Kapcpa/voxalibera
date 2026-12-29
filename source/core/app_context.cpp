@@ -144,6 +144,11 @@ void AppContext::toggle_metronome()
 	edits.set_without_undo(&Project::metronome, !project.metronome);
 }
 
+void AppContext::toggle_buses()
+{
+	edits.set_without_undo(&Project::shows_buses, !project.shows_buses);
+}
+
 void AppContext::toggle_count_in()
 {
 	edits.set_without_undo(&Project::count_in, !project.count_in);

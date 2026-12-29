@@ -16,7 +16,7 @@ namespace
 	constexpr float EDGE_GRAB = 6.0f;
 }
 
-RulerView::RulerView(AppContext& context, const TimelineViewport& viewport, const TrackRows& rows) : context(context), viewport(viewport), layout{context, viewport, rows}
+RulerView::RulerView(AppContext& context, const TimelineViewport& viewport) : context(context), viewport(viewport), layout{context, viewport}
 {
 }
 

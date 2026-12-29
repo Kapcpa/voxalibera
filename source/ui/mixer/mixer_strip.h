@@ -26,8 +26,10 @@ public:
 	void mouseDown(const juce::MouseEvent& event) override;
 
 	std::function<void(TrackId)> on_show_plugins;
+	std::function<void(TrackId)> on_show_automation;
 
 private:
+	void show_menu();
 	void follow_automation();
 	void show_pan(float position);
 	void set_volume(float volume_db);

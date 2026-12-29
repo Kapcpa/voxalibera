@@ -88,6 +88,7 @@ MixerStrip::MixerStrip(AppContext& context, TrackId id) : context(context), id(i
 	style_toggle(solo_button, theme::SOLO);
 	mute_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::mute, "Mute Track"); };
 	solo_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::solo, "Solo Track"); };
+	meter_view.setInterceptsMouseClicks(false, false);
 	plugins_button.onClick = [this] {
 		if (on_show_plugins)
 			on_show_plugins(this->id);
@@ -239,8 +240,24 @@ void MixerStrip::resized()
 	meter_view.setBounds(fader_and_meter.removeFromLeft(METER_WIDTH).reduced(0, ThemeLookAndFeel::SLIDER_END_MARGIN));
 }
 
+void MixerStrip::show_menu()
+{
+	juce::PopupMenu menu;
+	menu.addItem("Show automation", [strip = juce::Component::SafePointer<MixerStrip>(this)] {
+		if (strip != nullptr && strip->on_show_automation)
+			strip->on_show_automation(strip->id);
+	});
+	menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+}
+
 void MixerStrip::mouseDown(const juce::MouseEvent& event)
 {
+	if (event.mods.isPopupMenu()) {
+		context.selection.select_only(id);
+		show_menu();
+		return;
+	}
+
 	if (is_master()) {
 		context.selection.select_master();
 		return;

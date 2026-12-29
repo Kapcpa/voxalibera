@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
-#include "ui/tracks/bus_section_bar.h"
+#include "ui/tracks/buses_button.h"
 #include "ui/tracks/ruler_view.h"
 #include "ui/tracks/track_list_view.h"
 
@@ -16,6 +16,7 @@ public:
 
 	void update();
 	void toggle_selected_lanes();
+	void show_automation(TrackId id);
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 	void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
@@ -26,19 +27,14 @@ public:
 
 private:
 	void show_changes();
-	void show_buses(bool visible);
-	void show_bus_bar();
 	void follow_playhead();
 
 	AppContext& context;
 	TimelineViewport viewport;
-	TrackRows ruler_rows;
 	RulerView ruler;
 	TrackListView tracks;
-	BusSectionBar bus_bar;
-	TrackListView buses;
 	juce::TextButton add_track_button{"+ Track"};
-	bool shows_buses = false;
+	BusesButton buses_button;
 	int shown_project_revision = -1;
 	int shown_selection_revision = -1;
 	int shown_viewport_revision = -1;

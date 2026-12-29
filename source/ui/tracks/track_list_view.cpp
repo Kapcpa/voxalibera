@@ -10,7 +10,7 @@ namespace
 	constexpr float REORDER_LINE_HEIGHT = 2.0f;
 }
 
-TrackListView::TrackListView(AppContext& context, const TimelineViewport& viewport, TrackRows::Kind kind) : context(context), rows{kind}, layout{context, viewport, rows}, timeline(context, viewport, rows)
+TrackListView::TrackListView(AppContext& context, TimelineViewport& viewport) : context(context), viewport(viewport), layout{context, viewport}, timeline(context, viewport)
 {
 	addAndMakeVisible(timeline);
 	addAndMakeVisible(header_column);
@@ -25,14 +25,35 @@ void TrackListView::sync()
 
 void TrackListView::layout_rows()
 {
-	rows.scroll_y = std::clamp(rows.scroll_y, 0, std::max(0, rows.height(context.project) - getHeight()));
+	viewport.scroll_y = std::clamp(viewport.scroll_y, 0, std::max(0, rows_height(context.project) - getHeight()));
 	layout_headers();
-	timeline.repaint();
+	repaint();
+}
+
+void TrackListView::reveal(TrackId id)
+{
+	const auto tracks = shown_tracks(context.project);
+	const auto found = std::ranges::find(tracks, id, &Track::id);
+
+	if (found == tracks.end())
+		return;
+
+	const auto top = layout.track_top((size_t) (found - tracks.begin()));
+	const auto below_view = top + track_height(context.project, **found) - getHeight();
+
+	viewport.scroll_y += std::min(top, std::max(0, below_view));
+	++viewport.revision;
 }
 
 void TrackListView::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::PANEL_BACKGROUND);
+
+	if (context.project.shows_buses) {
+		graphics.setColour(theme::BUS_BACKGROUND);
+		graphics.fillRect(getLocalBounds().withTop(layout.tracks_bottom()));
+	}
+
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawVerticalLine(TrackHeader::WIDTH, 0.0f, (float) getHeight());
 }
@@ -55,7 +76,7 @@ void TrackListView::show_automated_values()
 
 void TrackListView::sync_headers()
 {
-	const auto shown_rows = rows.of(context.project);
+	const auto shown_rows = shown_tracks(context.project);
 	std::erase_if(headers, [&](const auto& entry) { return std::ranges::find(shown_rows, entry.first, &Track::id) == shown_rows.end(); });
 
 	for (const auto* shown : shown_rows) {
@@ -85,13 +106,13 @@ void TrackListView::sync_automation()
 {
 	std::vector<ParameterAddress> wanted;
 
-	for (const auto* track : rows.of(context.project))
+	for (const auto* track : shown_tracks(context.project))
 		for (const auto& address : shown_automation(*track))
 			wanted.push_back(address);
 
 	std::erase_if(automation_lanes, [&](const auto& views) { return std::ranges::find(wanted, views.address) == wanted.end(); });
 
-	for (const auto* track : rows.of(context.project))
+	for (const auto* track : shown_tracks(context.project))
 		for (const auto& address : shown_automation(*track)) {
 			auto& views = lane_views(track->id, address);
 			views.header->show(juce::Colour(track->colour));
@@ -101,12 +122,14 @@ void TrackListView::sync_automation()
 
 void TrackListView::sync_add_rows()
 {
+	const auto tracks = shown_tracks(context.project);
+
 	std::erase_if(automation_add_rows, [&](const auto& entry) {
-		const auto* track = context.project.find_track(entry.first);
-		return track == nullptr || !track->expanded;
+		const auto track = std::ranges::find(tracks, entry.first, &Track::id);
+		return track == tracks.end() || !(*track)->expanded;
 	});
 
-	for (const auto* track : rows.of(context.project)) {
+	for (const auto* track : shown_tracks(context.project)) {
 		if (!track->expanded)
 			continue;
 
@@ -126,7 +149,7 @@ TrackListView::LaneViews& TrackListView::lane_views(TrackId track, const Paramet
 	if (const auto found = std::ranges::find(automation_lanes, address, &LaneViews::address); found != automation_lanes.end())
 		return *found;
 
-	auto& views = automation_lanes.emplace_back(address, std::make_unique<AutomationLaneHeader>(context, track, address), std::make_unique<AutomationLane>(context, layout, address));
+	auto& views = automation_lanes.emplace_back(address, std::make_unique<AutomationLaneHeader>(context, track, address), std::make_unique<AutomationLane>(context, viewport, address));
 	header_column.addAndMakeVisible(*views.header);
 	timeline.addAndMakeVisible(*views.lane);
 	return views;
@@ -134,7 +157,7 @@ TrackListView::LaneViews& TrackListView::lane_views(TrackId track, const Paramet
 
 void TrackListView::layout_automation(size_t track_index)
 {
-	const auto& track = *rows.of(context.project)[track_index];
+	const auto& track = *shown_tracks(context.project)[track_index];
 	const auto shown = shown_automation(track);
 
 	if (const auto row = automation_add_rows.find(track.id); row != automation_add_rows.end())
@@ -150,11 +173,11 @@ void TrackListView::layout_automation(size_t track_index)
 
 void TrackListView::layout_headers()
 {
-	const auto tracks = rows.of(context.project);
+	const auto tracks = shown_tracks(context.project);
 
 	for (size_t position = 0; position < tracks.size(); ++position) {
 		const auto& track = *tracks[position];
-		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(track) - automation_height(track));
+		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(context.project, track) - automation_height(track));
 		layout_automation(position);
 	}
 }
@@ -170,7 +193,7 @@ size_t TrackListView::gap_at(int y) const
 	if ((size_t) index >= tracks.size())
 		return tracks.size();
 
-	const auto below_middle = y - layout.track_top((size_t) index) > track_height(tracks[(size_t) index]) / 2;
+	const auto below_middle = y - layout.track_top((size_t) index) > track_height(context.project, tracks[(size_t) index]) / 2;
 	return (size_t) index + (below_middle ? 1 : 0);
 }
 
@@ -202,7 +225,7 @@ void TrackListView::paintOverChildren(juce::Graphics& graphics)
 	if (!reorder_gap)
 		return;
 
-	const auto y = (float) (layout.track_top(*reorder_gap)) - REORDER_LINE_HEIGHT / 2.0f;
+	const auto y = (float) (*reorder_gap < context.project.tracks.size() ? layout.track_top(*reorder_gap) : layout.tracks_bottom()) - REORDER_LINE_HEIGHT / 2.0f;
 
 	graphics.setColour(theme::ACCENT);
 	graphics.fillRect(0.0f, y, (float) getWidth(), REORDER_LINE_HEIGHT);

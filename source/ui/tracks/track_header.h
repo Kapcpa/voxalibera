@@ -32,7 +32,7 @@ public:
 private:
 	bool is_master() const { return id == MASTER_TRACK; }
 	bool is_track() const;
-	juce::String describe(const Track& track) const;
+	void layout_bus();
 	void set_volume(float volume_db);
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
 	void choose_colour();

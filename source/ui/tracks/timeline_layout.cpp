@@ -12,9 +12,14 @@ namespace
 	constexpr double MIN_GRID_LINE_SPACING = 6.0;
 }
 
-int track_height(const Track& track)
+int header_height(const Project& project, const Track& track)
 {
-	return TimelineViewport::TRACK_HEIGHT + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0) + automation_height(track);
+	return track.id == MASTER_TRACK || project.is_bus(track.id) ? TimelineViewport::BUS_HEIGHT : TimelineViewport::TRACK_HEIGHT;
+}
+
+int track_height(const Project& project, const Track& track)
+{
+	return header_height(project, track) + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0) + automation_height(track);
 }
 
 int automation_height(const Track& track)
@@ -25,27 +30,31 @@ int automation_height(const Track& track)
 	return (int) shown_automation(track).size() * TimelineViewport::AUTOMATION_HEIGHT + TimelineViewport::ADD_AUTOMATION_HEIGHT;
 }
 
-std::vector<const Track*> TrackRows::of(const Project& project) const
+std::vector<const Track*> shown_tracks(const Project& project)
 {
 	std::vector<const Track*> shown;
 
-	for (const auto& track : kind == Kind::tracks ? project.tracks : project.buses)
+	for (const auto& track : project.tracks)
 		shown.push_back(&track);
 
-	if (kind == Kind::buses_and_master)
-		shown.push_back(&project.master);
+	if (!project.shows_buses)
+		return shown;
 
+	for (const auto& bus : project.buses)
+		shown.push_back(&bus);
+
+	shown.push_back(&project.master);
 	return shown;
 }
 
-int TrackRows::height(const Project& project) const
+int rows_height(const Project& project)
 {
-	auto total = 0;
+	auto height = project.shows_buses ? TimelineViewport::BUS_GAP : 0;
 
-	for (const auto* track : of(project))
-		total += track_height(*track);
+	for (const auto* track : shown_tracks(project))
+		height += track_height(project, *track);
 
-	return total;
+	return height;
 }
 
 void TimelineViewport::zoom_around(double x, double factor)
@@ -113,13 +122,22 @@ std::int64_t TimelineLayout::sample_at(int x, const juce::ModifierKeys& modifier
 
 int TimelineLayout::track_top(size_t track_index) const
 {
-	const auto tracks = rows.of(context.project);
-	auto top = -rows.scroll_y;
+	const auto& project = context.project;
+	const auto tracks = shown_tracks(project);
+	auto top = -viewport.scroll_y;
 
 	for (size_t index = 0; index < std::min(track_index, tracks.size()); ++index)
-		top += track_height(*tracks[index]);
+		top += track_height(project, *tracks[index]);
+
+	if (project.shows_buses && track_index >= project.tracks.size())
+		top += TimelineViewport::BUS_GAP;
 
 	return top + (int) (track_index - std::min(track_index, tracks.size())) * TimelineViewport::TRACK_HEIGHT;
+}
+
+int TimelineLayout::tracks_bottom() const
+{
+	return track_top(context.project.tracks.size()) - (context.project.shows_buses ? TimelineViewport::BUS_GAP : 0);
 }
 
 int TimelineLayout::lane_top(size_t track_index, int lane) const
@@ -129,8 +147,8 @@ int TimelineLayout::lane_top(size_t track_index, int lane) const
 
 int TimelineLayout::automation_top(size_t track_index, size_t lane) const
 {
-	const auto& track = *rows.of(context.project)[track_index];
-	return track_top(track_index) + track_height(track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
+	const auto& track = *shown_tracks(context.project)[track_index];
+	return track_top(track_index) + track_height(context.project, track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
 }
 
 juce::Rectangle<float> TimelineLayout::clip_area(size_t track_index, std::int64_t start, std::int64_t length) const
@@ -149,10 +167,10 @@ juce::Rectangle<float> TimelineLayout::lane_clip_area(size_t track_index, int la
 
 std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) const
 {
-	const auto tracks = rows.of(context.project);
+	const auto& tracks = context.project.tracks;
 
 	for (size_t index = 0; index < tracks.size(); ++index)
-		for (const auto& clip : tracks[index]->clips)
+		for (const auto& clip : tracks[index].clips)
 			if (const auto area = clip_area(index, clip.start, clip.length); clip.active && area.contains(position.toFloat()))
 				return ClipUnder{clip.id, area};
 
@@ -166,7 +184,7 @@ std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position)
 	if (!lane)
 		return std::nullopt;
 
-	for (const auto& clip : rows.of(context.project)[lane->track_index]->clips)
+	for (const auto& clip : context.project.tracks[lane->track_index].clips)
 		if (const auto area = lane_clip_area(lane->track_index, clip.lane, clip.start, clip.length); clip.lane == lane->lane && area.contains(position.toFloat()))
 			return ClipUnder{clip.id, area};
 
@@ -176,15 +194,15 @@ std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position)
 std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 {
 	const auto index = track_index_at(y);
-	const auto tracks = rows.of(context.project);
+	const auto& tracks = context.project.tracks;
 
-	if (index < 0 || index >= (int) tracks.size() || !shows_lanes(*tracks[(size_t) index]))
+	if (index < 0 || index >= (int) tracks.size() || !shows_lanes(tracks[(size_t) index]))
 		return std::nullopt;
 
 	const auto below_comp = y - track_top((size_t) index) - TimelineViewport::TRACK_HEIGHT;
 	const auto lane = below_comp / TimelineViewport::LANE_HEIGHT;
 
-	if (below_comp < 0 || lane >= lane_count(*tracks[(size_t) index]))
+	if (below_comp < 0 || lane >= lane_count(tracks[(size_t) index]))
 		return std::nullopt;
 
 	return LaneUnder{(size_t) index, lane};
@@ -192,18 +210,14 @@ std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 
 int TimelineLayout::track_index_at(int y) const
 {
-	const auto tracks = rows.of(context.project);
-	auto bottom = -rows.scroll_y;
+	const auto tracks = shown_tracks(context.project);
 
-	if (y < bottom)
+	if (y < -viewport.scroll_y)
 		return -1;
 
-	for (size_t index = 0; index < tracks.size(); ++index) {
-		bottom += track_height(*tracks[index]);
-
-		if (y < bottom)
+	for (size_t index = 0; index < tracks.size(); ++index)
+		if (y < track_top(index) + track_height(context.project, *tracks[index]))
 			return (int) index;
-	}
 
-	return (int) tracks.size() + (y - bottom) / TimelineViewport::TRACK_HEIGHT;
+	return (int) tracks.size() + (y - track_top(tracks.size())) / TimelineViewport::TRACK_HEIGHT;
 }

@@ -17,7 +17,7 @@ namespace
 	constexpr float DROP_LINE_WIDTH = 2.0f;
 }
 
-TimelineView::TimelineView(AppContext& context, const TimelineViewport& viewport, const TrackRows& rows) : context(context), viewport(viewport), layout{context, viewport, rows}, mouse(context, layout)
+TimelineView::TimelineView(AppContext& context, const TimelineViewport& viewport) : context(context), viewport(viewport), layout{context, viewport}, mouse(context, layout)
 {
 }
 
@@ -29,7 +29,7 @@ double TimelineView::playhead_beat() const
 
 bool TimelineView::isInterestedInFileDrag(const juce::StringArray& files)
 {
-	if (context.recorder.is_recording() || !holds_clips())
+	if (context.recorder.is_recording())
 		return false;
 
 	return std::any_of(files.begin(), files.end(), [](const auto& path) { return is_importable_audio(juce::File(path)); });
@@ -85,7 +85,7 @@ void TimelineView::paint(juce::Graphics& graphics)
 	paint_drop_place(graphics);
 	paint_playhead(graphics);
 
-	if (holds_clips() && context.project.tracks.empty()) {
+	if (context.project.tracks.empty()) {
 		graphics.setColour(theme::DIM_TEXT);
 		graphics.setFont(juce::FontOptions(HINT_FONT_SIZE));
 		graphics.drawText(EMPTY_HINT, getLocalBounds(), juce::Justification::centred);
@@ -94,20 +94,26 @@ void TimelineView::paint(juce::Graphics& graphics)
 
 void TimelineView::paint_lanes(juce::Graphics& graphics)
 {
-	const auto tracks = layout.rows.of(context.project);
+	const auto tracks = shown_tracks(context.project);
+
+	if (context.project.shows_buses) {
+		graphics.setColour(theme::BUS_BACKGROUND);
+		graphics.fillRect(getLocalBounds().withTop(layout.tracks_bottom()));
+	}
 
 	for (size_t position = 0; position < tracks.size(); ++position) {
 		const auto& track = *tracks[position];
 		const auto top = layout.track_top(position);
-		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(track));
+		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(context.project, track));
+		const auto header = header_height(context.project, track);
 
 		if (context.selection.contains(track.id)) {
 			graphics.setColour(theme::LANE_SELECTED);
-			graphics.fillRect(row.withHeight(TimelineViewport::TRACK_HEIGHT));
+			graphics.fillRect(row.withHeight(header));
 		}
 
 		graphics.setColour(theme::TAKE_LANES);
-		graphics.fillRect(row.withTrimmedTop(TimelineViewport::TRACK_HEIGHT));
+		graphics.fillRect(row.withTrimmedTop(header));
 		graphics.setColour(theme::GRID_BEAT);
 
 		if (shows_lanes(track))
@@ -149,8 +155,7 @@ void TimelineView::paint_drop_place(juce::Graphics& graphics)
 	if (!drop_place)
 		return;
 
-	const auto row = drop_place->track ? context.project.index_of(*drop_place->track) : (int) context.project.tracks.size();
-	const auto y = layout.track_top((size_t) row);
+	const auto y = drop_place->track ? layout.track_top((size_t) context.project.index_of(*drop_place->track)) : layout.tracks_bottom();
 
 	graphics.setColour(theme::DROP_TARGET);
 	graphics.fillRect(0, y, getWidth(), TimelineViewport::TRACK_HEIGHT);
@@ -175,12 +180,12 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 	if (layout.sample_rate() <= 0.0)
 		return;
 
-	const auto tracks = layout.rows.of(context.project);
+	const auto& tracks = context.project.tracks;
 
 	for (size_t index = 0; index < tracks.size(); ++index)
-		for (const auto& clip : tracks[index]->clips) {
-			if (shows_lanes(*tracks[index]))
-				paint_take(graphics, *tracks[index], clip, layout.lane_clip_area(index, clip.lane, clip.start, clip.length));
+		for (const auto& clip : tracks[index].clips) {
+			if (shows_lanes(tracks[index]))
+				paint_take(graphics, tracks[index], clip, layout.lane_clip_area(index, clip.lane, clip.start, clip.length));
 
 			if (!clip.active)
 				continue;
@@ -194,7 +199,7 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 			if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
 				continue;
 
-			paint_clip(graphics, area, {media_display_name(clip.file), juce::Colour(tracks[index]->colour), context.peaks.find(clip.file), clip.source_offset, clip.length, layout.sample_rate(), channel_count(tracks[index]->channels), context.selection.contains(clip.id), false, clip.gain_db, clip.fade_in, clip.fade_out});
+			paint_clip(graphics, area, {media_display_name(clip.file), juce::Colour(tracks[index].colour), context.peaks.find(clip.file), clip.source_offset, clip.length, layout.sample_rate(), channel_count(tracks[index].channels), context.selection.contains(clip.id), false, clip.gain_db, clip.fade_in, clip.fade_out});
 		}
 }
 
@@ -223,7 +228,7 @@ void TimelineView::paint_comp_gesture(juce::Graphics& graphics)
 
 void TimelineView::paint_live_takes(juce::Graphics& graphics)
 {
-	if (!holds_clips() || context.recorder.start_sample() == RecordingSession::NOT_STARTED || layout.sample_rate() <= 0.0)
+	if (context.recorder.start_sample() == RecordingSession::NOT_STARTED || layout.sample_rate() <= 0.0)
 		return;
 
 	const auto device_rate = context.engine.sample_rate.load();

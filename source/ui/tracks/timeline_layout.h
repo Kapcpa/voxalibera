@@ -12,6 +12,8 @@ struct TimelineViewport
 	static constexpr double MIN_PIXELS_PER_BEAT = 2.0;
 	static constexpr double MAX_PIXELS_PER_BEAT = 400.0;
 	static constexpr int TRACK_HEIGHT = 64;
+	static constexpr int BUS_HEIGHT = 40;
+	static constexpr int BUS_GAP = 20;
 	static constexpr int LANE_HEIGHT = 36;
 	static constexpr int AUTOMATION_HEIGHT = 64;
 	static constexpr int ADD_AUTOMATION_HEIGHT = 32;
@@ -23,22 +25,8 @@ struct TimelineViewport
 
 	double pixels_per_beat = 24.0;
 	double first_beat = 0.0;
-	int revision = 0;
-};
-
-struct TrackRows
-{
-	enum class Kind
-	{
-		tracks,
-		buses_and_master,
-	};
-
-	std::vector<const Track*> of(const Project& project) const;
-	int height(const Project& project) const;
-
-	Kind kind = Kind::tracks;
 	int scroll_y = 0;
+	int revision = 0;
 };
 
 struct ClipUnder
@@ -53,8 +41,11 @@ struct LaneUnder
 	int lane = 0;
 };
 
-int track_height(const Track& track);
+int header_height(const Project& project, const Track& track);
+int track_height(const Project& project, const Track& track);
 int automation_height(const Track& track);
+std::vector<const Track*> shown_tracks(const Project& project);
+int rows_height(const Project& project);
 
 struct TimelineLayout
 {
@@ -67,6 +58,7 @@ struct TimelineLayout
 	double sample_to_x(std::int64_t sample) const;
 	std::int64_t sample_at(int x, const juce::ModifierKeys& modifiers) const;
 	int track_top(size_t track_index) const;
+	int tracks_bottom() const;
 	int lane_top(size_t track_index, int lane) const;
 	int automation_top(size_t track_index, size_t lane) const;
 	juce::Rectangle<float> clip_area(size_t track_index, std::int64_t start, std::int64_t length) const;
@@ -78,5 +70,4 @@ struct TimelineLayout
 
 	const AppContext& context;
 	const TimelineViewport& viewport;
-	const TrackRows& rows;
 };

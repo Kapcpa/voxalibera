@@ -470,6 +470,7 @@ juce::String write_project(const Project& project, const juce::String& app_versi
 	root->setProperty("count-in", project.count_in);
 	root->setProperty("loop", write_loop_range(project.loop));
 	root->setProperty("grid", write_grid(project.grid));
+	root->setProperty("shows-buses", project.shows_buses);
 	root->setProperty("master-volume-db", project.master_volume_db);
 	root->setProperty("next-id", project.next_id);
 	root->setProperty("master", write_master(project.master));
@@ -501,6 +502,7 @@ std::optional<LoadedProject> read_project(const juce::String& text)
 	project.count_in = (bool) read(json, "count-in", false);
 	project.loop = read_loop_range(read(json, "loop", juce::var()));
 	project.grid = read_grid(read(json, "grid", juce::var()));
+	project.shows_buses = (bool) read(json, "shows-buses", false);
 	project.master_volume_db = (float) read(json, "master-volume-db", 0.0);
 	project.next_id = (int) read(json, "next-id", 1);
 

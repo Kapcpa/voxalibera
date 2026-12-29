@@ -12,7 +12,7 @@
 class TimelineView : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
-	TimelineView(AppContext& context, const TimelineViewport& viewport, const TrackRows& rows);
+	TimelineView(AppContext& context, const TimelineViewport& viewport);
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -28,7 +28,6 @@ public:
 	double playhead_beat() const;
 
 private:
-	bool holds_clips() const { return layout.rows.kind == TrackRows::Kind::tracks; }
 	ImportPlace import_place_at(int x, int y) const;
 	void paint_clips(juce::Graphics& graphics);
 	void paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area);

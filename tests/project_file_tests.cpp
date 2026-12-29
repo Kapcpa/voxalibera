@@ -17,6 +17,7 @@ namespace
 		project.sample_rate = 48000.0;
 		project.tempo = {96.5, {7, 8}};
 		project.metronome = false;
+		project.shows_buses = true;
 		project.master_volume_db = -3.0f;
 
 		Track guitar;
@@ -82,6 +83,7 @@ TEST_CASE("a project survives writing and reading back")
 	CHECK(near(project.sample_rate, 48000.0));
 	CHECK(project.tempo == original.tempo);
 	CHECK_FALSE(project.metronome);
+	CHECK(project.shows_buses);
 	CHECK(near(project.master_volume_db, -3.0));
 	CHECK(project.next_id == original.next_id);
 	REQUIRE(project.tracks.size() == 2);

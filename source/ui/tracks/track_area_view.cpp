@@ -1,6 +1,5 @@
 #include "ui/tracks/track_area_view.h"
 
-#include "core/project/automation.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -13,34 +12,31 @@ namespace
 	constexpr double FOLLOW_RIGHT_EDGE = 0.9;
 	constexpr double FOLLOW_LEFT_MARGIN = 0.1;
 	constexpr int ADD_BUTTON_MARGIN = 4;
-	constexpr int LARGEST_BUS_SHARE = 2;
+	constexpr int BUSES_BUTTON_WIDTH = 72;
 }
 
-TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(context, viewport, ruler_rows), tracks(context, viewport, TrackRows::Kind::tracks), buses(context, viewport, TrackRows::Kind::buses_and_master)
+TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(context, viewport), tracks(context, viewport)
 {
 	add_track_button.setWantsKeyboardFocus(false);
 	add_track_button.onClick = [this] {
 		if (on_add_track)
 			on_add_track();
 	};
-	bus_bar.on_toggle = [this] { show_buses(!shows_buses); };
+	buses_button.onClick = [this] { this->context.toggle_buses(); };
 
-	for (auto* list : {&tracks, &buses}) {
-		list->on_show_plugins = [this](TrackId id) {
-			if (on_show_plugins)
-				on_show_plugins(id);
-		};
-		list->on_edit = [this](TrackId id) {
-			if (on_edit_track)
-				on_edit_track(id);
-		};
-	}
+	tracks.on_show_plugins = [this](TrackId id) {
+		if (on_show_plugins)
+			on_show_plugins(id);
+	};
+	tracks.on_edit = [this](TrackId id) {
+		if (on_edit_track)
+			on_edit_track(id);
+	};
 
 	addAndMakeVisible(ruler);
 	addAndMakeVisible(add_track_button);
+	addAndMakeVisible(buses_button);
 	addAndMakeVisible(tracks);
-	addAndMakeVisible(bus_bar);
-	addChildComponent(buses);
 }
 
 void TrackAreaView::update()
@@ -48,9 +44,6 @@ void TrackAreaView::update()
 	follow_playhead();
 	show_changes();
 	tracks.show_automated_values();
-
-	if (shows_buses)
-		buses.show_automated_values();
 }
 
 void TrackAreaView::show_changes()
@@ -59,9 +52,8 @@ void TrackAreaView::show_changes()
 
 	if (structure_changed) {
 		tracks.sync();
-		buses.sync();
-		show_bus_bar();
-		resized();
+		buses_button.show(context.project);
+		++viewport.revision;
 	}
 
 	if (viewport.revision != shown_viewport_revision) {
@@ -69,7 +61,6 @@ void TrackAreaView::show_changes()
 		shown_selection_revision = context.selection.revision;
 		shown_viewport_revision = viewport.revision;
 		tracks.layout_rows();
-		buses.layout_rows();
 		ruler.repaint();
 		return;
 	}
@@ -80,38 +71,41 @@ void TrackAreaView::show_changes()
 		shown_position = position;
 		shown_peaks_revision = context.peaks.revision;
 		tracks.repaint_timeline();
-		buses.repaint_timeline();
 	}
-}
-
-void TrackAreaView::show_buses(bool visible)
-{
-	shows_buses = visible;
-	buses.setVisible(visible);
-	show_bus_bar();
-	resized();
-}
-
-void TrackAreaView::show_bus_bar()
-{
-	const auto& project = context.project;
-	const auto has_automation = [](const Track& track) { return !automated_parameters(track).empty(); };
-	bus_bar.show(shows_buses, has_automation(project.master) || std::ranges::any_of(project.buses, has_automation));
 }
 
 void TrackAreaView::toggle_selected_lanes()
 {
 	const auto& selection = context.selection;
-	const auto bus_selected = selection.master || std::ranges::any_of(selection.tracks, [this](TrackId id) { return context.project.is_bus(id); });
 
-	if (bus_selected && !shows_buses) {
-		show_buses(true);
-
-		if (context.project.find_track(selection.master ? MASTER_TRACK : selection.tracks.front())->expanded)
-			return;
+	if (context.project.shows_buses) {
+		context.tracks.toggle_selected(&Track::expanded, "Expand Track");
+		return;
 	}
 
-	context.tracks.toggle_selected(&Track::expanded, "Expand Track");
+	if (selection.master)
+		show_automation(MASTER_TRACK);
+	else if (const auto bus = std::ranges::find_if(selection.tracks, [this](TrackId id) { return context.project.is_bus(id); }); bus != selection.tracks.end())
+		show_automation(*bus);
+	else
+		context.tracks.toggle_selected(&Track::expanded, "Expand Track");
+}
+
+void TrackAreaView::show_automation(TrackId id)
+{
+	const auto* track = context.project.find_track(id);
+
+	if (track == nullptr)
+		return;
+
+	if (!context.project.shows_buses && (id == MASTER_TRACK || context.project.is_bus(id)))
+		context.toggle_buses();
+
+	if (!track->expanded)
+		context.tracks.toggle(id, &Track::expanded, "Expand Track");
+
+	context.selection.select_only(id);
+	tracks.reveal(id);
 }
 
 void TrackAreaView::follow_playhead()
@@ -147,8 +141,7 @@ void TrackAreaView::mouseWheelMove(const juce::MouseEvent& event, const juce::Mo
 		return;
 	}
 
-	auto& list = event.y >= bus_bar.getY() ? buses : tracks;
-	list.scroll(-(int) (wheel.deltaY * WHEEL_SCROLL_PIXELS));
+	viewport.scroll_y -= (int) (wheel.deltaY * WHEEL_SCROLL_PIXELS);
 	++viewport.revision;
 }
 
@@ -164,13 +157,12 @@ void TrackAreaView::resized()
 	auto area = getLocalBounds();
 	auto top = area.removeFromTop(RulerView::HEIGHT);
 
-	add_track_button.setBounds(top.removeFromLeft(TrackHeader::WIDTH).reduced(ADD_BUTTON_MARGIN));
+	auto buttons = top.removeFromLeft(TrackHeader::WIDTH).reduced(ADD_BUTTON_MARGIN);
+	buses_button.setBounds(buttons.removeFromRight(BUSES_BUTTON_WIDTH));
+	buttons.removeFromRight(ADD_BUTTON_MARGIN);
+	add_track_button.setBounds(buttons);
 	ruler.setBounds(top);
 
-	if (shows_buses)
-		buses.setBounds(area.removeFromBottom(std::min(buses.content_height(), area.getHeight() / LARGEST_BUS_SHARE)));
-
-	bus_bar.setBounds(area.removeFromBottom(BusSectionBar::HEIGHT));
 	tracks.setBounds(area);
 	++viewport.revision;
 }
