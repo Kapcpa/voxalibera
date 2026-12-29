@@ -1,4 +1,6 @@
 #include "core/audio/mix_export.h"
+#include "engine/mix_renderer.h"
+#include "engine/plugins/builtin/delay.h"
 #include "engine/plugins/plugin_chain.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -65,13 +67,13 @@ namespace
 		size_t next = 0;
 	};
 
-	ExportResult export_ramp(const juce::File& source, const juce::File& target, int bit_depth)
+	ExportResult export_ramp(const juce::File& source, const juce::File& target, int bit_depth, std::shared_ptr<PluginProcessor> effect = std::make_shared<DelayProcessor>(), int pre_roll = PLUGIN_LATENCY)
 	{
 		TrackPlayback track;
 		track.channels = 1;
 		track.gains = {1.0f, 1.0f};
 		track.clips.push_back({AudioFile::open(source), CLIP_START, FILE_LENGTH, 0.0, 1.0f, nullptr});
-		track.plugins = std::make_shared<PluginChain>(std::vector<PluginChain::Slot>{{std::make_shared<DelayProcessor>(), false}});
+		track.plugins = std::make_shared<PluginChain>(std::vector<PluginChain::Slot>{{std::move(effect), false}});
 
 		ExportJob job;
 		job.snapshot = std::make_unique<EngineSnapshot>();
@@ -80,7 +82,8 @@ namespace
 		job.sample_rate = SAMPLE_RATE;
 		job.bit_depth = bit_depth;
 		job.length = CLIP_START + FILE_LENGTH;
-		job.pre_roll = PLUGIN_LATENCY;
+		job.pre_roll = pre_roll;
+		job.tail = track.plugins->total_tail() - pre_roll;
 
 		MixExport exporter;
 		exporter.start(std::move(job));
@@ -133,6 +136,27 @@ TEST_CASE("a 16-bit export stays within the dither of the mix")
 	REQUIRE(result.outcome == ExportResult::Outcome::finished);
 	CHECK(near(mix.getSample(0, CLIP_START + 500), 500.0f / FILE_LENGTH, TWO_STEPS_16_BIT));
 	CHECK(near(mix.getSample(0, CLIP_START + 900), 900.0f / FILE_LENGTH, TWO_STEPS_16_BIT));
+
+	source.deleteFile();
+	target.deleteFile();
+}
+
+TEST_CASE("an export keeps the gaps between echoes and drops the silence after them")
+{
+	const auto source = write_ramp_file();
+	const auto target = temporary_wav("voxalibera-export-echoes");
+	const auto delay = std::make_shared<Delay>();
+	delay->prepare({SAMPLE_RATE, MixRenderer::CHUNK_SAMPLES});
+	const auto result = export_ramp(source, target, export_format::FLOAT_32_BIT, delay, 0);
+	const auto mix = read_wav(target);
+
+	constexpr int QUARTER_NOTE = 24000;
+	REQUIRE(result.outcome == ExportResult::Outcome::finished);
+	REQUIRE(mix.getNumSamples() > 3 * QUARTER_NOTE);
+	CHECK(mix.getNumSamples() < 15 * QUARTER_NOTE);
+	CHECK(mix.getMagnitude(QUARTER_NOTE + CLIP_START, 2 * FILE_LENGTH) > 0.3f);
+	CHECK(mix.getMagnitude(2 * QUARTER_NOTE + CLIP_START, 2 * FILE_LENGTH) > 0.1f);
+	CHECK(mix.getMagnitude(QUARTER_NOTE / 2, QUARTER_NOTE / 4) < 1.0e-5f);
 
 	source.deleteFile();
 	target.deleteFile();

@@ -20,7 +20,7 @@ public:
 
 	const std::vector<Slot>& slots() const { return chain; }
 	int total_latency() const;
-	int longest_tail() const;
+	int total_tail() const;
 	void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead);
 
 private:

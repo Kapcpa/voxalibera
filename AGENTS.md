@@ -151,7 +151,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 - File > Export Mix (Ctrl+Shift+E) renders the whole song or the loop range to WAV at the project's rate: 16-bit with TPDF dither, 24-bit or 32-bit float. It runs on its own thread (`MixExport`), so playback and the UI keep going; the dialog stays open with a progress bar and blocks other commands.
 - `AppContext::start_export` builds a separate snapshot with `EnginePublisher::build_snapshot`: clips at the project's rate, 128-tap resampling instead of 32, and new plugin instances from `PluginPool::export_chain_for` with the live instances' current state, in non-realtime mode. The audio thread's instances are never touched. They are created and destroyed on the message thread (`take_result` frees them).
-- Rendering starts the longest chain latency before zero, so tracks behind latent plugins don't lose their first samples, and continues past the last clip (or the range end, where clips stop) by the longest effect tail, stopping at the first silent block.
+- Rendering starts the longest chain latency before zero, so tracks behind latent plugins don't lose their first samples, and continues past the last clip (or the range end, where clips stop) by the longest effect tail. Silence at the very end isn't written, gaps between echoes are.
 - Written to a temporary file next to the target and renamed at the end, so a cancel or failure leaves no half-written file. The result reports the peak and whether a fixed-point export clipped.
 
 ### Plugins

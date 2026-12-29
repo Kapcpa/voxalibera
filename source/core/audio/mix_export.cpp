@@ -7,6 +7,7 @@ namespace
 	constexpr int CHANNELS = 2;
 	constexpr int STOP_TIMEOUT_MILLISECONDS = 5000;
 	constexpr float SILENCE = 1.0e-5f;
+	constexpr auto WRITE_PROBLEM = "Couldn't write the file. Is the disk full?";
 	constexpr float LEAST_SIGNIFICANT_BIT_16 = 1.0f / 32768.0f;
 
 	juce::AudioFormatWriterOptions writer_options(const ExportJob& job)
@@ -81,6 +82,7 @@ ExportResult MixExport::render()
 	const auto first = job.start - job.pre_roll;
 	const auto total = (double) (end - first);
 	auto peak = 0.0f;
+	std::int64_t unwritten_silence = 0;
 
 	for (auto position = first; position < end;) {
 		if (threadShouldExit())
@@ -101,16 +103,23 @@ ExportResult MixExport::render()
 
 		const auto block_peak = mix.getMagnitude(skip, audible);
 
-		if (!playing && block_peak < SILENCE)
-			break;
+		if (!playing && block_peak < SILENCE) {
+			unwritten_silence += audible;
+			continue;
+		}
 
 		peak = std::max(peak, block_peak);
+
+		if (!write_silence(*writer, unwritten_silence))
+			return failure(WRITE_PROBLEM);
+
+		unwritten_silence = 0;
 
 		if (job.bit_depth == export_format::DITHERED_16_BIT)
 			add_dither(mix, skip, audible);
 
 		if (!writer->writeFromAudioSampleBuffer(mix, skip, audible))
-			return failure("Couldn't write the file. Is the disk full?");
+			return failure(WRITE_PROBLEM);
 
 		rendered.store((double) (position - first) / total, std::memory_order_relaxed);
 	}
@@ -122,6 +131,26 @@ ExportResult MixExport::render()
 
 	const auto clipped = peak > 1.0f && job.bit_depth != export_format::FLOAT_32_BIT;
 	return {ExportResult::Outcome::finished, job.file, peak, clipped, {}};
+}
+
+bool MixExport::write_silence(juce::AudioFormatWriter& writer, std::int64_t count)
+{
+	juce::AudioBuffer<float> silence(CHANNELS, MixRenderer::CHUNK_SAMPLES);
+
+	while (count > 0) {
+		const auto chunk = (int) std::min<std::int64_t>(count, MixRenderer::CHUNK_SAMPLES);
+		silence.clear();
+
+		if (job.bit_depth == export_format::DITHERED_16_BIT)
+			add_dither(silence, 0, chunk);
+
+		if (!writer.writeFromAudioSampleBuffer(silence, 0, chunk))
+			return false;
+
+		count -= chunk;
+	}
+
+	return true;
 }
 
 ExportResult MixExport::failure(const juce::String& problem) const

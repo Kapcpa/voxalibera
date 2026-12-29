@@ -244,16 +244,16 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 		job.pre_roll = std::max<std::int64_t>(job.pre_roll, track.total_latency());
 
 		if (track.plugins != nullptr)
-			job.tail = std::max<std::int64_t>(job.tail, track.plugins->longest_tail());
+			job.tail = std::max<std::int64_t>(job.tail, track.plugins->total_tail());
 	}
 
 	for (const auto& bus : snapshot->buses)
 		if (bus.track.plugins != nullptr)
-			job.tail += bus.track.plugins->longest_tail();
+			job.tail += bus.track.plugins->total_tail();
 
 	if (snapshot->master_plugins != nullptr) {
 		job.pre_roll += snapshot->master_latency();
-		job.tail += snapshot->master_plugins->longest_tail();
+		job.tail += snapshot->master_plugins->total_tail();
 	}
 
 	job.snapshot = std::move(snapshot);

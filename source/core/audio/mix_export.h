@@ -60,6 +60,7 @@ private:
 	void run() override;
 	ExportResult render();
 	ExportResult failure(const juce::String& problem) const;
+	bool write_silence(juce::AudioFormatWriter& writer, std::int64_t count);
 	void add_dither(juce::AudioBuffer<float>& buffer, int start, int count);
 
 	ExportJob job;
