@@ -5,7 +5,7 @@ namespace
 	constexpr float SILENCE = 1.0e-5f;
 }
 
-PluginChain::PluginChain(std::vector<Slot> slots) : chain(std::move(slots)), remaining_tail(longest_tail())
+PluginChain::PluginChain(std::vector<Slot> slots) : chain(std::move(slots)), remaining_tail(total_tail())
 {
 }
 
@@ -20,15 +20,15 @@ int PluginChain::total_latency() const
 	return total;
 }
 
-int PluginChain::longest_tail() const
+int PluginChain::total_tail() const
 {
-	int longest = 0;
+	int total = 0;
 
 	for (const auto& slot : chain)
 		if (!slot.bypass)
-			longest = std::max(longest, slot.processor->tail_samples() + slot.processor->latency_samples());
+			total += slot.processor->tail_samples() + slot.processor->latency_samples();
 
-	return longest;
+	return total;
 }
 
 void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead)
@@ -44,5 +44,5 @@ void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, co
 			slot.processor->process(buffer, sample_count, playhead);
 
 	ringing = buffer.getMagnitude(0, sample_count) >= SILENCE;
-	remaining_tail = input_silent && !ringing ? remaining_tail - sample_count : longest_tail();
+	remaining_tail = input_silent && !ringing ? remaining_tail - sample_count : total_tail();
 }

@@ -2,6 +2,7 @@
 
 #include "engine/plugins/builtin/blues_drive.h"
 #include "engine/plugins/builtin/cabinet.h"
+#include "engine/plugins/builtin/delay.h"
 #include "engine/plugins/builtin/distortion.h"
 #include "engine/plugins/builtin/fuzz.h"
 #include "engine/plugins/builtin/graphic_eq.h"
@@ -24,7 +25,7 @@ struct BuiltinPlugin
 inline constexpr auto BUILTIN_FORMAT = "builtin";
 inline constexpr auto BUILTIN_MANUFACTURER = "Voxalibera";
 
-inline const std::array<BuiltinPlugin, 9> BUILTIN_PLUGINS{{
+inline const std::array<BuiltinPlugin, 10> BUILTIN_PLUGINS{{
 	{"noise-gate", "Noise Gate", [] { return std::make_shared<NoiseGate>(); }},
 	{"overdrive", "Overdrive", [] { return std::make_shared<Overdrive>(); }},
 	{"blues-drive", "Blues Drive", [] { return std::make_shared<BluesDrive>(); }},
@@ -34,6 +35,7 @@ inline const std::array<BuiltinPlugin, 9> BUILTIN_PLUGINS{{
 	{"graphic-eq", "Graphic Eq", [] { return std::make_shared<GraphicEq>(); }},
 	{"parametric-eq", "Parametric Eq", [] { return std::make_shared<ParametricEq>(); }},
 	{"reverb", "Reverb", [] { return std::make_shared<Reverb>(); }},
+	{"delay", "Delay", [] { return std::make_shared<Delay>(); }},
 }};
 
 inline std::shared_ptr<PluginProcessor> create_builtin_plugin(const juce::String& identifier)
