@@ -11,7 +11,7 @@ A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song
 - grid and snap, loop range, cycle recording into take lanes with comping
 - mixer with buses, groups and sends, reordering tracks
 - VST3 and LV2 effects on tracks and the master: scanning, browser, chains, plugin windows, bypass, latency compensation
-- our own effects: noise gate, drives, cabinet with IR loading, graphic and parametric EQ, compressor, reverb, delay
+- our own effects: noise gate, drives, cabinet with IR loading, graphic and parametric EQ, compressor, limiter, reverb, delay
 - export to WAV (16-bit with dither, 24-bit, 32-bit float), whole song or loop range
 - projects saved as JSON folders, undo and redo, autosave and crash recovery
 

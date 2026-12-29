@@ -100,7 +100,7 @@ Everything needed to finish a mix of recorded tracks without leaving the app.
 - Sends, buses, groups; latency compensation extended to all of them.
 - Automation lanes for volume, pan and any effect parameter (read, write, touch, latch), curve editing.
 - Presets for effects: save and load a plugin's state as a file, factory presets for our own effects.
-- Our own reverb, delay and compressor.
+- Our own reverb, delay, compressor and limiter.
 
 ### 5. Beats
 
