@@ -3,6 +3,8 @@
 #include "ui/plugins/effect_controls.h"
 #include "ui/theme.h"
 
+#include <algorithm>
+
 namespace
 {
 	using namespace effect_layout;
@@ -73,13 +75,28 @@ void ParametricEqEditor::edit_band(Knob& knob, BuiltinParameter& (*parameter)(co
 	};
 }
 
+void ParametricEqEditor::update()
+{
+	const auto automated = std::ranges::any_of(eq.parameters(), [](const auto& parameter) { return parameter->is_automated(); });
+
+	if (automated || shows_automation)
+		show_band();
+
+	shows_automation = automated;
+	output.slider.setEnabled(!eq.output().is_automated());
+
+	if (!output.slider.isMouseButtonDown())
+		output.slider.setValue(eq.output().value(), juce::dontSendNotification);
+}
+
 void ParametricEqEditor::show_band()
 {
 	const auto selected = graph.selected_band();
-	shape.setEnabled(selected.has_value());
-	frequency.slider.setEnabled(selected.has_value());
-	q.slider.setEnabled(selected.has_value());
-	gain.slider.setEnabled(selected && eq.bands()[*selected].has_gain());
+	const auto adjustable = [&](const BuiltinParameter& parameter) { return !parameter.is_automated(); };
+	shape.setEnabled(selected && adjustable(eq.bands()[*selected].shape_choice));
+	frequency.slider.setEnabled(selected && adjustable(eq.bands()[*selected].frequency));
+	q.slider.setEnabled(selected && adjustable(eq.bands()[*selected].q));
+	gain.slider.setEnabled(selected && eq.bands()[*selected].has_gain() && adjustable(eq.bands()[*selected].gain));
 	graph.repaint();
 
 	if (!selected) {

@@ -27,6 +27,15 @@ float BuiltinParameter::value_at(float position) const
 	return usable(range.convertFrom0to1(position));
 }
 
+juce::String BuiltinParameter::describe(float value) const
+{
+	if (is_choice())
+		return info.choices[juce::roundToInt(value)];
+
+	const auto number = info.decimals == 0 ? juce::String(juce::roundToInt(value)) : juce::String(value, info.decimals);
+	return info.unit.isEmpty() ? number : number + " " + info.unit;
+}
+
 float BuiltinParameter::usable(float value) const
 {
 	const auto clamped = std::clamp(value, info.minimum, info.maximum);
@@ -63,6 +72,27 @@ void BuiltinProcessor::set_parameter(BuiltinParameter& parameter, float value)
 {
 	parameter.store(value);
 	mark_changed();
+}
+
+std::vector<PluginParameter> BuiltinProcessor::describe_parameters() const
+{
+	std::vector<PluginParameter> described;
+
+	for (const auto& parameter : parameter_list)
+		described.push_back({parameter->info.key, parameter->info.name});
+
+	return described;
+}
+
+juce::String BuiltinProcessor::describe_value(int index, float position) const
+{
+	const auto& parameter = *parameter_list[(size_t) index];
+	return parameter.describe(parameter.value_at(position));
+}
+
+float BuiltinProcessor::chosen_position(int index) const
+{
+	return parameter_list[(size_t) index]->chosen_position();
 }
 
 int BuiltinProcessor::parameter_index(const juce::String& key) const

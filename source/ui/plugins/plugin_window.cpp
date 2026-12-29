@@ -49,8 +49,8 @@ PluginWindow::~PluginWindow()
 
 void PluginWindow::update()
 {
-	if (auto* builtin = dynamic_cast<BuiltinEditor*>(editor.get()))
-		builtin->update();
+	if (auto* effect_editor = dynamic_cast<EffectEditor*>(editor.get()))
+		effect_editor->update();
 }
 
 void PluginWindow::closeButtonPressed()

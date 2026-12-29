@@ -19,7 +19,7 @@ public:
 	bool is_master() const { return id == MASTER_TRACK; }
 	void show_track(const Track& track, std::optional<juce::Colour> bus_colour, bool selected, LevelMeter* meter);
 	void show_master(const Track& master, float volume_db, bool selected, LevelMeter* meter);
-	void update_meter();
+	void update();
 
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
@@ -28,6 +28,8 @@ public:
 	std::function<void(TrackId)> on_show_plugins;
 
 private:
+	void follow_automation();
+	void show_pan(float position);
 	void set_volume(float volume_db);
 	void show_volume(float volume_db);
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);

@@ -1,12 +1,14 @@
 #pragma once
 
+#include "ui/plugins/effect_editor.h"
 #include "ui/plugins/eq_graph.h"
 
-class ParametricEqEditor : public juce::Component
+class ParametricEqEditor : public EffectEditor
 {
 public:
 	ParametricEqEditor(ParametricEq& eq, const juce::String& title);
 
+	void update() override;
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 
@@ -31,4 +33,5 @@ private:
 	Knob gain;
 	Knob q;
 	Knob output;
+	bool shows_automation = false;
 };

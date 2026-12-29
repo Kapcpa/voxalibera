@@ -1,5 +1,6 @@
 #include "ui/mixer/mixer_strip.h"
 
+#include "core/project/automation.h"
 #include "engine/levels.h"
 #include "ui/theme.h"
 
@@ -161,9 +162,35 @@ void MixerStrip::show_master(const Track& master, float volume_db, bool is_selec
 	repaint();
 }
 
-void MixerStrip::update_meter()
+void MixerStrip::update()
 {
 	meter_view.update();
+	follow_automation();
+}
+
+void MixerStrip::follow_automation()
+{
+	const auto* track = context.project.find_track(id);
+	const auto volume_automated = track != nullptr && !track->volume_automation.is_empty();
+	const auto pan_automated = track != nullptr && !track->pan_automation.is_empty();
+	fader.setEnabled(!volume_automated);
+	volume_value.setEnabled(!volume_automated);
+	pan.setEnabled(!pan_automated);
+
+	if (volume_automated) {
+		const auto volume_db = value_at_position(ParameterAddress::Kind::volume, context.position_now(ParameterAddress::volume_of(id)));
+		fader.setValue(volume_db, juce::dontSendNotification);
+		show_volume(volume_db);
+	}
+
+	if (pan_automated)
+		show_pan(value_at_position(ParameterAddress::Kind::pan, context.position_now(ParameterAddress::pan_of(id))));
+}
+
+void MixerStrip::show_pan(float position)
+{
+	pan.setValue(position, juce::dontSendNotification);
+	pan_value.setText(describe_pan(position), juce::dontSendNotification);
 }
 
 void MixerStrip::paint(juce::Graphics& graphics)

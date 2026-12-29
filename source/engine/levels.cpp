@@ -8,6 +8,8 @@
 
 namespace
 {
+	const float FADER_SKEW = std::log(0.5f) / std::log((FADER_CENTRE_DB - SILENT_DB) / (LOUDEST_FADER_DB - SILENT_DB));
+
 	void raise_to(std::atomic<float>& stored_peak, float peak)
 	{
 		auto previous = stored_peak.load(std::memory_order_relaxed);
@@ -20,6 +22,16 @@ namespace
 float fader_gain(float decibels)
 {
 	return decibels <= SILENT_DB ? 0.0f : std::pow(10.0f, decibels / 20.0f);
+}
+
+float fader_position(float decibels)
+{
+	return std::pow((std::clamp(decibels, SILENT_DB, LOUDEST_FADER_DB) - SILENT_DB) / (LOUDEST_FADER_DB - SILENT_DB), FADER_SKEW);
+}
+
+float fader_level(float position)
+{
+	return SILENT_DB + (LOUDEST_FADER_DB - SILENT_DB) * std::pow(std::clamp(position, 0.0f, 1.0f), 1.0f / FADER_SKEW);
 }
 
 float fade_gain(float progress)

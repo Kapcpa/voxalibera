@@ -1,6 +1,8 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/tracks/automation_lane.h"
+#include "ui/tracks/automation_lane_header.h"
 #include "ui/tracks/ruler_view.h"
 #include "ui/tracks/timeline_view.h"
 #include "ui/tracks/track_header.h"
@@ -28,7 +30,19 @@ public:
 	std::function<void(TrackId)> on_edit_track;
 
 private:
+	struct LaneViews
+	{
+		ParameterAddress address;
+		std::unique_ptr<AutomationLaneHeader> header;
+		std::unique_ptr<AutomationLane> lane;
+	};
+
+	void show_changes();
+	void show_automated_values();
 	void sync_headers();
+	void sync_automation();
+	void layout_automation(size_t track_index);
+	LaneViews& lane_views(TrackId track, const ParameterAddress& address);
 	void layout_headers();
 	void follow_playhead();
 	void clamp_vertical_scroll();
@@ -44,6 +58,7 @@ private:
 	juce::Component header_column;
 	juce::TextButton add_track_button{"+ Track"};
 	std::map<TrackId, std::unique_ptr<TrackHeader>> headers;
+	std::vector<LaneViews> automation_lanes;
 	int shown_project_revision = -1;
 	int shown_selection_revision = -1;
 	int shown_viewport_revision = -1;

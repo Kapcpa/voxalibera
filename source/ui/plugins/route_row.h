@@ -31,6 +31,7 @@ public:
 
 	const RouteEntry& entry() const { return shown; }
 	void show(const RouteEntry& entry);
+	void follow_automation();
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseEnter(const juce::MouseEvent& event) override;
@@ -51,6 +52,7 @@ private:
 
 	AppContext& context;
 	RouteEntry shown;
+	bool automated = false;
 	bool hovered = false;
 	bool action_hovered = false;
 	bool action_pressed = false;

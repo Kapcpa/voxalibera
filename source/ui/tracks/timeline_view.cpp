@@ -1,6 +1,7 @@
 #include "ui/tracks/timeline_view.h"
 
 #include "core/media/project_folders.h"
+#include "core/project/automation.h"
 #include "core/project/takes.h"
 #include "ui/theme.h"
 #include "ui/tracks/clip_painter.h"
@@ -104,16 +105,17 @@ void TimelineView::paint_lanes(juce::Graphics& graphics)
 			graphics.fillRect(row.withHeight(TimelineViewport::TRACK_HEIGHT));
 		}
 
-		if (shows_lanes(tracks[position])) {
-			graphics.setColour(theme::TAKE_LANES);
-			graphics.fillRect(row.withTrimmedTop(TimelineViewport::TRACK_HEIGHT));
-			graphics.setColour(theme::GRID_BEAT);
+		graphics.setColour(theme::TAKE_LANES);
+		graphics.fillRect(row.withTrimmedTop(TimelineViewport::TRACK_HEIGHT));
+		graphics.setColour(theme::GRID_BEAT);
 
+		if (shows_lanes(tracks[position]))
 			for (int lane = 0; lane < lane_count(tracks[position]); ++lane)
 				graphics.drawHorizontalLine(layout.lane_top(position, lane), 0.0f, (float) getWidth());
-		}
 
-		graphics.setColour(theme::GRID_BEAT);
+		for (size_t lane = 0; lane < shown_automation(tracks[position]).size(); ++lane)
+			graphics.drawHorizontalLine(layout.automation_top(position, lane), 0.0f, (float) getWidth());
+
 		graphics.drawHorizontalLine(row.getBottom() - 1, 0.0f, (float) getWidth());
 	}
 }

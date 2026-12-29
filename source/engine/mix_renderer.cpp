@@ -29,7 +29,7 @@ namespace
 
 	float automated_level(const AutomationCurve& curve, std::int64_t position)
 	{
-		return curve.is_empty() ? 1.0f : fader_gain(curve.value_at(position));
+		return curve.is_empty() ? 1.0f : fader_gain(fader_level(curve.value_at(position)));
 	}
 
 	StereoGains automated_gains(const TrackPlayback& track, std::int64_t position)

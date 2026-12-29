@@ -13,6 +13,7 @@ struct TimelineViewport
 	static constexpr double MAX_PIXELS_PER_BEAT = 400.0;
 	static constexpr int TRACK_HEIGHT = 64;
 	static constexpr int LANE_HEIGHT = 36;
+	static constexpr int AUTOMATION_HEIGHT = 64;
 
 	double beat_to_x(double beat) const { return (beat - first_beat) * pixels_per_beat; }
 	double x_to_beat(double x) const { return first_beat + x / pixels_per_beat; }
@@ -38,6 +39,7 @@ struct LaneUnder
 };
 
 int track_height(const Track& track);
+int automation_height(const Track& track);
 int tracks_height(const Project& project);
 
 struct TimelineLayout
@@ -52,6 +54,7 @@ struct TimelineLayout
 	std::int64_t sample_at(int x, const juce::ModifierKeys& modifiers) const;
 	int track_top(size_t track_index) const;
 	int lane_top(size_t track_index, int lane) const;
+	int automation_top(size_t track_index, size_t lane) const;
 	juce::Rectangle<float> clip_area(size_t track_index, std::int64_t start, std::int64_t length) const;
 	juce::Rectangle<float> lane_clip_area(size_t track_index, int lane, std::int64_t start, std::int64_t length) const;
 	std::optional<ClipUnder> clip_at(juce::Point<int> position) const;

@@ -99,6 +99,30 @@ struct Send
 	bool operator==(const Send&) const = default;
 };
 
+struct ParameterAddress
+{
+	enum class Kind
+	{
+		volume,
+		pan,
+		send,
+		effect,
+	};
+
+	Kind kind = Kind::volume;
+	TrackId track;
+	TrackId bus;
+	PluginId plugin;
+	juce::String parameter;
+
+	static ParameterAddress volume_of(TrackId track) { return {Kind::volume, track, {}, {}, {}}; }
+	static ParameterAddress pan_of(TrackId track) { return {Kind::pan, track, {}, {}, {}}; }
+	static ParameterAddress send_of(TrackId track, TrackId bus) { return {Kind::send, track, bus, {}, {}}; }
+	static ParameterAddress effect_of(PluginId plugin, const juce::String& parameter) { return {Kind::effect, {}, {}, plugin, parameter}; }
+
+	bool operator==(const ParameterAddress&) const = default;
+};
+
 struct Track
 {
 	TrackId id;
@@ -119,6 +143,8 @@ struct Track
 	std::vector<Send> sends;
 	AutomationCurve volume_automation;
 	AutomationCurve pan_automation;
+	bool shows_automation = false;
+	std::vector<ParameterAddress> automation_lanes;
 };
 
 Track master_track();

@@ -15,6 +15,7 @@ public:
 	TrackHeader(AppContext& context, TrackId id);
 
 	void show(const Track& track, bool selected);
+	void follow_automation();
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -46,6 +47,7 @@ private:
 	juce::Label name;
 	juce::Label details;
 	PluginsButton plugins_button;
+	juce::TextButton automation_button{"A"};
 	juce::TextButton arm_button{"R"};
 	juce::TextButton mute_button{"M"};
 	juce::TextButton solo_button{"S"};

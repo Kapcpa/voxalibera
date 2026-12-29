@@ -1,5 +1,6 @@
 #include "ui/tracks/timeline_layout.h"
 
+#include "core/project/automation.h"
 #include "core/project/takes.h"
 
 #include <algorithm>
@@ -13,7 +14,12 @@ namespace
 
 int track_height(const Track& track)
 {
-	return TimelineViewport::TRACK_HEIGHT + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0);
+	return TimelineViewport::TRACK_HEIGHT + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0) + automation_height(track);
+}
+
+int automation_height(const Track& track)
+{
+	return (int) shown_automation(track).size() * TimelineViewport::AUTOMATION_HEIGHT;
 }
 
 int tracks_height(const Project& project)
@@ -105,6 +111,12 @@ int TimelineLayout::lane_top(size_t track_index, int lane) const
 	return track_top(track_index) + TimelineViewport::TRACK_HEIGHT + lane * TimelineViewport::LANE_HEIGHT;
 }
 
+int TimelineLayout::automation_top(size_t track_index, size_t lane) const
+{
+	const auto& track = context.project.tracks[track_index];
+	return track_top(track_index) + track_height(track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
+}
+
 juce::Rectangle<float> TimelineLayout::clip_area(size_t track_index, std::int64_t start, std::int64_t length) const
 {
 	const auto top = (float) track_top(track_index) + CLIP_MARGIN;
@@ -155,10 +167,12 @@ std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 
 	const auto below_comp = y - track_top((size_t) index) - TimelineViewport::TRACK_HEIGHT;
 
-	if (below_comp < 0)
+	const auto lane = below_comp / TimelineViewport::LANE_HEIGHT;
+
+	if (below_comp < 0 || lane >= lane_count(tracks[(size_t) index]))
 		return std::nullopt;
 
-	return LaneUnder{(size_t) index, below_comp / TimelineViewport::LANE_HEIGHT};
+	return LaneUnder{(size_t) index, lane};
 }
 
 int TimelineLayout::track_index_at(int y) const

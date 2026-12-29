@@ -22,13 +22,14 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `app_context` - `AppContext`, the one shared object: settings, engine, devices, project, edits, selection, recorder, project session.
 - `clipboard` - copied clips with their tracks, starts relative to the earliest one (a clip on a track with takes brings every take under it); cleared when the project is replaced.
 - `editors` - `TrackEditor` (add, change settings, delete, rename, reorder, colour, volume, arm, mute, solo, add/insert/move/remove/bypass plugins) and `ClipEditor` (move the selection in time and across tracks, split at the playhead, paste at the playhead, duplicate after the selection, delete, comp takes, keep the comp).
+- `automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the id types `TrackId`, `ClipId` and `PluginId`, the track colour palette, and the solo rules.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
-- `project/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one.
+- `project/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `project/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `project/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
@@ -40,6 +41,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
+- `plugins/automatable_parameters` - what can be automated on a track, with names, and values as text.
 - `plugins/plugin_library` - the format manager and the list of installed plugins with the blacklist (`~/.cache/voxalibera/plugins.xml`); search for the browser; `plugin_from(description)` turns a JUCE description into a `Plugin`.
 - `plugins/plugin_scanner` - finds and scans plugins on a background thread through a child process (`--scan-plugins`), blacklists the ones that crash or hang, reports progress and failures; also the child's side (`run_plugin_scan`).
 - `media/project_folders` - where takes go and how they're named; the temporary folders of unsaved projects.
@@ -134,8 +136,10 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `parts/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
 - `parts/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
 - `tracks/track_area_view` - headers, ruler and timeline together; scrolling, zoom, following the playhead, the drop line while a track is dragged to a new place.
-- `tracks/track_header` - one track's name, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp; dragging it moves the track; double-clicking its channels and input opens Track Settings.
+- `tracks/track_header` - one track's name, colour, FX, automation, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp; dragging it moves the track; double-clicking its channels and input opens Track Settings.
 - `tracks/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
+- `tracks/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
+- `tracks/automation_lane_header` - what the lane automates, its value now, and buttons to add another lane or hide it.
 - `tracks/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
 - `tracks/clip_painter` - draws a clip with its waveform (one band per channel).
 - `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
@@ -147,6 +151,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `plugins/plugin_slot` - one effect in a chain: name, format or "not available", bypass and remove buttons, selection.
 - `plugins/plugin_browser` - the Add Effect dialog: search, list, scan progress.
 - `plugins/plugin_window` - plugin editor windows, one per effect, closed when the effect's instance goes away.
+- `plugins/effect_editor` - `EffectEditor`: the base of our effects' windows, updated every frame.
 - `plugins/builtin_editor` - the window contents for our own effects: a title bar, one knob per parameter, and a gain reduction meter for effects that have one (`reduction_meter()`).
 - `plugins/effect_controls` - knobs, names, header and panel shared by the windows of our effects.
 - `plugins/parametric_eq_editor`, `plugins/eq_graph` - the Parametric Eq window: the curve with its draggable bands, and knobs for the selected one.

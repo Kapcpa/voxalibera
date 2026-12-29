@@ -1,5 +1,6 @@
 #include "ui/plugins/route_row.h"
 
+#include "core/project/automation.h"
 #include "engine/levels.h"
 #include "ui/theme.h"
 
@@ -63,6 +64,23 @@ RouteRow::RouteRow(AppContext& context, const RouteEntry& entry) : context(conte
 void RouteRow::show(const RouteEntry& entry)
 {
 	shown = entry;
+	repaint();
+}
+
+void RouteRow::follow_automation()
+{
+	const auto address = ParameterAddress::send_of(shown.source, shown.target);
+	automated = shown.is_send && !automation_of(context.project, address).is_empty();
+
+	if (!automated)
+		return;
+
+	const auto level_db = value_at_position(address.kind, context.position_now(address));
+
+	if (juce::approximatelyEqual(level_db, shown.level_db))
+		return;
+
+	shown.level_db = level_db;
 	repaint();
 }
 
@@ -147,7 +165,7 @@ void RouteRow::mouseDown(const juce::MouseEvent& event)
 
 void RouteRow::mouseDrag(const juce::MouseEvent& event)
 {
-	if (!shown.is_send || action_pressed || event.mods.isPopupMenu())
+	if (!shown.is_send || automated || action_pressed || event.mods.isPopupMenu())
 		return;
 
 	if (!dragging && std::abs(event.getDistanceFromDragStartX()) < DRAG_THRESHOLD)

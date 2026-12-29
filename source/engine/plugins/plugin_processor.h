@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace juce
 {
@@ -31,6 +32,12 @@ struct PluginPlayhead
 	Transport::Loop loop;
 };
 
+struct PluginParameter
+{
+	juce::String key;
+	juce::String name;
+};
+
 class PluginProcessor
 {
 public:
@@ -39,6 +46,9 @@ public:
 	virtual ~PluginProcessor() = default;
 
 	virtual void prepare(const PluginProcessContext& context) = 0;
+	virtual std::vector<PluginParameter> describe_parameters() const { return {}; }
+	virtual juce::String describe_value(int, float) const { return {}; }
+	virtual float chosen_position(int) const { return 0.0f; }
 	virtual int parameter_index(const juce::String&) const { return NO_PARAMETER; }
 	virtual void follow_automation(std::span<const ParameterCurve>, std::int64_t) {}
 	virtual void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead) = 0;

@@ -1,5 +1,7 @@
 #include "core/project/automation.h"
 
+#include "engine/levels.h"
+
 #include <algorithm>
 
 namespace
@@ -64,4 +66,69 @@ void store_automation(Project& project, const ParameterAddress& address, const A
 		plugin->automation.erase(address.parameter);
 	else
 		plugin->automation[address.parameter] = curve;
+}
+
+bool belongs_to(const ParameterAddress& address, const Track& track)
+{
+	if (address.kind == ParameterAddress::Kind::effect)
+		return std::ranges::find(track.plugins, address.plugin, &Plugin::id) != track.plugins.end();
+
+	if (address.kind == ParameterAddress::Kind::send && std::ranges::find(track.sends, address.bus, &Send::bus) == track.sends.end())
+		return false;
+
+	return address.track == track.id;
+}
+
+std::vector<ParameterAddress> automated_parameters(const Track& track)
+{
+	std::vector<ParameterAddress> automated;
+
+	if (!track.volume_automation.is_empty())
+		automated.push_back(ParameterAddress::volume_of(track.id));
+
+	if (!track.pan_automation.is_empty())
+		automated.push_back(ParameterAddress::pan_of(track.id));
+
+	for (const auto& send : track.sends)
+		if (!send.automation.is_empty())
+			automated.push_back(ParameterAddress::send_of(track.id, send.bus));
+
+	for (const auto& plugin : track.plugins)
+		for (const auto& [parameter, curve] : plugin.automation)
+			automated.push_back(ParameterAddress::effect_of(plugin.id, parameter));
+
+	return automated;
+}
+
+std::vector<ParameterAddress> shown_automation(const Track& track)
+{
+	auto shown = track.shows_automation ? track.automation_lanes : std::vector<ParameterAddress>{};
+	std::erase_if(shown, [&](const ParameterAddress& address) { return !belongs_to(address, track); });
+	return shown;
+}
+
+float position_of_value(ParameterAddress::Kind kind, float value)
+{
+	if (kind == ParameterAddress::Kind::effect)
+		return std::clamp(value, 0.0f, 1.0f);
+
+	return kind == ParameterAddress::Kind::pan ? (std::clamp(value, -1.0f, 1.0f) + 1.0f) / 2.0f : fader_position(value);
+}
+
+float value_at_position(ParameterAddress::Kind kind, float position)
+{
+	const auto inside = std::clamp(position, 0.0f, 1.0f);
+
+	if (kind == ParameterAddress::Kind::effect)
+		return inside;
+
+	return kind == ParameterAddress::Kind::pan ? 2.0f * inside - 1.0f : fader_level(inside);
+}
+
+AutomationCurve curve_of_positions(ParameterAddress::Kind kind, AutomationCurve curve)
+{
+	for (auto& point : curve.points)
+		point.value = position_of_value(kind, point.value);
+
+	return curve;
 }

@@ -51,6 +51,12 @@ void RouteColumn::show(const std::vector<RouteEntry>& entries, const juce::Strin
 		resized();
 }
 
+void RouteColumn::follow_automation()
+{
+	for (auto& row : rows)
+		row->follow_automation();
+}
+
 void RouteColumn::rebuild(const std::vector<RouteEntry>& entries)
 {
 	rows.clear();

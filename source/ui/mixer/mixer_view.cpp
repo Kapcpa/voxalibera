@@ -47,10 +47,10 @@ void MixerView::update()
 		layout_strips();
 	}
 
-	master.update_meter();
+	master.update();
 
 	for (auto& [id, strip] : strips)
-		strip->update_meter();
+		strip->update();
 }
 
 void MixerView::sync_strips()

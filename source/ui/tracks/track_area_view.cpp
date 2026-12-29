@@ -1,7 +1,9 @@
 #include "ui/tracks/track_area_view.h"
 
+#include "core/project/automation.h"
 #include "ui/theme.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -31,12 +33,28 @@ TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(cont
 void TrackAreaView::update()
 {
 	follow_playhead();
+	show_changes();
+	show_automated_values();
+}
 
+void TrackAreaView::show_automated_values()
+{
+	for (auto& [id, header] : headers)
+		header->follow_automation();
+
+	for (auto& views : automation_lanes)
+		views.header->show_value();
+}
+
+void TrackAreaView::show_changes()
+{
 	const auto structure_changed = context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision;
 	const auto view_changed = viewport.revision != shown_viewport_revision;
 
-	if (structure_changed)
+	if (structure_changed) {
 		sync_headers();
+		sync_automation();
+	}
 
 	if (structure_changed || view_changed) {
 		shown_project_revision = context.project.revision;
@@ -86,14 +104,60 @@ void TrackAreaView::sync_headers()
 	}
 }
 
+void TrackAreaView::sync_automation()
+{
+	std::vector<ParameterAddress> wanted;
+
+	for (const auto& track : context.project.tracks)
+		for (const auto& address : shown_automation(track))
+			wanted.push_back(address);
+
+	std::erase_if(automation_lanes, [&](const auto& views) { return std::ranges::find(wanted, views.address) == wanted.end(); });
+
+	for (const auto& track : context.project.tracks)
+		for (const auto& address : shown_automation(track)) {
+			auto& views = lane_views(track.id, address);
+			views.header->show(juce::Colour(track.colour));
+			views.lane->show(juce::Colour(track.colour));
+		}
+}
+
+TrackAreaView::LaneViews& TrackAreaView::lane_views(TrackId track, const ParameterAddress& address)
+{
+	if (const auto found = std::ranges::find(automation_lanes, address, &LaneViews::address); found != automation_lanes.end())
+		return *found;
+
+	auto& views = automation_lanes.emplace_back(address, std::make_unique<AutomationLaneHeader>(context, track, address), std::make_unique<AutomationLane>(context, viewport, address));
+	header_column.addAndMakeVisible(*views.header);
+	timeline.addAndMakeVisible(*views.lane);
+	return views;
+}
+
+void TrackAreaView::layout_automation(size_t track_index)
+{
+	const TimelineLayout layout{context, viewport};
+	const auto& track = context.project.tracks[track_index];
+	const auto shown = shown_automation(track);
+
+	for (size_t lane = 0; lane < shown.size(); ++lane) {
+		auto& views = lane_views(track.id, shown[lane]);
+		const auto top = layout.automation_top(track_index, lane);
+		views.header->setBounds(0, top, header_column.getWidth(), TimelineViewport::AUTOMATION_HEIGHT);
+		views.lane->setBounds(0, top, timeline.getWidth(), TimelineViewport::AUTOMATION_HEIGHT);
+	}
+}
+
 void TrackAreaView::layout_headers()
 {
 	const auto& tracks = context.project.tracks;
 
 	const TimelineLayout layout{context, viewport};
 
-	for (size_t position = 0; position < tracks.size(); ++position)
-		headers[tracks[position].id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(tracks[position]));
+	for (size_t position = 0; position < tracks.size(); ++position) {
+		const auto& track = tracks[position];
+		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(track) - automation_height(track));
+		layout_automation(position);
+	}
 }
 
 void TrackAreaView::follow_playhead()

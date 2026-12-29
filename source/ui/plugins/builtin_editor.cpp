@@ -45,7 +45,7 @@ BuiltinEditor::BuiltinEditor(BuiltinProcessor& processor, const juce::String& ti
 
 void BuiltinEditor::add_control(BuiltinParameter& parameter)
 {
-	auto& control = *controls.emplace_back(std::make_unique<Control>());
+	auto& control = *controls.emplace_back(std::make_unique<Control>(parameter));
 	style_control_name(control.name, parameter.info.name);
 	control.name.setJustificationType(juce::Justification::centred);
 	addAndMakeVisible(control.name);
@@ -146,6 +146,31 @@ juce::Rectangle<int> BuiltinEditor::meter_area() const
 }
 
 void BuiltinEditor::update()
+{
+	for (auto& control : controls)
+		show_playing_value(*control);
+
+	update_reduction();
+}
+
+void BuiltinEditor::show_playing_value(Control& control)
+{
+	const auto automated = control.parameter.is_automated();
+
+	if (control.slider != nullptr) {
+		control.slider->setEnabled(!automated);
+
+		if (!control.slider->isMouseButtonDown())
+			control.slider->setValue(control.parameter.value(), juce::dontSendNotification);
+
+		return;
+	}
+
+	control.choice->setEnabled(!automated);
+	control.choice->setSelectedItemIndex(juce::roundToInt(control.parameter.value()), juce::dontSendNotification);
+}
+
+void BuiltinEditor::update_reduction()
 {
 	auto* meter = processor.reduction_meter();
 

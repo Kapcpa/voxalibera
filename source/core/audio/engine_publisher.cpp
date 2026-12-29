@@ -1,6 +1,7 @@
 #include "core/audio/engine_publisher.h"
 
 #include "core/log.h"
+#include "core/project/automation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -101,7 +102,7 @@ std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, con
 	auto snapshot = std::make_unique<EngineSnapshot>();
 	snapshot->tempo = project.tempo;
 	snapshot->metronome = project.metronome;
-	snapshot->master_volume = automation_in_samples(project.master.volume_automation, rate);
+	snapshot->master_volume = automation_in_samples(curve_of_positions(ParameterAddress::Kind::volume, project.master.volume_automation), rate);
 	snapshot->master_gain = snapshot->master_volume.is_empty() ? fader_gain(project.master_volume_db) : 1.0f;
 	snapshot->master_ramp = state.master_ramp;
 	snapshot->master_plugins = chain_for(project.master);
@@ -151,7 +152,7 @@ void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const st
 			const MixState::RouteKey key{track.id, target, is_send};
 			RoutePlayback route;
 			route.bus = target == MASTER_TRACK ? RoutePlayback::TO_MASTER : bus_indexes.at(target);
-			route.level = automation_in_samples(automation, rate);
+			route.level = automation_in_samples(curve_of_positions(ParameterAddress::Kind::send, automation), rate);
 			route.gain = track.mute || !solo.is_heard(track.id, target) ? 0.0f : route.level.is_empty() ? fader_gain(level_db)
 																										: 1.0f;
 			route.pre_fader = pre_fader;
@@ -216,7 +217,7 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 	playback.first_input = track.input.first_channel;
 	playback.monitors_input = track.armed && track.input.is_connected();
 
-	playback.volume = automation_in_samples(track.volume_automation, rate);
+	playback.volume = automation_in_samples(curve_of_positions(ParameterAddress::Kind::volume, track.volume_automation), rate);
 	playback.pan = automation_in_samples(track.pan_automation, rate);
 
 	const auto gain = playback.volume.is_empty() ? fader_gain(track.volume_db) : 1.0f;

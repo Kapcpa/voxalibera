@@ -5,6 +5,7 @@
 
 namespace
 {
+	constexpr int LONGEST_TEXT = 64;
 	constexpr double MIN_TAIL_SECONDS = 2.0;
 	constexpr double MAX_TAIL_SECONDS = 30.0;
 	constexpr int MIDI_EVENTS_RESERVED = 256;
@@ -64,6 +65,28 @@ void HostedPlugin::prepare(const PluginProcessContext& context)
 
 	const auto tail_seconds = instance->getTailLengthSeconds();
 	tail = (int) (std::clamp(std::isfinite(tail_seconds) ? tail_seconds : MAX_TAIL_SECONDS, MIN_TAIL_SECONDS, MAX_TAIL_SECONDS) * sample_rate);
+}
+
+std::vector<PluginParameter> HostedPlugin::describe_parameters() const
+{
+	std::vector<PluginParameter> described;
+
+	for (int index = 0; index < instance->getParameters().size(); ++index)
+		if (const auto* parameter = instance->getHostedParameter(index); parameter != nullptr && parameter->isAutomatable())
+			described.push_back({parameter->getParameterID(), parameter->getName(LONGEST_TEXT)});
+
+	return described;
+}
+
+juce::String HostedPlugin::describe_value(int index, float position) const
+{
+	const auto* parameter = instance->getParameters()[index];
+	return (parameter->getText(position, LONGEST_TEXT) + " " + parameter->getLabel()).trim();
+}
+
+float HostedPlugin::chosen_position(int index) const
+{
+	return instance->getParameters()[index]->getValue();
 }
 
 int HostedPlugin::parameter_index(const juce::String& key) const

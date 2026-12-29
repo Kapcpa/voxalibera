@@ -1,5 +1,7 @@
 #include "core/app_context.h"
 
+#include "core/plugins/automatable_parameters.h"
+
 namespace
 {
 	constexpr double LOAD_SECONDS = 0.5;
@@ -210,6 +212,16 @@ void AppContext::redo()
 double AppContext::export_rate() const
 {
 	return timeline_rate(project, engine.sample_rate.load());
+}
+
+float AppContext::position_now(const ParameterAddress& address) const
+{
+	const auto curve = curve_of_positions(address.kind, automation_of(project, address));
+
+	if (curve.is_empty())
+		return chosen_position(project, plugins, address);
+
+	return curve.value_at(samples_to_ticks(engine.transport.position(), project.tempo, engine.sample_rate.load()));
 }
 
 juce::String AppContext::start_export(const juce::File& file, int bit_depth, bool loop_only)

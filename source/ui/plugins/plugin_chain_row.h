@@ -28,6 +28,8 @@ public:
 	std::function<void(size_t)> on_browse;
 	std::function<void(PluginId)> on_open;
 
+	void follow_automation();
+
 private:
 	size_t gap_count() const { return slots.size() + 1; }
 	juce::Rectangle<int> node_band() const;
