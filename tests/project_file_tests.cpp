@@ -29,6 +29,7 @@ namespace
 		guitar.solo = true;
 		guitar.volume_db = -6.5f;
 		guitar.pan = 0.25f;
+		guitar.volume_automation.points = {{0, -6.0f, 0.5f}, {3840, 0.0f, 0.0f}};
 
 		Clip clip;
 		clip.id = project.allocate_clip_id();
@@ -50,6 +51,7 @@ namespace
 		amp.manufacturer = "Someone";
 		amp.version = "1.2.0";
 		amp.bypass = true;
+		amp.automation["gain"].points = {{960, 0.25f, -1.0f}};
 		const char state[] = {0, 1, 2, '"', '\\', 127};
 		amp.state.append(state, sizeof(state));
 		guitar.plugins.push_back(amp);
@@ -93,6 +95,8 @@ TEST_CASE("a project survives writing and reading back")
 	CHECK(guitar.solo);
 	CHECK(near(guitar.volume_db, -6.5));
 	CHECK(near(guitar.pan, 0.25));
+	CHECK(guitar.volume_automation == source.volume_automation);
+	CHECK(guitar.pan_automation.is_empty());
 	REQUIRE(guitar.clips.size() == 1);
 	CHECK(guitar.clips[0].file == source.clips[0].file);
 	CHECK(guitar.clips[0].start == source.clips[0].start);
@@ -110,6 +114,7 @@ TEST_CASE("a project survives writing and reading back")
 	CHECK(guitar.plugins[0].manufacturer == "Someone");
 	CHECK(guitar.plugins[0].version == "1.2.0");
 	CHECK(guitar.plugins[0].bypass);
+	CHECK(guitar.plugins[0].automation == source.plugins[0].automation);
 	CHECK(guitar.plugins[0].state == source.plugins[0].state);
 
 	CHECK_FALSE(project.tracks[1].input.is_connected());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/automation.h"
 #include "engine/musical_time.h"
 #include "engine/transport.h"
 
@@ -8,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 namespace juce
 {
@@ -32,9 +34,13 @@ struct PluginPlayhead
 class PluginProcessor
 {
 public:
+	static constexpr int NO_PARAMETER = -1;
+
 	virtual ~PluginProcessor() = default;
 
 	virtual void prepare(const PluginProcessContext& context) = 0;
+	virtual int parameter_index(const juce::String&) const { return NO_PARAMETER; }
+	virtual void follow_automation(std::span<const ParameterCurve>, std::int64_t) {}
 	virtual void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead) = 0;
 
 	virtual juce::MemoryBlock get_state() const { return {}; }

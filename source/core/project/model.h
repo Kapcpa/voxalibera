@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/automation.h"
 #include "engine/musical_grid.h"
 
 #include <juce_core/juce_core.h>
@@ -7,6 +8,7 @@
 #include <array>
 #include <compare>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 template <typename Tag>
@@ -82,6 +84,7 @@ struct Plugin
 	juce::String version;
 	bool bypass = false;
 	juce::MemoryBlock state;
+	std::map<juce::String, AutomationCurve> automation;
 };
 
 inline constexpr TrackId MASTER_TRACK{-1};
@@ -91,6 +94,7 @@ struct Send
 	TrackId bus;
 	float level_db = 0.0f;
 	bool pre_fader = false;
+	AutomationCurve automation = {};
 
 	bool operator==(const Send&) const = default;
 };
@@ -113,6 +117,8 @@ struct Track
 	std::vector<Plugin> plugins;
 	TrackId output = MASTER_TRACK;
 	std::vector<Send> sends;
+	AutomationCurve volume_automation;
+	AutomationCurve pan_automation;
 };
 
 Track master_track();

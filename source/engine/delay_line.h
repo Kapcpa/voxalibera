@@ -8,7 +8,7 @@ public:
 	explicit DelayLine(int samples);
 
 	int length() const { return history.getNumSamples(); }
-	void add_to(juce::AudioBuffer<float>& destination, const juce::AudioBuffer<float>& source, int sample_count, float gain);
+	void add_to(juce::AudioBuffer<float>& destination, const juce::AudioBuffer<float>& source, int sample_count);
 
 private:
 	juce::AudioBuffer<float> history;

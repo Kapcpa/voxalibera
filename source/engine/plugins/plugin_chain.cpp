@@ -3,6 +3,7 @@
 namespace
 {
 	constexpr float SILENCE = 1.0e-5f;
+	constexpr int AUTOMATION_SAMPLES = 256;
 }
 
 PluginChain::PluginChain(std::vector<Slot> slots) : chain(std::move(slots)), remaining_tail(total_tail())
@@ -31,7 +32,7 @@ int PluginChain::total_tail() const
 	return total;
 }
 
-void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead)
+void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead, const ChainAutomation& automation)
 {
 	const juce::ScopedNoDenormals no_denormals;
 	const auto input_silent = buffer.getMagnitude(0, sample_count) < SILENCE;
@@ -39,10 +40,34 @@ void PluginChain::process(juce::AudioBuffer<float>& buffer, int sample_count, co
 	if (input_silent && !ringing && remaining_tail <= 0)
 		return;
 
-	for (const auto& slot : chain)
-		if (!slot.bypass)
-			slot.processor->process(buffer, sample_count, playhead);
+	auto slot_playhead = playhead;
+
+	for (size_t index = 0; index < chain.size(); ++index) {
+		const auto& slot = chain[index];
+
+		if (slot.bypass)
+			continue;
+
+		process_slot(slot, buffer, sample_count, slot_playhead, index < automation.size() ? automation[index] : std::span<const ParameterCurve>{});
+
+		if (playhead.playing)
+			slot_playhead.sample -= slot.processor->latency_samples();
+	}
 
 	ringing = buffer.getMagnitude(0, sample_count) >= SILENCE;
 	remaining_tail = input_silent && !ringing ? remaining_tail - sample_count : total_tail();
+}
+
+void PluginChain::process_slot(const Slot& slot, juce::AudioBuffer<float>& buffer, int sample_count, PluginPlayhead playhead, std::span<const ParameterCurve> curves)
+{
+	const auto longest_part = curves.empty() ? sample_count : AUTOMATION_SAMPLES;
+	const auto first_sample = playhead.sample;
+
+	for (int offset = 0; offset < sample_count; offset += longest_part) {
+		const auto count = std::min(longest_part, sample_count - offset);
+		juce::AudioBuffer<float> part(buffer.getArrayOfWritePointers(), buffer.getNumChannels(), offset, count);
+		playhead.sample = playhead.playing ? playhead.loop.wrap(first_sample + offset) : first_sample;
+		slot.processor->follow_automation(curves, playhead.sample);
+		slot.processor->process(part, count, playhead);
+	}
 }

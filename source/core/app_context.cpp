@@ -220,8 +220,8 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 		return "The project has no sample rate yet. Open an audio device first.";
 
 	SnapshotProblems problems;
-	RouteDelays delays;
-	auto snapshot = publisher.build_snapshot(rate, [&](const Track& track) { return plugins.export_chain_for(track, rate); }, ResamplingKernel::EXPORT_TAPS, delays, problems);
+	MixState state;
+	auto snapshot = publisher.build_snapshot(rate, [&](const Track& track) { return plugins.export_chain_for(track, rate); }, ResamplingKernel::EXPORT_TAPS, state, problems);
 
 	if (problems.files_missing)
 		return "Some clips' audio files are missing, so the export would be incomplete.";

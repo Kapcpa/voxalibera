@@ -15,7 +15,7 @@ A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song
 - export to WAV (16-bit with dither, 24-bit, 32-bit float), whole song or loop range
 - projects saved as JSON folders, undo and redo, autosave and crash recovery
 
-Next up: automation and effect presets. See [docs/plan.md](docs/plan.md).
+Next up: automation. See [docs/plan.md](docs/plan.md).
 
 ## Build
 
