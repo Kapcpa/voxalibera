@@ -77,7 +77,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
 - `resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
 - `audio_file` - a memory-mapped WAV file the audio thread can read from without system calls.
-- `levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI.
+- `levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
 - `lock_free` - `SnapshotExchange` swaps snapshots in atomically and frees old ones only after the audio thread is done; `LockFreeQueue` is a fixed-size single-producer single-consumer queue.
 - `transport` - play, stop, record (with an optional count-in), locate, loop; commands in through a queue, position out through atomics. Blocks end at the loop end.
 - `recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks; which passes of a looped take become takes.
@@ -94,6 +94,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `plugins/builtin/noise_gate` - a basic gate with threshold, hold, release and range; goes before the drives.
 - `plugins/builtin/graphic_eq` - a seven-band graphic EQ (100 Hz to 6.4 kHz) with an output level.
 - `plugins/builtin/parametric_eq` - up to eight bands (bell, shelves, low and high cut) with frequency, gain and Q; a band fades in and out when it's added, removed or changes shape.
+- `plugins/builtin/compressor` - a stereo-linked compressor with threshold, ratio, attack, release, knee, makeup and mix; its tail is the release, so it lets go before the chain sleeps.
 - `plugins/builtin/reverb` - an algorithmic reverb: diffusers, then eight delay lines feeding each other through a matrix that keeps their energy, with a slow drift so the tail doesn't ring. Decay is the time to fall by 60 dB, and a longer one isn't louder.
 - `plugins/builtin/delay` - echoes in milliseconds or note values of the project's tempo, with feedback, low and high cut inside the loop, and ping-pong.
 - `plugins/builtin/cabinet` - two impulse responses (mic A and B) with blend, B alignment and polarity, then low and high cut, resonance and presence. IRs are read on the message thread and handed to the audio thread through a queue.
@@ -142,7 +143,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `plugins/plugin_slot` - one effect in a chain: name, format or "not available", bypass and remove buttons, selection.
 - `plugins/plugin_browser` - the Add Effect dialog: search, list, scan progress.
 - `plugins/plugin_window` - plugin editor windows, one per effect, closed when the effect's instance goes away.
-- `plugins/builtin_editor` - the window contents for our own effects: a title bar and one knob per parameter.
+- `plugins/builtin_editor` - the window contents for our own effects: a title bar, one knob per parameter, and a gain reduction meter for effects that have one (`reduction_meter()`).
 - `plugins/effect_controls` - knobs, names, header and panel shared by the windows of our effects.
 - `plugins/parametric_eq_editor`, `plugins/eq_graph` - the Parametric Eq window: the curve with its draggable bands, and knobs for the selected one.
 - `settings/settings_view` - the settings dialog with its sidebar.

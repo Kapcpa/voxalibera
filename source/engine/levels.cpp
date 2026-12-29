@@ -6,6 +6,17 @@
 #include <cmath>
 #include <numbers>
 
+namespace
+{
+	void raise_to(std::atomic<float>& stored_peak, float peak)
+	{
+		auto previous = stored_peak.load(std::memory_order_relaxed);
+
+		while (peak > previous && !stored_peak.compare_exchange_weak(previous, peak, std::memory_order_relaxed)) {
+		}
+	}
+}
+
 float fader_gain(float decibels)
 {
 	return decibels <= SILENT_DB ? 0.0f : std::pow(10.0f, decibels / 20.0f);
@@ -45,16 +56,16 @@ void LevelMeter::measure(const float* const* channels, int channel_count, int sa
 {
 	for (int channel = 0; channel < CHANNELS && channel < channel_count; ++channel) {
 		const auto range = juce::FloatVectorOperations::findMinAndMax(channels[channel], sample_count);
-		const auto peak = std::max(-range.getStart(), range.getEnd());
-		auto& stored_peak = peaks[(size_t) channel];
-		auto previous = stored_peak.load(std::memory_order_relaxed);
-
-		while (peak > previous && !stored_peak.compare_exchange_weak(previous, peak, std::memory_order_relaxed)) {
-		}
+		raise_to(peaks[(size_t) channel], std::max(-range.getStart(), range.getEnd()));
 	}
 }
 
 float LevelMeter::take_peak(int channel)
 {
 	return peaks[(size_t) channel].exchange(0.0f, std::memory_order_relaxed);
+}
+
+void ReductionMeter::measure(float decibels)
+{
+	raise_to(peak, decibels);
 }
