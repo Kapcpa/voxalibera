@@ -13,6 +13,7 @@ public:
 	PluginWindow(const juce::String& title, std::shared_ptr<PluginProcessor> processor, std::unique_ptr<juce::Component> editor);
 	~PluginWindow() override;
 
+	void update();
 	void closeButtonPressed() override;
 
 	const std::shared_ptr<PluginProcessor> processor;

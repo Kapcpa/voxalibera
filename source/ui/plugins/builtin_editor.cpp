@@ -16,6 +16,12 @@ namespace
 	constexpr int FILE_NAME_WIDTH = 52;
 	constexpr int FILE_BUTTON_WIDTH = 64;
 	constexpr int FILE_MIN_WIDTH = 420;
+	constexpr int METER_HEIGHT = 18;
+	constexpr int METER_BAR_HEIGHT = 8;
+	constexpr int METER_NAME_WIDTH = 72;
+	constexpr int METER_VALUE_WIDTH = 60;
+	constexpr float METER_RANGE_DB = 24.0f;
+	constexpr float METER_DECAY = 0.85f;
 	constexpr float NAME_FONT_SIZE = 12.0f;
 	constexpr auto EMPTY_TEXT = "This effect has no settings";
 	constexpr auto MISSING_SUFFIX = " (missing)";
@@ -33,7 +39,7 @@ BuiltinEditor::BuiltinEditor(BuiltinProcessor& processor, const juce::String& ti
 	const auto rows = std::max(1, ((int) controls.size() + columns - 1) / columns);
 	const auto files_width = file_rows.empty() ? 0 : FILE_MIN_WIDTH;
 	const auto width = std::max({MIN_WIDTH, files_width, columns * KNOB_WIDTH + (columns - 1) * KNOB_GAP + 4 * PADDING});
-	const auto height = HEADER_HEIGHT + files_height() + rows * KNOB_HEIGHT + (rows - 1) * KNOB_GAP + 4 * PADDING;
+	const auto height = HEADER_HEIGHT + files_height() + rows * KNOB_HEIGHT + (rows - 1) * KNOB_GAP + meter_height() + 4 * PADDING;
 	setSize(width, height);
 }
 
@@ -129,6 +135,46 @@ int BuiltinEditor::files_height() const
 	return file_rows.empty() ? 0 : (int) file_rows.size() * (FILE_ROW_HEIGHT + FILE_ROW_GAP) + PADDING;
 }
 
+int BuiltinEditor::meter_height() const
+{
+	return processor.reduction_meter() == nullptr ? 0 : METER_HEIGHT + PADDING;
+}
+
+juce::Rectangle<int> BuiltinEditor::meter_area() const
+{
+	return getLocalBounds().reduced(2 * PADDING).removeFromBottom(METER_HEIGHT);
+}
+
+void BuiltinEditor::update()
+{
+	auto* meter = processor.reduction_meter();
+
+	if (meter == nullptr)
+		return;
+
+	shown_reduction = std::max(meter->take_peak(), shown_reduction * METER_DECAY);
+	repaint(meter_area());
+}
+
+void BuiltinEditor::paint_reduction(juce::Graphics& graphics) const
+{
+	auto area = meter_area();
+	const auto name_area = area.removeFromLeft(METER_NAME_WIDTH);
+	const auto value_area = area.removeFromRight(METER_VALUE_WIDTH);
+	auto bar = area.withSizeKeepingCentre(area.getWidth(), METER_BAR_HEIGHT);
+
+	graphics.setFont(juce::FontOptions(NAME_FONT_SIZE, juce::Font::bold));
+	graphics.setColour(theme::DIM_TEXT.brighter(0.5f));
+	graphics.drawText("Reduction", name_area, juce::Justification::centredLeft, false);
+	graphics.setColour(theme::TEXT);
+	graphics.drawText(juce::String(shown_reduction, 1) + " dB", value_area, juce::Justification::centredRight, false);
+
+	graphics.setColour(theme::GROOVE);
+	graphics.fillRect(bar);
+	graphics.setColour(theme::ACCENT);
+	graphics.fillRect(bar.removeFromRight(juce::roundToInt((float) bar.getWidth() * std::min(1.0f, shown_reduction / METER_RANGE_DB))));
+}
+
 void BuiltinEditor::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::WINDOW_BACKGROUND);
@@ -137,6 +183,9 @@ void BuiltinEditor::paint(juce::Graphics& graphics)
 	paint_effect_header(graphics, area.removeFromTop(HEADER_HEIGHT), title);
 	const auto panel = area.reduced(PADDING);
 	paint_effect_panel(graphics, panel);
+
+	if (processor.reduction_meter() != nullptr)
+		paint_reduction(graphics);
 
 	if (!controls.empty() || !file_rows.empty())
 		return;

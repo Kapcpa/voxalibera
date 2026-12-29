@@ -47,6 +47,12 @@ PluginWindow::~PluginWindow()
 	clearContentComponent();
 }
 
+void PluginWindow::update()
+{
+	if (auto* builtin = dynamic_cast<BuiltinEditor*>(editor.get()))
+		builtin->update();
+}
+
 void PluginWindow::closeButtonPressed()
 {
 	setVisible(false);
@@ -82,4 +88,7 @@ void PluginWindows::open(PluginId id)
 void PluginWindows::update()
 {
 	std::erase_if(windows, [this](const auto& entry) { return entry.second->closed || context.plugins.find_instance(entry.first) != entry.second->processor; });
+
+	for (const auto& [id, window] : windows)
+		window->update();
 }

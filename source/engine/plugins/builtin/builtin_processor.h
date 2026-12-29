@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/levels.h"
 #include "engine/plugins/plugin_processor.h"
 
 #include <atomic>
@@ -70,6 +71,8 @@ public:
 	void set_file(BuiltinFile& file, const juce::String& relative_path);
 	juce::File resolve(const BuiltinFile& file) const;
 	void use_media_folder(const juce::File& folder) { media_folder = folder; }
+
+	virtual ReductionMeter* reduction_meter() { return nullptr; }
 
 	juce::MemoryBlock get_state() const override;
 	void set_state(const juce::MemoryBlock& state) override;

@@ -15,6 +15,7 @@ public:
 
 	BuiltinEditor(BuiltinProcessor& processor, const juce::String& title, FileImport import_file, juce::String file_wildcard);
 
+	void update();
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 
@@ -43,6 +44,9 @@ private:
 	void show_file(FileRow& row);
 	int column_count() const;
 	int files_height() const;
+	int meter_height() const;
+	juce::Rectangle<int> meter_area() const;
+	void paint_reduction(juce::Graphics& graphics) const;
 
 	BuiltinProcessor& processor;
 	juce::String title;
@@ -51,4 +55,5 @@ private:
 	std::vector<std::unique_ptr<Control>> controls;
 	std::vector<std::unique_ptr<FileRow>> file_rows;
 	std::unique_ptr<juce::FileChooser> chooser;
+	float shown_reduction = 0.0f;
 };

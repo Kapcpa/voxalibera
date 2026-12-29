@@ -28,3 +28,13 @@ public:
 private:
 	std::array<std::atomic<float>, CHANNELS> peaks{};
 };
+
+class ReductionMeter
+{
+public:
+	void measure(float decibels);
+	float take_peak() { return peak.exchange(0.0f, std::memory_order_relaxed); }
+
+private:
+	std::atomic<float> peak{0.0f};
+};
