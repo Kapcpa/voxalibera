@@ -1,6 +1,6 @@
 #include "ui/tracks/track_header.h"
 
-#include "core/project/model.h"
+#include "core/project/automation.h"
 #include "core/project/takes.h"
 #include "ui/theme.h"
 #include "ui/tracks/timeline_layout.h"
@@ -90,11 +90,11 @@ void TrackHeader::show(const Track& track, bool is_selected)
 		name.setText(track.name, juce::dontSendNotification);
 
 	details.setText(describe_channels(track.channels) + " · " + describe_input(track.input, track.channels), juce::dontSendNotification);
-	expandable = has_takes(track);
-	expanded = shows_lanes(track);
+	automated = !automated_parameters(track).empty();
+	expanded = track.expanded;
 	takes_count.setText(juce::String(lane_count(track)) + " takes", juce::dontSendNotification);
-	takes_count.setVisible(expanded);
-	keep_comp_button.setVisible(expanded);
+	takes_count.setVisible(shows_lanes(track));
+	keep_comp_button.setVisible(shows_lanes(track));
 
 	arm_button.setToggleState(track.armed, juce::dontSendNotification);
 	mute_button.setToggleState(track.mute, juce::dontSendNotification);
@@ -105,6 +105,16 @@ void TrackHeader::show(const Track& track, bool is_selected)
 		volume.setValue(track.volume_db, juce::dontSendNotification);
 
 	repaint();
+}
+
+void TrackHeader::follow_automation()
+{
+	const auto* track = context.project.find_track(id);
+	const auto volume_automated = track != nullptr && !track->volume_automation.is_empty();
+	volume.setEnabled(!volume_automated);
+
+	if (volume_automated)
+		volume.setValue(value_at_position(ParameterAddress::Kind::volume, context.position_now(ParameterAddress::volume_of(id))), juce::dontSendNotification);
 }
 
 void TrackHeader::paint(juce::Graphics& graphics)
@@ -124,9 +134,6 @@ juce::Rectangle<int> TrackHeader::expander_area() const
 
 void TrackHeader::paint_expander(juce::Graphics& graphics)
 {
-	if (!expandable)
-		return;
-
 	const auto centre = expander_area().toFloat().getCentre();
 	const auto tip = expanded ? -CHEVRON_HALF_HEIGHT : CHEVRON_HALF_HEIGHT;
 
@@ -135,7 +142,8 @@ void TrackHeader::paint_expander(juce::Graphics& graphics)
 	chevron.lineTo(centre.x, centre.y + tip);
 	chevron.lineTo(centre.x + CHEVRON_HALF_WIDTH, centre.y - tip);
 
-	graphics.setColour(expander_hovered ? theme::TEXT : theme::DIM_TEXT);
+	graphics.setColour(expander_hovered ? theme::TEXT : automated ? theme::ACCENT
+																  : theme::DIM_TEXT);
 	graphics.strokePath(chevron, juce::PathStrokeType(CHEVRON_THICKNESS, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
@@ -168,7 +176,7 @@ void TrackHeader::resized()
 
 void TrackHeader::mouseMove(const juce::MouseEvent& event)
 {
-	const auto hovered = expandable && expander_area().contains(event.getPosition());
+	const auto hovered = expander_area().contains(event.getPosition());
 
 	if (hovered == expander_hovered)
 		return;
@@ -190,7 +198,7 @@ void TrackHeader::mouseDown(const juce::MouseEvent& event)
 	reorder_allowed = false;
 	reordering = false;
 
-	if (expandable && expander_area().contains(event.getPosition())) {
+	if (expander_area().contains(event.getPosition())) {
 		context.tracks.toggle(id, &Track::expanded, expanded ? "Collapse Track" : "Expand Track");
 		return;
 	}

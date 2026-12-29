@@ -18,6 +18,7 @@ public:
 	explicit RouteColumn(AppContext& context);
 
 	void show(const std::vector<RouteEntry>& entries, const juce::String& add_text);
+	void follow_automation();
 	std::vector<Branch> visible_branches() const;
 	void resized() override;
 

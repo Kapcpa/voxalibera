@@ -2,6 +2,9 @@
 
 #include "core/project/routing.h"
 
+#include <algorithm>
+#include <array>
+#include <optional>
 #include <set>
 
 namespace
@@ -68,6 +71,45 @@ namespace
 	{
 		if (!curve.is_empty())
 			object.setProperty(key, write_curve(curve));
+	}
+
+	constexpr std::array<const char*, 4> PARAMETER_KINDS{"volume", "pan", "send", "effect"};
+
+	juce::var write_lane(const ParameterAddress& address)
+	{
+		Object object = new juce::DynamicObject();
+		object->setProperty("kind", PARAMETER_KINDS[(size_t) address.kind]);
+
+		if (address.kind == ParameterAddress::Kind::send)
+			object->setProperty("bus", address.bus.value);
+
+		if (address.kind == ParameterAddress::Kind::effect) {
+			object->setProperty("plugin", address.plugin.value);
+			object->setProperty("parameter", address.parameter);
+		}
+
+		return object.get();
+	}
+
+	std::optional<ParameterAddress> read_lane(const juce::var& json, TrackId track)
+	{
+		const auto kind = std::ranges::find_if(PARAMETER_KINDS, [name = read(json, "kind", "").toString()](const char* known) { return name == known; });
+
+		if (kind == PARAMETER_KINDS.end())
+			return std::nullopt;
+
+		switch ((ParameterAddress::Kind) (kind - PARAMETER_KINDS.begin())) {
+			case ParameterAddress::Kind::volume:
+				return ParameterAddress::volume_of(track);
+			case ParameterAddress::Kind::pan:
+				return ParameterAddress::pan_of(track);
+			case ParameterAddress::Kind::send:
+				return ParameterAddress::send_of(track, TrackId{(int) read(json, "bus", 0)});
+			case ParameterAddress::Kind::effect:
+				break;
+		}
+
+		return ParameterAddress::effect_of(PluginId{(int) read(json, "plugin", 0)}, read(json, "parameter", "").toString());
 	}
 
 	juce::var write_plugin(const Plugin& plugin)
@@ -138,6 +180,16 @@ namespace
 		object->setProperty("pan", track.pan);
 		write_curve(*object, "volume-automation", track.volume_automation);
 		write_curve(*object, "pan-automation", track.pan_automation);
+
+		if (!track.automation_lanes.empty()) {
+			juce::Array<juce::var> lanes;
+
+			for (const auto& address : track.automation_lanes)
+				lanes.add(write_lane(address));
+
+			object->setProperty("automation-lanes", lanes);
+		}
+
 		object->setProperty("output", track.output == MASTER_TRACK ? juce::var() : juce::var(track.output.value));
 		object->setProperty("sends", sends);
 		object->setProperty("clips", clips);
@@ -224,6 +276,11 @@ namespace
 		track.pan = (float) read(json, "pan", 0.0);
 		track.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
 		track.pan_automation = read_curve(read(json, "pan-automation", juce::var()));
+
+		if (const auto* lanes = read(json, "automation-lanes", juce::var()).getArray())
+			for (const auto& lane : *lanes)
+				if (const auto address = read_lane(lane, track.id); address && std::ranges::find(track.automation_lanes, *address) == track.automation_lanes.end())
+					track.automation_lanes.push_back(*address);
 
 		track.output = output.isVoid() ? MASTER_TRACK : TrackId{(int) output};
 

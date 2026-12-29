@@ -15,6 +15,7 @@ public:
 	TrackHeader(AppContext& context, TrackId id);
 
 	void show(const Track& track, bool selected);
+	void follow_automation();
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -38,7 +39,7 @@ private:
 	TrackId id;
 	juce::Colour colour;
 	bool selected = false;
-	bool expandable = false;
+	bool automated = false;
 	bool expanded = false;
 	bool expander_hovered = false;
 	bool reorder_allowed = false;

@@ -4,6 +4,7 @@
 #include "engine/plugins/plugin_processor.h"
 
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -29,6 +30,9 @@ public:
 	float value() const;
 	float chosen_value() const { return chosen.load(std::memory_order_relaxed); }
 	float value_at(float position) const;
+	float chosen_position() const { return range.convertTo0to1(chosen_value()); }
+	bool is_automated() const { return !std::isnan(automated.load(std::memory_order_relaxed)); }
+	juce::String describe(float value) const;
 	bool is_choice() const { return !info.choices.isEmpty(); }
 
 	const BuiltinParameterInfo info;
@@ -77,6 +81,9 @@ public:
 	const std::vector<std::unique_ptr<BuiltinFile>>& files() const { return file_list; }
 	void set_file(BuiltinFile& file, const juce::String& relative_path);
 	juce::File resolve(const BuiltinFile& file) const;
+	std::vector<PluginParameter> describe_parameters() const override;
+	juce::String describe_value(int parameter, float position) const override;
+	float chosen_position(int parameter) const override;
 	int parameter_index(const juce::String& key) const override;
 	void follow_automation(std::span<const ParameterCurve> curves, std::int64_t position) override;
 

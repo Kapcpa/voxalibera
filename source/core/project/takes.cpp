@@ -159,7 +159,7 @@ void keep_comp(Edit& edit, const Project& project, TrackId track_id)
 	for (const auto id : moved)
 		edit.set(id, &Clip::lane, 0);
 
-	if (track->expanded)
+	if (track->expanded && track->automation_lanes.empty())
 		edit.set(track_id, &Track::expanded, false);
 }
 

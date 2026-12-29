@@ -308,3 +308,9 @@ void PluginChainRow::drop_slot(PluginId id, const juce::MouseEvent& event)
 
 	context.tracks.move_plugin(id, track_id, *gap > *index ? *gap - 1 : *gap);
 }
+
+void PluginChainRow::follow_automation()
+{
+	sources.follow_automation();
+	targets.follow_automation();
+}

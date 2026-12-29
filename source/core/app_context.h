@@ -4,6 +4,7 @@
 #include "core/audio/engine_publisher.h"
 #include "core/audio/mix_export.h"
 #include "core/audio/recorder.h"
+#include "core/automation_editor.h"
 #include "core/clipboard.h"
 #include "core/editors.h"
 #include "core/log.h"
@@ -46,6 +47,7 @@ struct AppContext
 	void set_time_signature(TimeSignature signature);
 	void undo();
 	void redo();
+	float position_now(const ParameterAddress& address) const;
 	double export_rate() const;
 	juce::String start_export(const juce::File& file, int bit_depth, bool loop_only = false);
 
@@ -62,6 +64,7 @@ struct AppContext
 	Clipboard clipboard;
 	TrackEditor tracks{project, edits, selection};
 	ClipEditor clips{project, edits, selection};
+	AutomationEditor automation{project, edits};
 	PeakStore peaks;
 	PeakBuilder peak_builder;
 	PluginPool plugins{library};

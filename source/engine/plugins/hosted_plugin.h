@@ -13,6 +13,9 @@ public:
 	bool has_usable_layout() const { return std::max(input_channels, output_channels) <= MAX_CHANNELS && output_channels > 0; }
 
 	void prepare(const PluginProcessContext& context) override;
+	std::vector<PluginParameter> describe_parameters() const override;
+	juce::String describe_value(int parameter, float position) const override;
+	float chosen_position(int parameter) const override;
 	int parameter_index(const juce::String& key) const override;
 	void follow_automation(std::span<const ParameterCurve> curves, std::int64_t position) override;
 	void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead) override;

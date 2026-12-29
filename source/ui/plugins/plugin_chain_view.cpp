@@ -68,13 +68,14 @@ void PluginChainView::update()
 
 	const auto changed = context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision || context.plugins.revision() != shown_plugin_revision;
 
-	if (!changed)
-		return;
+	if (changed) {
+		shown_project_revision = context.project.revision;
+		shown_selection_revision = context.selection.revision;
+		shown_plugin_revision = context.plugins.revision();
+		refresh();
+	}
 
-	shown_project_revision = context.project.revision;
-	shown_selection_revision = context.selection.revision;
-	shown_plugin_revision = context.plugins.revision();
-	refresh();
+	row.follow_automation();
 }
 
 void PluginChainView::refresh()

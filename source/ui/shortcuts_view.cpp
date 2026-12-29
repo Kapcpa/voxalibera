@@ -42,6 +42,15 @@ namespace
 			 {"Drag over a range", "Play that lane over the range"},
 			 {"Chevron in track header", "Show or hide the lanes"},
 		 }},
+		{"Automation lanes",
+		 {
+			 {"Chevron in track header", "Show or hide the lanes"},
+			 {"Click", "Add a point"},
+			 {"Drag a point", "Move it, snapped to the grid"},
+			 {"Shift+Drag a line", "Bend it"},
+			 {"Double-click a point", "Delete it"},
+			 {"Right-click", "Delete, straighten, clear"},
+		 }},
 		{"Track headers and mixer",
 		 {
 			 {"Shift+Click", "Add to or remove from the selection"},
