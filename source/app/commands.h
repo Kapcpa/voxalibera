@@ -47,7 +47,7 @@ namespace command
 	constexpr juce::CommandID NEW_BUS = 69;
 	constexpr juce::CommandID GROUP_INTO_BUS = 70;
 	constexpr juce::CommandID SEND_TO_NEW_BUS = 71;
-	constexpr juce::CommandID TOGGLE_AUTOMATION = 72;
+	constexpr juce::CommandID EXPAND_TRACKS = 72;
 	constexpr juce::CommandID AUDIO_SETTINGS = 30;
 	constexpr juce::CommandID INTERFACE_SETTINGS = 31;
 	constexpr juce::CommandID PLUGIN_SETTINGS = 32;

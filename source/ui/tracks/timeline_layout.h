@@ -14,6 +14,7 @@ struct TimelineViewport
 	static constexpr int TRACK_HEIGHT = 64;
 	static constexpr int LANE_HEIGHT = 36;
 	static constexpr int AUTOMATION_HEIGHT = 64;
+	static constexpr int ADD_AUTOMATION_HEIGHT = 32;
 
 	double beat_to_x(double beat) const { return (beat - first_beat) * pixels_per_beat; }
 	double x_to_beat(double x) const { return first_beat + x / pixels_per_beat; }

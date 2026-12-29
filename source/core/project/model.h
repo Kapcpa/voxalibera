@@ -143,7 +143,6 @@ struct Track
 	std::vector<Send> sends;
 	AutomationCurve volume_automation;
 	AutomationCurve pan_automation;
-	bool shows_automation = false;
 	std::vector<ParameterAddress> automation_lanes;
 };
 

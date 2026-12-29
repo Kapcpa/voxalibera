@@ -2,12 +2,11 @@
 
 #include "core/plugins/automatable_parameters.h"
 #include "ui/theme.h"
+#include "ui/tracks/automation_menu.h"
 
 namespace
 {
 	constexpr int COLOUR_STRIP_WIDTH = 6;
-	constexpr int INDENT = 18;
-	constexpr int PADDING = 8;
 	constexpr int ROW_HEIGHT = 22;
 	constexpr int BUTTON_SIZE = 22;
 	constexpr int GAP = 3;
@@ -20,12 +19,7 @@ AutomationLaneHeader::AutomationLaneHeader(AppContext& context, TrackId track, c
 {
 	parameter_button.setTooltip("Choose what this lane automates");
 	parameter_button.onClick = [this] {
-		choose_parameter(parameter_button, [&automation = this->context.automation, id = this->track, from = this->address](const ParameterAddress& to) { automation.change_lane(id, from, to); });
-	};
-
-	add_button.setTooltip("Add another automation lane");
-	add_button.onClick = [this] {
-		choose_parameter(add_button, [&automation = this->context.automation, id = this->track](const ParameterAddress& chosen) { automation.add_lane(id, chosen); });
+		show_automation_menu(this->context, this->track, parameter_button, [&automation = this->context.automation, id = this->track, from = this->address](const ParameterAddress& to) { automation.change_lane(id, from, to); });
 	};
 
 	hide_button.setButtonText(juce::CharPointer_UTF8(HIDE_TEXT));
@@ -37,7 +31,7 @@ AutomationLaneHeader::AutomationLaneHeader(AppContext& context, TrackId track, c
 	value.setInterceptsMouseClicks(false, false);
 	addAndMakeVisible(value);
 
-	for (auto* button : {&parameter_button, &add_button, &hide_button}) {
+	for (auto* button : {&parameter_button, &hide_button}) {
 		button->setWantsKeyboardFocus(false);
 		addAndMakeVisible(button);
 	}
@@ -55,44 +49,19 @@ void AutomationLaneHeader::show_value()
 	value.setText(describe_position(context.plugins, address, context.position_now(address)), juce::dontSendNotification);
 }
 
-void AutomationLaneHeader::choose_parameter(juce::Component& target, const std::function<void(const ParameterAddress&)>& on_choose)
+void AutomationLaneHeader::paint_background(juce::Graphics& graphics, juce::Rectangle<int> bounds, juce::Colour track_colour)
 {
-	const auto* owner = context.project.find_track(track);
-
-	if (owner == nullptr)
-		return;
-
-	const auto automated = automated_parameters(*owner);
-	const auto add_to = [&](juce::PopupMenu& menu, const AutomatableParameter& parameter) {
-		menu.addItem(parameter.name, true, std::ranges::find(automated, parameter.address) != automated.end(), [on_choose, chosen = parameter.address] { on_choose(chosen); });
-	};
-
-	juce::PopupMenu menu;
-
-	for (const auto& parameter : track_parameters(context.project, *owner))
-		add_to(menu, parameter);
-
-	menu.addSeparator();
-
-	for (const auto& effect : effect_parameters(context.plugins, *owner)) {
-		juce::PopupMenu parameters;
-
-		for (const auto& parameter : effect.parameters)
-			add_to(parameters, parameter);
-
-		menu.addSubMenu(effect.name, parameters);
-	}
-
-	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target));
+	graphics.setColour(theme::PANEL_BACKGROUND);
+	graphics.fillRect(bounds);
+	graphics.setColour(theme::PANEL_BORDER);
+	graphics.fillRect(bounds.removeFromBottom(1));
+	graphics.setColour(track_colour.withAlpha(STRIP_ALPHA));
+	graphics.fillRect(bounds.removeFromLeft(COLOUR_STRIP_WIDTH));
 }
 
 void AutomationLaneHeader::paint(juce::Graphics& graphics)
 {
-	graphics.fillAll(theme::PANEL_BACKGROUND);
-	graphics.setColour(colour.withAlpha(STRIP_ALPHA));
-	graphics.fillRect(getLocalBounds().removeFromLeft(COLOUR_STRIP_WIDTH));
-	graphics.setColour(theme::PANEL_BORDER);
-	graphics.drawHorizontalLine(getHeight() - 1, 0.0f, (float) getWidth());
+	paint_background(graphics, getLocalBounds(), colour);
 }
 
 void AutomationLaneHeader::resized()
@@ -100,11 +69,8 @@ void AutomationLaneHeader::resized()
 	auto area = getLocalBounds().withTrimmedLeft(INDENT).reduced(PADDING, PADDING);
 	auto top = area.removeFromTop(ROW_HEIGHT);
 
-	for (auto* button : {&hide_button, &add_button}) {
-		button->setBounds(top.removeFromRight(BUTTON_SIZE));
-		top.removeFromRight(GAP);
-	}
-
+	hide_button.setBounds(top.removeFromRight(BUTTON_SIZE));
+	top.removeFromRight(GAP);
 	parameter_button.setBounds(top);
 	area.removeFromTop(GAP);
 	value.setBounds(area.removeFromTop(ROW_HEIGHT));

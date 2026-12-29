@@ -102,7 +102,7 @@ std::vector<ParameterAddress> automated_parameters(const Track& track)
 
 std::vector<ParameterAddress> shown_automation(const Track& track)
 {
-	auto shown = track.shows_automation ? track.automation_lanes : std::vector<ParameterAddress>{};
+	auto shown = track.expanded ? track.automation_lanes : std::vector<ParameterAddress>{};
 	std::erase_if(shown, [&](const ParameterAddress& address) { return !belongs_to(address, track); });
 	return shown;
 }

@@ -187,7 +187,6 @@ namespace
 			for (const auto& address : track.automation_lanes)
 				lanes.add(write_lane(address));
 
-			object->setProperty("shows-automation", track.shows_automation);
 			object->setProperty("automation-lanes", lanes);
 		}
 
@@ -277,7 +276,6 @@ namespace
 		track.pan = (float) read(json, "pan", 0.0);
 		track.volume_automation = read_curve(read(json, "volume-automation", juce::var()));
 		track.pan_automation = read_curve(read(json, "pan-automation", juce::var()));
-		track.shows_automation = (bool) read(json, "shows-automation", false);
 
 		if (const auto* lanes = read(json, "automation-lanes", juce::var()).getArray())
 			for (const auto& lane : *lanes)

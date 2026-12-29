@@ -200,7 +200,7 @@ TEST_CASE("automation points are drawn, moved between their neighbours, bent and
 	CHECK(automation_of(project, pan).is_empty());
 }
 
-TEST_CASE("showing automation opens volume first, then everything that is automated")
+TEST_CASE("an expanded track shows the lanes picked for it, without those of a removed effect")
 {
 	Project project;
 	EditHistory history(project);
@@ -212,22 +212,23 @@ TEST_CASE("showing automation opens volume first, then everything that is automa
 	const auto drive = ParameterAddress::effect_of(plugin, "drive");
 	const auto shown = [&] { return shown_automation(*project.find_track(id)); };
 
-	editor.toggle_lanes({id});
-	CHECK(shown() == std::vector{volume});
-	editor.change_lane(id, volume, pan);
-	CHECK(shown() == std::vector{pan});
-
-	editor.toggle_lanes({id});
+	editor.add_lane(id, volume);
+	editor.add_lane(id, volume);
 	CHECK(shown().empty());
-	editor.add_point(drive, {0, 0.5f, 0.0f}, {});
-	editor.toggle_lanes({id});
+	history.begin("Expand").set(id, &Track::expanded, true);
+	CHECK(shown() == std::vector{volume});
+
+	editor.add_lane(id, drive);
+	editor.change_lane(id, volume, drive);
+	CHECK(shown() == std::vector{volume, drive});
+	editor.change_lane(id, volume, pan);
 	CHECK(shown() == std::vector{pan, drive});
 
 	history.begin("Remove").remove_plugin(plugin);
 	CHECK(shown() == std::vector{pan});
+	history.undo();
 	editor.hide_lane(id, pan);
-	CHECK(shown().empty());
-	CHECK_FALSE(project.find_track(id)->shows_automation);
+	CHECK(shown() == std::vector{drive});
 }
 
 TEST_CASE("fader positions turn back into the same level")

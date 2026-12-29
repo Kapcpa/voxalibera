@@ -54,6 +54,7 @@ void TrackAreaView::show_changes()
 	if (structure_changed) {
 		sync_headers();
 		sync_automation();
+		sync_add_rows();
 	}
 
 	if (structure_changed || view_changed) {
@@ -122,6 +123,28 @@ void TrackAreaView::sync_automation()
 		}
 }
 
+void TrackAreaView::sync_add_rows()
+{
+	std::erase_if(automation_add_rows, [&](const auto& entry) {
+		const auto* track = context.project.find_track(entry.first);
+		return track == nullptr || !track->expanded;
+	});
+
+	for (const auto& track : context.project.tracks) {
+		if (!track.expanded)
+			continue;
+
+		auto& row = automation_add_rows[track.id];
+
+		if (row == nullptr) {
+			row = std::make_unique<AutomationAddRow>(context, track.id);
+			header_column.addAndMakeVisible(*row);
+		}
+
+		row->show(juce::Colour(track.colour));
+	}
+}
+
 TrackAreaView::LaneViews& TrackAreaView::lane_views(TrackId track, const ParameterAddress& address)
 {
 	if (const auto found = std::ranges::find(automation_lanes, address, &LaneViews::address); found != automation_lanes.end())
@@ -138,6 +161,9 @@ void TrackAreaView::layout_automation(size_t track_index)
 	const TimelineLayout layout{context, viewport};
 	const auto& track = context.project.tracks[track_index];
 	const auto shown = shown_automation(track);
+
+	if (const auto row = automation_add_rows.find(track.id); row != automation_add_rows.end())
+		row->second->setBounds(0, layout.automation_top(track_index, shown.size()), header_column.getWidth(), TimelineViewport::ADD_AUTOMATION_HEIGHT);
 
 	for (size_t lane = 0; lane < shown.size(); ++lane) {
 		auto& views = lane_views(track.id, shown[lane]);

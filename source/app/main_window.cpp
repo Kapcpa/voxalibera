@@ -108,7 +108,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::MUTE_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::mute, "Mute Track"); }},
 		{command::SOLO_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::solo, "Solo Track"); }},
 		{command::BYPASS_TRACK_PLUGINS, [this] { this->context.tracks.toggle_selected(&Track::plugins_bypassed, "Bypass Effects"); }},
-		{command::TOGGLE_AUTOMATION, [this] { this->context.automation.toggle_lanes(this->context.selection.tracks); }},
+		{command::EXPAND_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::expanded, "Expand Track"); }},
 		{command::MOVE_TRACKS_UP, [this] { this->context.tracks.move_selected(-1); }},
 		{command::MOVE_TRACKS_DOWN, [this] { this->context.tracks.move_selected(1); }},
 		{command::AUDIO_SETTINGS, [this] { show_settings(SettingsView::AUDIO_PAGE); }},
@@ -256,7 +256,7 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::MUTE_TRACKS:
 		case command::SOLO_TRACKS:
 		case command::BYPASS_TRACK_PLUGINS:
-		case command::TOGGLE_AUTOMATION:
+		case command::EXPAND_TRACKS:
 			return !context.selection.tracks.empty();
 		case command::MOVE_TRACKS_UP:
 		case command::MOVE_TRACKS_DOWN:

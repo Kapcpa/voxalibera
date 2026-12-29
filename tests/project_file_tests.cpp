@@ -55,7 +55,7 @@ namespace
 		const char state[] = {0, 1, 2, '"', '\\', 127};
 		amp.state.append(state, sizeof(state));
 		guitar.plugins.push_back(amp);
-		guitar.shows_automation = true;
+		guitar.expanded = true;
 		guitar.automation_lanes = {ParameterAddress::pan_of(guitar.id), ParameterAddress::send_of(guitar.id, TrackId{51}), ParameterAddress::effect_of(amp.id, "gain")};
 
 		Track vocal;
@@ -99,7 +99,7 @@ TEST_CASE("a project survives writing and reading back")
 	CHECK(near(guitar.pan, 0.25));
 	CHECK(guitar.volume_automation == source.volume_automation);
 	CHECK(guitar.pan_automation.is_empty());
-	CHECK(guitar.shows_automation);
+	CHECK(guitar.expanded);
 	CHECK(guitar.automation_lanes == source.automation_lanes);
 	REQUIRE(guitar.clips.size() == 1);
 	CHECK(guitar.clips[0].file == source.clips[0].file);

@@ -19,7 +19,10 @@ int track_height(const Track& track)
 
 int automation_height(const Track& track)
 {
-	return (int) shown_automation(track).size() * TimelineViewport::AUTOMATION_HEIGHT;
+	if (!track.expanded)
+		return 0;
+
+	return (int) shown_automation(track).size() * TimelineViewport::AUTOMATION_HEIGHT + TimelineViewport::ADD_AUTOMATION_HEIGHT;
 }
 
 int tracks_height(const Project& project)
@@ -166,7 +169,6 @@ std::optional<LaneUnder> TimelineLayout::lane_at(int y) const
 		return std::nullopt;
 
 	const auto below_comp = y - track_top((size_t) index) - TimelineViewport::TRACK_HEIGHT;
-
 	const auto lane = below_comp / TimelineViewport::LANE_HEIGHT;
 
 	if (below_comp < 0 || lane >= lane_count(tracks[(size_t) index]))

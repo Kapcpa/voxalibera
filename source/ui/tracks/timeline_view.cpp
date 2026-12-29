@@ -113,8 +113,9 @@ void TimelineView::paint_lanes(juce::Graphics& graphics)
 			for (int lane = 0; lane < lane_count(tracks[position]); ++lane)
 				graphics.drawHorizontalLine(layout.lane_top(position, lane), 0.0f, (float) getWidth());
 
-		for (size_t lane = 0; lane < shown_automation(tracks[position]).size(); ++lane)
-			graphics.drawHorizontalLine(layout.automation_top(position, lane), 0.0f, (float) getWidth());
+		if (tracks[position].expanded)
+			for (size_t lane = 0; lane <= shown_automation(tracks[position]).size(); ++lane)
+				graphics.drawHorizontalLine(layout.automation_top(position, lane), 0.0f, (float) getWidth());
 
 		graphics.drawHorizontalLine(row.getBottom() - 1, 0.0f, (float) getWidth());
 	}

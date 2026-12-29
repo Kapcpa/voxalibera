@@ -155,7 +155,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - A curve with points replaces the fader or knob. `BuiltinParameter::value()` is what plays now, `chosen_value()` what the user set and what gets saved. Hosted plugins have only one value, so theirs stays where automation left it.
 - `MixRenderer` reads fader curves every 64 samples and ramps between them; `PluginChain` splits blocks for automated effects into 256 samples and calls `follow_automation` before each part. Both use the position of the sound being processed, with latency and the loop accounted for. When stopped, everything follows the playhead.
 - Points are joined along the fader or knob, not in dB: the publisher turns levels into fader positions (`curve_of_positions`), the renderer turns them back with `fader_level`. A straight line in a lane is an even fader move.
-- Lanes a track shows are in `Track::automation_lanes` and saved with the project. Lanes of a removed effect or send stay in the list and are skipped (`shown_automation`), so undo brings them back. All changes go through `context.automation`; one mouse gesture uses one merge key.
+- Lanes a track shows are in `Track::automation_lanes`, saved with the project and visible when the track is expanded. Lanes of a removed effect or send stay in the list and are skipped (`shown_automation`), so undo brings them back. All changes go through `context.automation`; one mouse gesture uses one merge key.
 - `context.position_now(address)` is where a fader or knob is at the playhead. Automated controls are disabled and follow it every frame.
 - Without automation, faders, mute and solo glide over `RampedGain::GLIDE_SAMPLES`. Those ramps, like the delay lines, are kept between snapshots in `MixState`.
 

@@ -39,7 +39,7 @@ private:
 	TrackId id;
 	juce::Colour colour;
 	bool selected = false;
-	bool expandable = false;
+	bool automated = false;
 	bool expanded = false;
 	bool expander_hovered = false;
 	bool reorder_allowed = false;
@@ -47,7 +47,6 @@ private:
 	juce::Label name;
 	juce::Label details;
 	PluginsButton plugins_button;
-	juce::TextButton automation_button{"A"};
 	juce::TextButton arm_button{"R"};
 	juce::TextButton mute_button{"M"};
 	juce::TextButton solo_button{"S"};
