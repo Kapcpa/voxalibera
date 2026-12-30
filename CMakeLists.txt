@@ -63,6 +63,7 @@ target_link_libraries(voxalibera
 
 if(VOXALIBERA_LTO)
     target_link_libraries(voxalibera PUBLIC juce::juce_recommended_lto_flags)
+    target_link_options(voxalibera PRIVATE $<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-flto=auto>)
 endif()
 
 set_source_files_properties(${VOXALIBERA_SOURCES} PROPERTIES COMPILE_OPTIONS "${VOXALIBERA_WARNINGS}")
