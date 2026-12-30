@@ -9,12 +9,12 @@
 namespace
 {
 	constexpr auto NO_RACK_TEXT = "Select a drum rack, or add one with Ctrl+T";
-	constexpr auto NO_SOUNDS_TEXT = "Drop samples here or press + Sounds";
+	constexpr auto NO_SOUNDS_TEXT = "Drop samples here";
 	constexpr float HINT_FONT_SIZE = 13.0f;
 	constexpr float TITLE_FONT_SIZE = 14.0f;
 	constexpr int HEADER_HEIGHT = 34;
 	constexpr int HEADER_PADDING = 5;
-	constexpr int ADD_BUTTON_WIDTH = 84;
+	constexpr int ADD_BUTTON_MARGIN = 4;
 }
 
 DrumRackView::DrumRackView(AppContext& context) : context(context), controls(context)
@@ -22,12 +22,14 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), controls(con
 	title.setFont(juce::FontOptions(TITLE_FONT_SIZE, juce::Font::bold));
 	title.setInterceptsMouseClicks(false, false);
 	add_button.setWantsKeyboardFocus(false);
+	add_button.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+	add_button.setColour(juce::TextButton::textColourOffId, theme::DIM_TEXT.brighter(0.5f));
 	add_button.onClick = [this] { choose_files("Add Sounds", true, [this](const juce::StringArray& paths) { add_files(paths); }); };
 	viewport.setViewedComponent(&list, false);
 	viewport.setScrollBarsShown(true, false);
 
 	addAndMakeVisible(title);
-	addAndMakeVisible(add_button);
+	list.addAndMakeVisible(add_button);
 	addAndMakeVisible(viewport);
 	addChildComponent(controls);
 }
@@ -84,8 +86,7 @@ void DrumRackView::refresh()
 	const auto* rack = find_rack();
 	shown_rack = rack != nullptr ? rack->id : TrackId{};
 	title.setText(rack != nullptr ? rack->name : juce::String(), juce::dontSendNotification);
-	add_button.setVisible(rack != nullptr);
-	viewport.setVisible(rack != nullptr && !rack->sounds.empty());
+	viewport.setVisible(rack != nullptr);
 	controls.show(selected_sound());
 
 	if (rack != nullptr)
@@ -123,7 +124,9 @@ void DrumRackView::layout_rows()
 	if (rack == nullptr)
 		return;
 
-	list.setSize(viewport.getMaximumVisibleWidth(), (int) rack->sounds.size() * SoundRow::HEIGHT);
+	const auto rows_height = (int) rack->sounds.size() * SoundRow::HEIGHT;
+	list.setSize(viewport.getMaximumVisibleWidth(), rows_height + SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN);
+	add_button.setBounds(juce::Rectangle<int>(0, rows_height, SoundRow::NAME_WIDTH, SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN).reduced(ADD_BUTTON_MARGIN));
 
 	for (size_t position = 0; position < rack->sounds.size(); ++position)
 		if (const auto row = rows.find(rack->sounds[position].id); row != rows.end())
@@ -222,7 +225,7 @@ void DrumRackView::paint(juce::Graphics& graphics)
 		graphics.fillRect(getLocalBounds());
 	}
 
-	if (viewport.isVisible())
+	if (!rows.empty())
 		return;
 
 	graphics.setColour(theme::DIM_TEXT);
@@ -236,8 +239,7 @@ void DrumRackView::resized()
 	controls.setBounds(area.removeFromRight(SoundControls::WIDTH));
 
 	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
-	title.setBounds(header.removeFromLeft(SoundRow::NAME_WIDTH - ADD_BUTTON_WIDTH - HEADER_PADDING));
-	add_button.setBounds(header.removeFromLeft(ADD_BUTTON_WIDTH));
+	title.setBounds(header);
 
 	viewport.setBounds(area);
 	layout_rows();

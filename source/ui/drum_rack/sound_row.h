@@ -9,7 +9,7 @@
 class SoundRow : public juce::Component
 {
 public:
-	static constexpr int HEIGHT = 28;
+	static constexpr int HEIGHT = 26;
 	static constexpr int NAME_WIDTH = 200;
 
 	SoundRow(AppContext& context, TrackId id);

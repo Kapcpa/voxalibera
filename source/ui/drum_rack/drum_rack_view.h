@@ -41,7 +41,7 @@ private:
 	AppContext& context;
 	TrackId shown_rack;
 	juce::Label title;
-	juce::TextButton add_button{"+ Sounds"};
+	juce::TextButton add_button{"+ Add sounds"};
 	juce::Viewport viewport;
 	juce::Component list;
 	std::map<TrackId, std::unique_ptr<SoundRow>> rows;

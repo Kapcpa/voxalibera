@@ -9,7 +9,7 @@ namespace
 	constexpr int TRANSPORT_HEIGHT = 48;
 	constexpr int MIXER_HEIGHT = 260;
 	constexpr int PLUGIN_CHAIN_HEIGHT = 168;
-	constexpr int DRUM_RACK_HEIGHT = 240;
+	constexpr int DRUM_RACK_HEIGHT = 280;
 	constexpr int GAP = 2;
 }
 
