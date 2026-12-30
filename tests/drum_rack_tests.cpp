@@ -437,17 +437,24 @@ TEST_CASE("pattern clips move, copy and get deleted together with audio clips")
 	CHECK(beat.project.find_pattern_clip(beat.clip)->start == 3840);
 }
 
-TEST_CASE("a new pattern is a copy that leaves clips and the original alone")
+TEST_CASE("choosing or adding a pattern changes the selected clips")
 {
 	Beat beat;
+	const auto unused = beat.patterns.add_pattern(beat.rack, beat.verse);
+	CHECK(beat.project.find_pattern(unused)->name == "B");
+	CHECK(beat.project.find_pattern(unused)->notes == beat.project.find_pattern(beat.verse)->notes);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
+
 	beat.selection.select_only(beat.clip);
 	const auto copy = beat.patterns.add_pattern(beat.rack, beat.verse);
-	CHECK(beat.project.find_pattern(copy)->name == "B");
-	CHECK(beat.project.find_pattern(copy)->notes == beat.project.find_pattern(beat.verse)->notes);
-	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
+	CHECK(beat.project.find_pattern(copy)->name == "C");
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == copy);
 
 	beat.edits.begin("Clear").set(copy, &Pattern::notes, std::vector<Note>{});
 	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 2);
+
+	beat.patterns.use_pattern(beat.verse);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
 }
 
 TEST_CASE("adding a pattern to the track again puts it after the last one")
@@ -455,9 +462,10 @@ TEST_CASE("adding a pattern to the track again puts it after the last one")
 	Beat beat;
 	const auto added_start = [&](std::int64_t tick) {
 		beat.patterns.add_to_track(beat.verse, tick);
-		const auto* added = beat.project.find_pattern_clip(beat.selection.clips.front());
-		CHECK(added->length == 3840);
-		return added->start;
+		const auto& added = beat.drum_track().pattern_clips.back();
+		CHECK(added.length == 3840);
+		CHECK(beat.selection.clips.empty());
+		return added.start;
 	};
 
 	CHECK(added_start(100) == 0);

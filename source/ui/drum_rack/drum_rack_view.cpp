@@ -27,6 +27,7 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), controls(con
 	add_button.onClick = [this] { choose_files(); };
 	pattern_bar.on_choose = [this](PatternId id) {
 		shown_pattern = id;
+		this->context.patterns.use_pattern(id);
 		refresh();
 	};
 	pattern_bar.on_add = [this] {

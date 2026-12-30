@@ -67,9 +67,9 @@ void PatternEditor::add_to_track(PatternId id, std::int64_t tick)
 	const auto* rack = project.find_track_of(id);
 
 	auto edit = edits.begin("Add Pattern to Track");
-	const auto added = edit.add_pattern_clip(rack->id, {{}, id, first_free_place(*rack, tick / bar * bar, pattern->length), 0, pattern->length});
+	edit.add_pattern_clip(rack->id, {{}, id, first_free_place(*rack, tick / bar * bar, pattern->length), 0, pattern->length});
 	edit.commit();
-	selection.select_only(added);
+	selection.deselect_clips();
 }
 
 PatternId PatternEditor::add_pattern(TrackId rack_id, PatternId copied)
@@ -87,7 +87,46 @@ PatternId PatternEditor::add_pattern(TrackId rack_id, PatternId copied)
 
 	pattern.name = free_name(*rack);
 
-	return edits.begin("Add Pattern").add_pattern(rack_id, pattern, rack->patterns.size());
+	auto edit = edits.begin("Add Pattern");
+	const auto added = edit.add_pattern(rack_id, pattern, rack->patterns.size());
+	put_in_selected_clips(edit, added);
+	return added;
+}
+
+void PatternEditor::use_pattern(PatternId id)
+{
+	if (project.find_pattern(id) == nullptr)
+		return;
+
+	auto edit = edits.begin("Change Pattern");
+	put_in_selected_clips(edit, id);
+}
+
+std::vector<ClipId> PatternEditor::selected_clips(TrackId rack) const
+{
+	std::vector<ClipId> clips;
+
+	for (const auto& clip : project.find_track(rack)->pattern_clips)
+		if (selection.contains(clip.id))
+			clips.push_back(clip.id);
+
+	return clips;
+}
+
+void PatternEditor::put_in_selected_clips(Edit& edit, PatternId id)
+{
+	for (const auto clip_id : selected_clips(project.find_track_of(id)->id)) {
+		const auto clip = *project.find_pattern_clip(clip_id);
+
+		if (clip.pattern == id)
+			continue;
+
+		const auto pattern_length = project.find_pattern(id)->length;
+		const auto offset = wrapped(clip.offset, pattern_length);
+		edit.set(clip_id, &PatternClip::pattern, id);
+		edit.set(clip_id, &PatternClip::offset, offset);
+		edit.set(clip_id, &PatternClip::length, std::min(clip.length, pattern_length - offset));
+	}
 }
 
 void PatternEditor::set_clip_start(ClipId id, std::int64_t tick)

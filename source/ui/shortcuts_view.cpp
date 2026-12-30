@@ -63,7 +63,7 @@ namespace
 		 }},
 		{"Drum rack",
 		 {
-			 {"Click a pattern", "Show it"},
+			 {"Click a pattern", "Show it, use it in the selected clips"},
 			 {"+ next to the patterns", "Copy the pattern into a new one"},
 			 {"Add to Track", "Put the pattern on the track at the playhead"},
 			 {"Drop audio files", "Add them as sounds"},
