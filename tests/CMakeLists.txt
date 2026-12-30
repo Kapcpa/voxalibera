@@ -11,6 +11,7 @@ file(GLOB_RECURSE VOXALIBERA_EFFECT_SOURCES CONFIGURE_DEPENDS ${PROJECT_SOURCE_D
 target_sources(voxalibera_tests PRIVATE
     ${VOXALIBERA_TEST_SOURCES}
     ${VOXALIBERA_EFFECT_SOURCES}
+    ${PROJECT_SOURCE_DIR}/source/core/audio/drum_events.cpp
     ${PROJECT_SOURCE_DIR}/source/core/audio/mix_export.cpp
     ${PROJECT_SOURCE_DIR}/source/core/automation_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/clipboard.cpp
@@ -26,6 +27,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/audio_file.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/automation.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/delay_line.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/drum_voices.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/levels.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/mix_renderer.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/musical_grid.cpp

@@ -1,5 +1,6 @@
 #include "core/audio/engine_publisher.h"
 
+#include "core/audio/drum_events.h"
 #include "core/log.h"
 #include "core/project/automation.h"
 
@@ -58,11 +59,12 @@ void EnginePublisher::publish(double now)
 	plugins.forget_removed(project);
 
 	auto snapshot = build_snapshot(rate, [this](const Track& track) { return plugins.chain_for(track); }, ResamplingKernel::REALTIME_TAPS, mix_state, problems);
+	const auto sources = sources_in_order(project);
 	std::vector<ReadAheadRegion> regions;
 
 	for (size_t index = 0; index < snapshot->tracks.size(); ++index) {
 		auto& track = snapshot->tracks[index];
-		track.meter = assign_meter(project.tracks[index].id);
+		track.meter = assign_meter(sources[index]->id);
 
 		for (const auto& clip : track.clips)
 			regions.push_back({clip.file, clip.start, clip.length, clip.file_start, clip.resampler != nullptr ? clip.resampler->step() : 1.0});
@@ -80,6 +82,7 @@ void EnginePublisher::publish(double now)
 	}
 
 	engine.snapshots.publish(std::move(snapshot));
+	samples.forget_unused();
 	read_ahead.set_regions(std::move(regions), rate);
 
 	files_missing = problems.files_missing;
@@ -97,7 +100,9 @@ bool EnginePublisher::bus_latency_changed() const
 
 std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, MixState& state, SnapshotProblems& problems)
 {
+	const auto sources = sources_in_order(project);
 	const auto buses = buses_in_order(project);
+	MixState drums;
 
 	auto snapshot = std::make_unique<EngineSnapshot>();
 	snapshot->tempo = project.tempo;
@@ -108,17 +113,50 @@ std::unique_ptr<EngineSnapshot> EnginePublisher::build_snapshot(double rate, con
 	snapshot->master_plugins = chain_for(project.master);
 	snapshot->master_effects = chain_automation(project.master, snapshot->master_plugins.get(), rate);
 
-	for (const auto& track : project.tracks)
-		snapshot->tracks.push_back(build_track(track, rate, chain_for, resampler_taps, problems));
+	for (const auto* source : sources) {
+		auto& playback = snapshot->tracks.emplace_back(build_track(*source, rate, chain_for, resampler_taps, problems));
+
+		if (const auto* rack = project.find_rack_of(source->id))
+			add_drums(playback, *rack, *source, rate, resampler_taps, drums, state, problems);
+	}
 
 	for (const auto* bus : buses)
 		snapshot->buses.push_back({build_track(*bus, rate, chain_for, resampler_taps, problems), std::make_shared<juce::AudioBuffer<float>>(BUS_CHANNELS, MixRenderer::CHUNK_SAMPLES)});
 
-	add_routes(*snapshot, rate, buses, state);
+	add_routes(*snapshot, rate, sources, buses, state);
+	state.drum_voices = std::move(drums.drum_voices);
 	return snapshot;
 }
 
-void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const std::vector<const Track*>& buses, MixState& state) const
+void EnginePublisher::add_drums(TrackPlayback& playback, const Track& rack, const Track& sound, double rate, int resampler_taps, MixState& used, const MixState& state, SnapshotProblems& problems)
+{
+	if (rate <= 0.0 || sound.sample.file.isEmpty())
+		return;
+
+	const auto sample = samples.get(project.folder.getChildFile(sound.sample.file));
+
+	if (sample == nullptr) {
+		problems.files_missing = true;
+		return;
+	}
+
+	const auto existing = state.drum_voices.find(sound.id);
+	const auto reusable = existing != state.drum_voices.end() && existing->second->sample_data() == sample;
+	playback.drum_voices = used.drum_voices[sound.id] = reusable ? existing->second : std::make_shared<DrumVoices>(sample, pitch_kernels(resampler_taps));
+	playback.drum_events = drum_events(rack, sound, project.tempo, rate, sample->rate);
+}
+
+std::shared_ptr<const PitchKernels> EnginePublisher::pitch_kernels(int taps)
+{
+	auto& kernels = drum_kernels[taps];
+
+	if (kernels == nullptr)
+		kernels = std::make_shared<const PitchKernels>(taps);
+
+	return kernels;
+}
+
+void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const std::vector<const Track*>& sources, const std::vector<const Track*>& buses, MixState& state) const
 {
 	std::map<TrackId, int> bus_indexes;
 	std::map<TrackId, int> chain_latencies;
@@ -169,8 +207,8 @@ void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const st
 		playback.audible = !track.mute && std::ranges::any_of(route_targets(track), [&](TrackId target) { return solo.is_heard(track.id, target); });
 	};
 
-	for (size_t index = 0; index < project.tracks.size(); ++index)
-		connect(project.tracks[index], snapshot.tracks[index]);
+	for (size_t index = 0; index < sources.size(); ++index)
+		connect(*sources[index], snapshot.tracks[index]);
 
 	for (size_t index = 0; index < buses.size(); ++index)
 		connect(*buses[index], snapshot.buses[index].track);

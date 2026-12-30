@@ -85,7 +85,7 @@ bool ExportDialog::exports_loop_range() const
 std::int64_t ExportDialog::export_length(double rate) const
 {
 	if (!exports_loop_range())
-		return project_end(context.project);
+		return project_end(context.project, rate);
 
 	const auto& loop = context.project.loop;
 	return ticks_to_samples(loop.end, context.project.tempo, rate) - ticks_to_samples(loop.start, context.project.tempo, rate);

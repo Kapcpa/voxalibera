@@ -244,7 +244,7 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::TOGGLE_LOOP:
 			return !context.recorder.is_recording();
 		case command::EXPORT_MIX:
-			return !context.recorder.is_recording() && project_end(context.project) > 0;
+			return !context.recorder.is_recording() && project_end(context.project, context.engine.sample_rate.load()) > 0;
 		case command::SPLIT:
 			return !context.selection.clips.empty() && !context.recorder.is_recording();
 		case command::DELETE_SELECTION:

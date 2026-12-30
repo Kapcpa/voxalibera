@@ -107,10 +107,15 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 	track_buffer.clear(0, sample_count);
 
 	if (block.playing) {
-		add_clips(track, source_position, before_loop_end, 0);
+		add_sources(track, source_position, before_loop_end, 0);
 
 		if (before_loop_end < sample_count)
-			add_clips(track, block.loop.start, sample_count - before_loop_end, before_loop_end);
+			add_sources(track, block.loop.start, sample_count - before_loop_end, before_loop_end);
+	} else if (track.drum_voices != nullptr) {
+		if (!snapshot.drums_ring_after_stop)
+			track.drum_voices->cut();
+
+		track.drum_voices->ring(track_buffer, 0, sample_count);
 	}
 
 	if (track.monitors_input)
@@ -120,6 +125,14 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 		track_buffer.copyFrom(RIGHT, 0, track_buffer, LEFT, 0, sample_count);
 
 	process_and_route(track, sample_count, block, snapshot);
+}
+
+void MixRenderer::add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)
+{
+	add_clips(track, position, sample_count, destination);
+
+	if (track.drum_voices != nullptr)
+		track.drum_voices->render(track.drum_events, position, track_buffer, destination, sample_count);
 }
 
 void MixRenderer::render_bus(const BusPlayback& bus, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)

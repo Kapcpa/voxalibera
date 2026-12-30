@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/media/playback_files.h"
+#include "core/media/sample_pool.h"
 #include "core/plugins/plugin_pool.h"
 #include "core/project/model.h"
 #include "core/project/routing.h"
@@ -21,6 +22,7 @@ struct MixState
 	std::map<RouteKey, std::shared_ptr<DelayLine>> delays;
 	std::map<RouteKey, std::shared_ptr<RampedGain>> route_ramps;
 	std::map<TrackId, std::shared_ptr<StereoRampedGain>> track_ramps;
+	std::map<TrackId, std::shared_ptr<DrumVoices>> drum_voices;
 	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
 };
 
@@ -43,7 +45,9 @@ public:
 private:
 	void publish(double now);
 	TrackPlayback build_track(const Track& track, double rate, const ChainForTrack& chain_for, int resampler_taps, SnapshotProblems& problems);
-	void add_routes(EngineSnapshot& snapshot, double rate, const std::vector<const Track*>& buses, MixState& state) const;
+	void add_drums(TrackPlayback& playback, const Track& rack, const Track& sound, double rate, int resampler_taps, MixState& used, const MixState& state, SnapshotProblems& problems);
+	std::shared_ptr<const PitchKernels> pitch_kernels(int taps);
+	void add_routes(EngineSnapshot& snapshot, double rate, const std::vector<const Track*>& sources, const std::vector<const Track*>& buses, MixState& state) const;
 	AutomationCurve automation_in_samples(const AutomationCurve& curve, double rate) const;
 	ChainAutomation chain_automation(const Track& track, const PluginChain* chain, double rate) const;
 	bool bus_latency_changed() const;
@@ -57,6 +61,8 @@ private:
 	AudioFilePool& files;
 	PluginPool& plugins;
 	ReadAhead& read_ahead;
+	SamplePool samples;
+	std::map<int, std::shared_ptr<const PitchKernels>> drum_kernels;
 	int published_revision = -1;
 	int published_plugin_revision = 0;
 	double published_rate = 0.0;

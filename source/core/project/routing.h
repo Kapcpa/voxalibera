@@ -9,6 +9,7 @@
 
 std::vector<TrackId> route_targets(const Track& track);
 bool can_route(const Project& project, TrackId source, TrackId target);
+std::vector<const Track*> sources_in_order(const Project& project);
 std::vector<const Track*> buses_in_order(const Project& project);
 void drop_broken_routes(Project& project, juce::StringArray& problems);
 

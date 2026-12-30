@@ -3,6 +3,7 @@
 #include "engine/audio_file.h"
 #include "engine/automation.h"
 #include "engine/delay_line.h"
+#include "engine/drum_voices.h"
 #include "engine/levels.h"
 #include "engine/musical_time.h"
 #include "engine/plugins/plugin_chain.h"
@@ -50,6 +51,8 @@ struct TrackPlayback
 	bool audible = true;
 	StereoGains gains;
 	std::vector<ClipPlayback> clips;
+	std::vector<DrumEvent> drum_events;
+	std::shared_ptr<DrumVoices> drum_voices;
 	std::shared_ptr<PluginChain> plugins;
 	int latency_after = 0;
 	std::vector<RoutePlayback> routes{RoutePlayback{}};
@@ -71,6 +74,7 @@ struct EngineSnapshot
 {
 	Tempo tempo;
 	bool metronome = false;
+	bool drums_ring_after_stop = false;
 	float master_gain = 1.0f;
 	AutomationCurve master_volume;
 	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
