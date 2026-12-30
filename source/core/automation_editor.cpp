@@ -72,7 +72,7 @@ void AutomationEditor::add_lane(TrackId id, const ParameterAddress& address)
 		return;
 
 	lanes.push_back(address);
-	edits.begin("Add Automation Lane").set(id, &Track::automation_lanes, lanes);
+	edits.begin("Add Automation").set(id, &Track::automation_lanes, lanes);
 }
 
 void AutomationEditor::change_lane(TrackId id, const ParameterAddress& from, const ParameterAddress& to)
@@ -93,7 +93,7 @@ void AutomationEditor::change_lane(TrackId id, const ParameterAddress& from, con
 	else
 		lanes.insert(changed + 1, to);
 
-	edits.begin("Change Automation Lane").set(id, &Track::automation_lanes, lanes);
+	edits.begin("Change Automation").set(id, &Track::automation_lanes, lanes);
 }
 
 void AutomationEditor::remove_lane(TrackId id, const ParameterAddress& address)

@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <vector>
 
 juce::String describe_shortcut(const juce::KeyPress& key);
 
@@ -20,6 +21,7 @@ public:
 	std::function<void(const juce::File&)> on_open_recent;
 
 private:
+	juce::PopupMenu build_menu(const std::vector<juce::CommandID>& items);
 	juce::PopupMenu::Item command_item(juce::CommandID id);
 	juce::PopupMenu::Item recent_menu();
 
