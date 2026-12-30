@@ -77,8 +77,6 @@ void DrumRackView::update()
 		shown_selection_revision = context.selection.revision;
 		refresh();
 	}
-
-	controls.follow_automation();
 }
 
 void DrumRackView::refresh()

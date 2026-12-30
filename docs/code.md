@@ -134,9 +134,9 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `main_view` - the main window's zones: transport bar, tracks area, effect chain or drum rack, mixer.
 - `drum_rack/drum_rack_view` - the drum rack panel above the mixer, in the same place as the effect chain: the sounds of the selected (or last shown) rack, adding and replacing samples from a file dialog or by dropping files.
 - `drum_rack/sound_row` - one sound: name, mute, solo; a click plays it.
-- `drum_rack/sound_controls` - pan, tune, decay and choke group of the selected sound.
+- `drum_rack/sound_controls` - tune, decay and choke group of the selected sound; its volume and pan are on its mixer strip.
 - `mixer/mixer_view` - the master strip on the left, then one strip per track (a rack's sounds follow it unless folded) and per bus, scrolling sideways.
-- `mixer/fold_button` - the arrow on a rack's strip that folds its sounds.
+- `mixer/fold_button` - the narrow bar right of a rack's strip that folds its sounds.
 - `mixer/mixer_strip` - pan, values, fader with meter, FX, mute, solo and a colour name plate; the master keeps the same sections so all faders line up, and has its own FX button; a dot marks automation.
 - `shortcuts_view` - the Keyboard Shortcuts dialog: the commands with keys, and the mouse gestures.
 - `export_dialog` - the Export Mix dialog: file, format, range (whole song or the loop range), length, progress.

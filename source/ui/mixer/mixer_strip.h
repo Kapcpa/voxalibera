@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/app_context.h"
-#include "ui/mixer/fold_button.h"
 #include "ui/parts/meter_view.h"
 #include "ui/parts/plugins_button.h"
 
@@ -54,5 +53,4 @@ private:
 	juce::TextButton mute_button{"M"};
 	juce::TextButton solo_button{"S"};
 	PluginsButton plugins_button;
-	FoldButton sounds_button;
 };

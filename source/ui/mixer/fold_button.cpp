@@ -24,6 +24,10 @@ void FoldButton::show(bool is_open)
 
 void FoldButton::paintButton(juce::Graphics& graphics, bool is_hovered, bool)
 {
+	graphics.fillAll(is_hovered ? theme::WIDGET_BACKGROUND : theme::PANEL_BACKGROUND);
+	graphics.setColour(theme::PANEL_BORDER);
+	graphics.drawVerticalLine(getWidth() - 1, 0.0f, (float) getHeight());
+
 	const auto centre = getLocalBounds().toFloat().getCentre();
 	const auto tip = open ? -HALF_WIDTH : HALF_WIDTH;
 

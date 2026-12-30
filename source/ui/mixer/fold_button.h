@@ -5,6 +5,8 @@
 class FoldButton : public juce::Button
 {
 public:
+	static constexpr int WIDTH = 16;
+
 	FoldButton();
 
 	void show(bool is_open);

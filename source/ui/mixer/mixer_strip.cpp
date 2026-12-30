@@ -19,7 +19,6 @@ namespace
 	constexpr int METER_WIDTH = 9;
 	constexpr int FADER_METER_GAP = 5;
 	constexpr int GAP = 4;
-	constexpr int SOUNDS_BUTTON_SIZE = 16;
 	constexpr float NAME_FONT_SIZE = 12.0f;
 	constexpr float VALUE_FONT_SIZE = 11.0f;
 	constexpr float NAME_PLATE_ALPHA = 0.55f;
@@ -97,9 +96,6 @@ MixerStrip::MixerStrip(AppContext& context, TrackId id) : context(context), id(i
 			on_show_plugins(this->id);
 	};
 
-	sounds_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::shows_sounds, "Show Sounds"); };
-	addChildComponent(sounds_button);
-
 	for (auto* child : std::initializer_list<juce::Component*>{&name, &volume_value, &fader, &meter_view, &plugins_button})
 		addAndMakeVisible(child);
 
@@ -138,8 +134,6 @@ void MixerStrip::show_track(const Track& track, std::optional<juce::Colour> bus_
 		name.setText(track.name, juce::dontSendNotification);
 
 	output_colour = bus_colour;
-	sounds_button.setVisible(!track.sounds.empty());
-	sounds_button.show(track.shows_sounds);
 	mute_button.setToggleState(track.mute, juce::dontSendNotification);
 	solo_button.setToggleState(track.solo, juce::dontSendNotification);
 	plugins_button.show(track);
@@ -244,7 +238,6 @@ void MixerStrip::resized()
 	plugins_button.setBounds(area.removeFromBottom(BUTTON_HEIGHT));
 	area.removeFromBottom(GAP);
 
-	sounds_button.setBounds(area.withSize(SOUNDS_BUTTON_SIZE, SOUNDS_BUTTON_SIZE));
 	pan.setBounds(area.removeFromTop(PAN_SIZE).withSizeKeepingCentre(PAN_SIZE, PAN_SIZE));
 	pan_value.setBounds(area.removeFromTop(VALUE_HEIGHT));
 	area.removeFromTop(GAP);
