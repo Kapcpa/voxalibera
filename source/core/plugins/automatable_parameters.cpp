@@ -9,12 +9,6 @@ namespace
 {
 	constexpr float PERCENT = 100.0f;
 
-	juce::String describe_pan(float pan)
-	{
-		const auto percent = juce::roundToInt(pan * PERCENT);
-		return percent == 0 ? juce::String("C") : (percent < 0 ? "L" : "R") + juce::String(std::abs(percent));
-	}
-
 	juce::String describe_level(float level_db)
 	{
 		return level_db <= SILENT_DB ? juce::String("-inf dB") : juce::String(level_db, 1) + " dB";
@@ -30,6 +24,12 @@ namespace
 		const auto found = std::ranges::find(track->sends, address.bus, &Send::bus);
 		return found == track->sends.end() ? nullptr : &*found;
 	}
+}
+
+juce::String describe_pan(float pan)
+{
+	const auto percent = juce::roundToInt(pan * PERCENT);
+	return percent == 0 ? juce::String("C") : (percent < 0 ? "L" : "R") + juce::String(std::abs(percent));
 }
 
 std::vector<AutomatableParameter> track_parameters(const Project& project, const Track& track)

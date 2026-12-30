@@ -83,6 +83,15 @@ struct Pattern
 	std::vector<Note> notes;
 };
 
+struct Step
+{
+	PatternId pattern;
+	int pitch = 0;
+	std::int64_t position = 0;
+
+	bool operator==(const Step&) const = default;
+};
+
 struct PatternClip
 {
 	ClipId id;
@@ -271,6 +280,7 @@ struct Project
 	int revision = 0;
 };
 
+const Note* find_note(const Project& project, const Step& step);
 double timeline_rate(const Project& project, double device_rate);
 std::int64_t project_end(const Project& project, double device_rate);
 juce::StringArray sample_files(const Project& project);

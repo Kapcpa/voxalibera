@@ -1,6 +1,5 @@
 #include "ui/drum_rack/sound_row.h"
 
-#include "core/media/project_folders.h"
 #include "ui/theme.h"
 
 namespace
@@ -8,12 +7,11 @@ namespace
 	constexpr int COLOUR_STRIP_WIDTH = 4;
 	constexpr int TOGGLE_SIZE = 22;
 	constexpr int GAP = 3;
-	constexpr int FILE_MARGIN = 12;
+	constexpr int STEPS_MARGIN = 6;
 	constexpr float NAME_FONT_SIZE = 13.0f;
-	constexpr float FILE_FONT_SIZE = 12.0f;
 }
 
-SoundRow::SoundRow(AppContext& context, TrackId id) : context(context), id(id)
+SoundRow::SoundRow(AppContext& context, TrackId id) : context(context), id(id), steps(context)
 {
 	name.setFont(juce::FontOptions(NAME_FONT_SIZE, juce::Font::bold));
 	name.setInterceptsMouseClicks(false, false);
@@ -23,7 +21,7 @@ SoundRow::SoundRow(AppContext& context, TrackId id) : context(context), id(id)
 	mute_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::mute, "Mute Sound"); };
 	solo_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::solo, "Solo Sound"); };
 
-	for (auto* child : std::initializer_list<juce::Component*>{&name, &mute_button, &solo_button})
+	for (auto* child : std::initializer_list<juce::Component*>{&name, &mute_button, &solo_button, &steps})
 		addAndMakeVisible(child);
 }
 
@@ -34,11 +32,11 @@ void SoundRow::style_toggle(juce::TextButton& button, juce::Colour on_colour)
 	button.setWantsKeyboardFocus(false);
 }
 
-void SoundRow::show(const Track& sound, bool is_selected)
+void SoundRow::show(const Track& sound, const Pattern* pattern, bool is_selected)
 {
 	colour = juce::Colour(sound.colour);
 	selected = is_selected;
-	file_name = media_display_name(sound.sample.file);
+	steps.show(pattern, sound);
 	mute_button.setToggleState(sound.mute, juce::dontSendNotification);
 	solo_button.setToggleState(sound.solo, juce::dontSendNotification);
 
@@ -63,10 +61,6 @@ void SoundRow::paint(juce::Graphics& graphics)
 	graphics.setColour(colour);
 	graphics.fillRect(getLocalBounds().removeFromLeft(COLOUR_STRIP_WIDTH));
 
-	graphics.setColour(theme::DIM_TEXT);
-	graphics.setFont(juce::FontOptions(FILE_FONT_SIZE));
-	graphics.drawText(file_name, getLocalBounds().withTrimmedLeft(NAME_WIDTH + FILE_MARGIN), juce::Justification::centredLeft);
-
 	if (drop_target) {
 		graphics.setColour(theme::DROP_TARGET);
 		graphics.fillRect(getLocalBounds().removeFromLeft(NAME_WIDTH));
@@ -86,6 +80,7 @@ void SoundRow::resized()
 	}
 
 	name.setBounds(area);
+	steps.setBounds(getLocalBounds().withTrimmedLeft(NAME_WIDTH + STEPS_MARGIN).withTrimmedRight(STEPS_MARGIN));
 }
 
 void SoundRow::mouseDown(const juce::MouseEvent& event)

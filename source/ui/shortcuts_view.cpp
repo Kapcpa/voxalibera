@@ -65,6 +65,10 @@ namespace
 		 {
 			 {"Click a pattern", "Show it, use it in the selected clips"},
 			 {"+ next to the patterns", "Copy the pattern into a new one"},
+			 {"Click or drag across steps", "Turn steps on or off"},
+			 {"Drag a step up or down", "Velocity"},
+			 {"Shift+Click a step", "Select it, the knobs change only selected steps"},
+			 {"Delete", "Remove the selected steps"},
 			 {"Add to Track", "Put the pattern on the track at the playhead"},
 			 {"Drop audio files", "Add them as sounds"},
 			 {"Drop a file on a sound's name", "Replace its sample"},

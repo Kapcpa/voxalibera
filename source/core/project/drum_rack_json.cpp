@@ -54,7 +54,7 @@ Pattern read_pattern(const juce::var& json)
 	pattern.length = read_samples(json, "length");
 	pattern.swing = std::clamp((float) read(json, "swing", Pattern::NO_SWING), Pattern::NO_SWING, Pattern::MAX_SWING);
 	pattern.notes = read_list(json, "notes", read_note);
-	std::erase_if(pattern.notes, [&](const Note& note) { return note.position < 0 || note.position >= pattern.length || note.pitch < 0 || note.pitch > Note::MAX_PITCH; });
+	std::erase_if(pattern.notes, [&](const Note& note) { return note.position < 0 || note.pitch < 0 || note.pitch > Note::MAX_PITCH; });
 	std::ranges::stable_sort(pattern.notes, {}, &Note::position);
 	return pattern;
 }

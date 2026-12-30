@@ -12,6 +12,11 @@ bool Selection::contains(ClipId id) const
 	return std::find(clips.begin(), clips.end(), id) != clips.end();
 }
 
+bool Selection::contains(const Step& step) const
+{
+	return std::ranges::find(steps, step) != steps.end();
+}
+
 void Selection::select_only(TrackId id)
 {
 	if (id == MASTER_TRACK) {
@@ -42,6 +47,7 @@ void Selection::select_only(ClipId id)
 void Selection::select_only(PluginId id)
 {
 	clips.clear();
+	steps.clear();
 	gap.reset();
 	plugin = id;
 	++revision;
@@ -50,6 +56,7 @@ void Selection::select_only(PluginId id)
 void Selection::select_gap(size_t position)
 {
 	clips.clear();
+	steps.clear();
 	plugin = {};
 	gap = position;
 	++revision;
@@ -57,6 +64,7 @@ void Selection::select_gap(size_t position)
 
 void Selection::clear_chain()
 {
+	steps.clear();
 	plugin = {};
 	gap.reset();
 	++revision;
@@ -94,6 +102,28 @@ void Selection::toggle(ClipId id)
 	clear_chain();
 }
 
+void Selection::toggle(const Step& step)
+{
+	auto toggled = steps;
+
+	if (contains(step))
+		std::erase(toggled, step);
+	else
+		toggled.push_back(step);
+
+	clear_chain();
+	steps = std::move(toggled);
+}
+
+void Selection::clear_steps()
+{
+	if (steps.empty())
+		return;
+
+	steps.clear();
+	++revision;
+}
+
 void Selection::clear()
 {
 	tracks.clear();
@@ -109,6 +139,9 @@ void Selection::forget_missing(const Project& project)
 
 	if (removed_tracks + removed_clips > 0)
 		clear_chain();
+
+	if (std::erase_if(steps, [&](const Step& step) { return find_note(project, step) == nullptr; }) > 0)
+		++revision;
 
 	if (plugin.is_valid() && project.find_plugin(plugin) == nullptr)
 		clear_chain();

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/project/model.h"
+#include "core/app_context.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -11,18 +11,34 @@
 class PatternBar : public juce::Component
 {
 public:
-	PatternBar();
+	explicit PatternBar(AppContext& context);
 
 	void show(const Track& rack, PatternId current);
 	void resized() override;
 
-	std::function<void(PatternId)> on_choose;
-	std::function<void()> on_add;
-	std::function<void()> on_add_to_track;
+	std::function<void(PatternId)> on_show;
 
 private:
+	void set_up_buttons();
+	void set_up_length();
+	void set_up_swing();
+	void show_length(const Pattern* pattern);
+	void show_loop();
+	void choose(PatternId id);
+	void remove_shown();
+	void add_to_track();
+	void toggle_loop();
+	std::int64_t playhead_tick() const;
+
+	AppContext& context;
+	TrackId rack;
+	PatternId shown;
 	std::map<PatternId, std::unique_ptr<juce::TextButton>> buttons;
 	std::vector<PatternId> order;
 	juce::TextButton add_button{"+"};
+	juce::TextButton remove_button{juce::String::fromUTF8("\xe2\x88\x92")};
+	juce::ComboBox length_box;
+	juce::Slider swing{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};
+	juce::TextButton loop_button{"Loop"};
 	juce::TextButton track_button{"Add to Track"};
 };

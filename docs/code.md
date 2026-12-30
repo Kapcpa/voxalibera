@@ -41,6 +41,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay and choke group. Name, volume, pan, delete go through `TrackEditor` like on any track.
 - `drum_rack/pattern_editor` - `PatternEditor`: adds patterns, puts them on the track or in the selected clips, trims pattern clips. Moving, copying, splitting and deleting is in `ClipEditor`, together with audio clips.
+- `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, settings of the selected steps, swing and pattern length; `playing_step` finds the step under the playhead.
 - `drum_rack/pattern_peaks` - the waveform of a pattern clip, put together from its hits and the peaks of the samples.
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
@@ -135,9 +136,12 @@ Views. They read state every frame and call into `core/` on user input; they nev
 
 - `main_view` - the main window's zones: transport bar, tracks area, effect chain or drum rack, mixer.
 - `drum_rack/drum_rack_view` - the drum rack panel above the mixer, in the same place as the effect chain: the sounds of the selected (or last shown) rack, adding and replacing samples from a file dialog or by dropping files.
-- `drum_rack/pattern_bar` - the pattern buttons A, B, C, `+` and Add to Track.
+- `drum_rack/pattern_bar` - the panel's header: pattern buttons, `+`, `−`, length, swing, Loop and Add to Track.
+- `drum_rack/step_row` - the steps of one sound.
+- `drum_rack/step_controls` - pan, tune and decay of the selected steps.
+- `drum_rack/knob` - a knob with its name, for both kinds of controls.
 - `drum_rack/pattern_waveforms` - the waveforms of pattern clips, kept until the project or a sample's peaks change.
-- `drum_rack/sound_row` - one sound: name, mute, solo; a click plays it.
+- `drum_rack/sound_row` - one sound: name, mute, solo and its steps; a click plays it.
 - `drum_rack/sound_controls` - tune, decay and choke group of the selected sound; its volume and pan are on its mixer strip.
 - `mixer/mixer_view` - the master strip on the left, then one strip per track (a rack's sounds follow it unless folded) and per bus, scrolling sideways.
 - `mixer/fold_button` - the narrow bar right of a rack's strip that folds its sounds.

@@ -81,7 +81,7 @@ std::vector<DrumEvent> drum_events(const Track& rack, std::span<const PatternCli
 
 		for (auto pass = clip.start - clip.offset; pass < clip.end(); pass += pattern->length)
 			for (const auto& note : pattern->notes)
-				if (const auto tick = pass + note.position; tick >= clip.start && tick < clip.end())
+				if (const auto tick = pass + note.position; note.position < pattern->length && tick >= clip.start && tick < clip.end())
 					add_note(note, pass + swung_position(note.position, pattern->swing));
 	}
 
