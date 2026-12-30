@@ -30,6 +30,7 @@ namespace command
 	constexpr juce::CommandID TOGGLE_MIXER = 20;
 	constexpr juce::CommandID TOGGLE_PLUGIN_CHAIN = 21;
 	constexpr juce::CommandID TOGGLE_BUSES = 22;
+	constexpr juce::CommandID TOGGLE_DRUM_RACK = 23;
 	constexpr juce::CommandID TOGGLE_LOOP = 24;
 	constexpr juce::CommandID PLAY_STOP = 25;
 	constexpr juce::CommandID RETURN_TO_START = 26;

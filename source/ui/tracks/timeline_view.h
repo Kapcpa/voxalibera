@@ -18,6 +18,7 @@ public:
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
+	void mouseDoubleClick(const juce::MouseEvent& event) override;
 	void mouseMove(const juce::MouseEvent& event) override;
 
 	bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -26,6 +27,8 @@ public:
 	void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 	double playhead_beat() const;
+
+	std::function<void(TrackId)> on_open_rack;
 
 private:
 	ImportPlace import_place_at(int x, int y) const;

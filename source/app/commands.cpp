@@ -50,6 +50,7 @@ namespace
 		{command::TOGGLE_COUNT_IN, "Count-in", "Transport", 'k', SHIFT},
 		{command::TOGGLE_MIXER, "Mixer", "View", 'x', NO_MODIFIERS},
 		{command::TOGGLE_PLUGIN_CHAIN, "Plugin Chain", "View", 'v', NO_MODIFIERS},
+		{command::TOGGLE_DRUM_RACK, "Drum Rack", "View", 'd', NO_MODIFIERS},
 		{command::TOGGLE_BUSES, "Buses and Master", "View", 'b', SHIFT},
 		{command::AUDIO_SETTINGS, "Audio...", "Settings", ',', CONTROL},
 		{command::INTERFACE_SETTINGS, "Interface...", "Settings", 0, NO_MODIFIERS},

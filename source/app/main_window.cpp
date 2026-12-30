@@ -4,15 +4,20 @@
 #include "core/media/audio_import.h"
 #include "ui/theme.h"
 
+#include <algorithm>
+
 namespace
 {
-	juce::String describe_deletion(const Selection& selection)
+	juce::String describe_deletion(const Selection& selection, const Project& project)
 	{
 		if (selection.plugin.is_valid())
 			return "Delete Effect";
 
 		if (!selection.clips.empty())
 			return selection.clips.size() == 1 ? "Delete Clip" : "Delete Clips";
+
+		if (!selection.tracks.empty() && project.find_rack_of(selection.tracks.front()) != nullptr)
+			return selection.tracks.size() == 1 ? "Delete Sound" : "Delete Sounds";
 
 		if (!selection.tracks.empty())
 			return selection.tracks.size() == 1 ? "Delete Track" : "Delete Tracks";
@@ -72,6 +77,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		 }},
 		{command::TOGGLE_MIXER, [this] { toggle_mixer(); }},
 		{command::TOGGLE_PLUGIN_CHAIN, [this] { toggle_plugin_chain(); }},
+		{command::TOGGLE_DRUM_RACK, [this] { set_drum_rack_visible(!main_view.is_drum_rack_visible()); }},
 		{command::TOGGLE_BUSES, [this] { this->context.toggle_buses(); }},
 		{command::PLAY_STOP, [this] { this->context.toggle_playback(); }},
 		{command::RETURN_TO_START, [this] {
@@ -137,13 +143,19 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	export_dialog.on_closed = [this] { close_overlay(); };
 	export_dialog.on_finished = [this](const ExportResult& result) { show_export_result(result); };
 	track_dialog.on_finished = [this] { close_overlay(); };
+	track_dialog.on_rack_added = [this] { set_drum_rack_visible(true); };
 	message_dialog.on_finished = [this] { close_overlay(); };
 	plugin_browser.on_finished = [this] { close_overlay(); };
 	main_view.plugin_chain.on_browse = [this](TrackId track, size_t position) { show_plugin_browser(track, position); };
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
-		if (is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
+		if (this->context.project.find_track(track)->kind == TrackKind::drum_rack)
+			set_drum_rack_visible(true);
+		else if (is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
 			show_track_settings(track);
+	};
+	main_view.drum_rack.on_unreadable_files = [this](const juce::StringArray& files) {
+		show_message("Import Failed", "Couldn't use " + files.joinIntoString(", ") + ". A sound needs a mono or stereo audio file.", {{"OK", {}}});
 	};
 	main_view.on_show_plugins = [this](TrackId track) { show_plugins_of(track); };
 	main_menu.recent_files = [this] { return this->context.session.recent.files; };
@@ -250,10 +262,12 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::DELETE_SELECTION:
 			return !context.selection.tracks.empty() || !context.selection.clips.empty() || context.selection.plugin.is_valid();
 		case command::TRACK_SETTINGS:
-			return !context.selection.tracks.empty() && !context.project.is_bus(context.selection.tracks.front()) && !context.recorder.is_recording();
-		case command::GROUP_INTO_BUS:
-		case command::SEND_TO_NEW_BUS:
+			return !context.selection.tracks.empty() && context.project.is_audio_track(context.selection.tracks.front()) && !context.recorder.is_recording();
 		case command::ARM_TRACKS:
+			return std::ranges::any_of(context.selection.tracks, [this](TrackId track) { return context.project.is_audio_track(track); });
+		case command::GROUP_INTO_BUS:
+			return std::ranges::any_of(context.selection.tracks, [this](TrackId track) { return context.project.find_rack_of(track) == nullptr; });
+		case command::SEND_TO_NEW_BUS:
 		case command::MUTE_TRACKS:
 		case command::SOLO_TRACKS:
 		case command::BYPASS_TRACK_PLUGINS:
@@ -277,13 +291,16 @@ void MainWindow::describe_dynamic_command(juce::CommandID id, juce::ApplicationC
 		info.shortName = "Redo " + context.edits.redo_name();
 
 	if (id == command::DELETE_SELECTION)
-		info.shortName = describe_deletion(context.selection);
+		info.shortName = describe_deletion(context.selection, context.project);
 
 	if (id == command::TOGGLE_MIXER)
 		info.setTicked(main_view.is_mixer_visible());
 
 	if (id == command::TOGGLE_PLUGIN_CHAIN)
 		info.setTicked(main_view.is_plugin_chain_visible());
+
+	if (id == command::TOGGLE_DRUM_RACK)
+		info.setTicked(main_view.is_drum_rack_visible());
 
 	if (id == command::TOGGLE_BUSES)
 		info.setTicked(context.project.shows_buses);
@@ -402,6 +419,15 @@ void MainWindow::toggle_plugin_chain()
 void MainWindow::show_plugin_chain()
 {
 	main_view.set_plugin_chain_visible(true);
+	command_manager.commandStatusChanged();
+}
+
+void MainWindow::set_drum_rack_visible(bool visible)
+{
+	if (visible)
+		context.selection.clear_chain();
+
+	main_view.set_drum_rack_visible(visible);
 	command_manager.commandStatusChanged();
 }
 

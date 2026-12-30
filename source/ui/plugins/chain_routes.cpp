@@ -1,5 +1,6 @@
 #include "ui/plugins/chain_routes.h"
 
+#include "core/media/project_folders.h"
 #include "core/project/routing.h"
 #include "ui/tracks/input_choices.h"
 
@@ -48,7 +49,13 @@ std::vector<RouteEntry> routes_into(const Project& project, const Track& track)
 {
 	std::vector<RouteEntry> entries;
 
-	if (track.id != MASTER_TRACK && !project.is_bus(track.id)) {
+	if (project.find_rack_of(track.id) != nullptr) {
+		RouteEntry sample;
+		sample.text = media_display_name(track.sample.file);
+		return {sample};
+	}
+
+	if (project.is_audio_track(track.id)) {
 		RouteEntry input;
 		input.can_choose = true;
 		input.text = describe_input(track.input, track.channels) + juce::String::fromUTF8(" \xc2\xb7 ") + describe_channels(track.channels);
@@ -61,7 +68,7 @@ std::vector<RouteEntry> routes_into(const Project& project, const Track& track)
 
 		if (source->output == track.id) {
 			auto entry = entry_for(*source, track, *source);
-			entry.can_disconnect = track.id != MASTER_TRACK;
+			entry.can_disconnect = project.is_bus(track.id);
 			entries.push_back(entry);
 		}
 
@@ -83,7 +90,7 @@ std::vector<RouteEntry> routes_out_of(const Project& project, const Track& track
 
 	const auto& output = *project.find_track(track.output);
 	auto entry = entry_for(track, output, output);
-	entry.can_choose = true;
+	entry.can_choose = project.find_rack_of(track.id) == nullptr;
 	std::vector<RouteEntry> entries{entry};
 
 	for (const auto& send : track.sends) {

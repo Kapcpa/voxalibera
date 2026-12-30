@@ -1,4 +1,5 @@
 #include "core/audio/drum_events.h"
+#include "core/drum_rack/drum_rack_editor.h"
 #include "core/editors.h"
 #include "core/project/project_file.h"
 #include "core/project/routing.h"
@@ -42,12 +43,14 @@ namespace
 			return track;
 		}
 
-		const Track& drums() const { return *project.find_track(rack); }
+		const Track& drum_track() const { return *project.find_track(rack); }
 
 		Project project;
 		EditHistory edits{project};
 		Selection selection;
 		TrackEditor tracks{project, edits, selection};
+		ClipEditor clips{project, edits, selection};
+		DrumRackEditor drums{project, edits, tracks};
 		TrackId rack;
 		TrackId kick;
 		TrackId hat;
@@ -71,13 +74,13 @@ TEST_CASE("a drum rack survives writing and reading back")
 	CHECK(rack.kind == TrackKind::drum_rack);
 	REQUIRE(rack.sounds.size() == 2);
 	CHECK(rack.sounds[1].name == "Hat");
-	CHECK(rack.sounds[1].sample == beat.drums().sounds[1].sample);
+	CHECK(rack.sounds[1].sample == beat.drum_track().sounds[1].sample);
 	CHECK(rack.sounds[1].output == rack.id);
-	CHECK(rack.sounds[1].sends == beat.drums().sounds[1].sends);
+	CHECK(rack.sounds[1].sends == beat.drum_track().sounds[1].sends);
 	REQUIRE(rack.patterns.size() == 1);
 	CHECK(rack.patterns[0].name == "A");
 	CHECK(rack.patterns[0].length == 4 * TICKS_PER_BEAT);
-	CHECK(rack.patterns[0].notes == beat.drums().patterns[0].notes);
+	CHECK(rack.patterns[0].notes == beat.drum_track().patterns[0].notes);
 	REQUIRE(rack.pattern_clips.size() == 1);
 	CHECK(rack.pattern_clips[0].pattern == beat.verse);
 	CHECK(rack.pattern_clips[0].start == 3840);
@@ -93,17 +96,17 @@ TEST_CASE("sounds and patterns can be removed and come back with undo")
 
 	beat.selection.select_only(beat.kick);
 	beat.tracks.remove_selected();
-	REQUIRE(beat.drums().sounds.size() == 1);
-	CHECK(beat.drums().sounds[0].id == beat.hat);
+	REQUIRE(beat.drum_track().sounds.size() == 1);
+	CHECK(beat.drum_track().sounds[0].id == beat.hat);
 	beat.edits.undo();
-	REQUIRE(beat.drums().sounds.size() == 2);
-	CHECK(beat.drums().sounds[0].id == beat.kick);
+	REQUIRE(beat.drum_track().sounds.size() == 2);
+	CHECK(beat.drum_track().sounds[0].id == beat.kick);
 
 	beat.edits.begin("Remove").remove_pattern(beat.verse);
-	CHECK(beat.drums().patterns.empty());
-	CHECK(beat.drums().pattern_clips.empty());
+	CHECK(beat.drum_track().patterns.empty());
+	CHECK(beat.drum_track().pattern_clips.empty());
 	beat.edits.undo();
-	CHECK(beat.drums().patterns.size() == 1);
+	CHECK(beat.drum_track().patterns.size() == 1);
 	CHECK(beat.project.find_pattern_clip(beat.clip) != nullptr);
 
 	beat.edits.begin("Remove").remove_track(beat.rack);
@@ -214,7 +217,7 @@ TEST_CASE("swing moves only every second sixteenth")
 TEST_CASE("a pattern repeats along its clip, from the clip's offset")
 {
 	Beat beat;
-	const auto& rack = beat.drums();
+	const auto& rack = beat.drum_track();
 	const auto events = drum_events(rack, rack.sounds[0], {}, RATE, RATE);
 	const auto first_bar = 16 * STEP_SAMPLES;
 
@@ -285,4 +288,77 @@ TEST_CASE("solo on a sound or on its rack is heard through the rack")
 	beat.edits.undo();
 	beat.tracks.toggle(beat.rack, &Track::solo, "Solo");
 	CHECK(SoloRouting(beat.project).is_heard(beat.hat, beat.rack));
+}
+
+TEST_CASE("a new rack starts with pattern A on the timeline and goes away with one undo")
+{
+	Beat beat;
+	const auto id = beat.drums.add_rack("", 5 * TICKS_PER_BEAT);
+	const auto& rack = *beat.project.find_track(id);
+
+	CHECK(rack.kind == TrackKind::drum_rack);
+	CHECK(rack.name == "Drums 2");
+	REQUIRE(rack.patterns.size() == 1);
+	CHECK(rack.patterns[0].name == "A");
+	REQUIRE(rack.pattern_clips.size() == 1);
+	CHECK(rack.pattern_clips[0].pattern == rack.patterns[0].id);
+	CHECK(rack.pattern_clips[0].start == 4 * TICKS_PER_BEAT);
+
+	beat.edits.undo();
+	CHECK(beat.project.find_track(id) == nullptr);
+}
+
+TEST_CASE("new sounds get their own notes")
+{
+	Beat beat;
+	auto edit = beat.edits.begin("Add Sounds");
+	const auto first = beat.drums.add_sound(edit, beat.rack, "Snare", "audio/snare.wav");
+	const auto second = beat.drums.add_sound(edit, beat.rack, "Clap", "audio/clap.wav");
+	edit.commit();
+
+	CHECK(beat.project.find_track(first)->sample.pitch == 37);
+	CHECK(beat.project.find_track(second)->sample.pitch == 38);
+	CHECK(beat.project.find_track(second)->output == beat.rack);
+}
+
+TEST_CASE("racks and sounds can't be armed, moved to a bus or given audio clips")
+{
+	Beat beat;
+	const auto guitar = beat.tracks.add({"Guitar", TrackChannels::mono, {}});
+	const auto clip = beat.edits.begin("Add").add_clip(guitar, {{}, "audio/guitar.wav", 0, 0, 1000, 1000});
+
+	beat.selection.tracks = {beat.rack, beat.kick, guitar};
+	beat.tracks.toggle_selected(&Track::armed, "Arm Track");
+	CHECK_FALSE(beat.project.find_track(beat.rack)->armed);
+	CHECK_FALSE(beat.project.find_track(beat.kick)->armed);
+	CHECK(beat.project.find_track(guitar)->armed);
+
+	beat.tracks.set_output({beat.kick}, MASTER_TRACK);
+	beat.tracks.set_output_to_new_bus({beat.kick});
+	CHECK(beat.project.find_track(beat.kick)->output == beat.rack);
+	CHECK(beat.project.buses.empty());
+
+	beat.selection.select_only(clip);
+	const auto towards_rack = beat.project.index_of(beat.rack) - beat.project.index_of(guitar);
+	CHECK(beat.clips.limit_move({100, towards_rack}).track_offset == 0);
+}
+
+TEST_CASE("a sound can be auditioned while the transport is stopped")
+{
+	auto snapshot = snapshot_of(voices_of_constant(1000), {});
+	snapshot.tracks[0].sound = 7;
+	snapshot.tracks[0].audition = {0, true};
+
+	MixRenderer renderer;
+	std::vector<float> left(500), right(500);
+	float* outputs[]{left.data(), right.data()};
+	renderer.auditions.push(3);
+	renderer.render(snapshot, {}, outputs, 2, 500, {.playing = false});
+	CHECK(near(left[250], 0.0f));
+
+	renderer.auditions.push(7);
+	renderer.render(snapshot, {}, outputs, 2, 500, {.playing = false});
+	CHECK(near(left[250], 1.0f));
+	renderer.render(snapshot, {}, outputs, 2, 500, {.playing = false});
+	CHECK(near(left[250], 1.0f));
 }

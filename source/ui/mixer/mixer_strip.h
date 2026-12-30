@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/mixer/fold_button.h"
 #include "ui/parts/meter_view.h"
 #include "ui/parts/plugins_button.h"
 
@@ -30,6 +31,7 @@ public:
 
 private:
 	void show_menu();
+	bool is_sound() const { return context.project.find_rack_of(id) != nullptr; }
 	void follow_automation();
 	void show_pan(float position);
 	void set_volume(float volume_db);
@@ -52,4 +54,5 @@ private:
 	juce::TextButton mute_button{"M"};
 	juce::TextButton solo_button{"S"};
 	PluginsButton plugins_button;
+	FoldButton sounds_button;
 };

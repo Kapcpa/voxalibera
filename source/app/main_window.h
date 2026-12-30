@@ -61,6 +61,7 @@ private:
 	void toggle_mixer();
 	void toggle_plugin_chain();
 	void show_plugin_chain();
+	void set_drum_rack_visible(bool visible);
 	void show_plugins_of(TrackId track);
 	void show_settings(int page);
 	void show_about();

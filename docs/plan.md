@@ -112,7 +112,7 @@ Drums from your own samples. FL's grid of steps, worked like a drum machine: the
 - Drum rack view, a bottom panel: the patterns, their length and swing, a row of steps per sound, and knobs of the selected sound. Click a step to switch it, drag sideways to paint, drag up or down for velocity; with steps selected (Shift+click) the knobs change only them. Loop puts the loop range around the selected clip.
 - In the tracks area the rack is one track. Automation of its sounds is in the rack's lanes, not among the buses.
 
-Later: step probability, rolls, a length per sound, recording from pads.
+Later: step probability, rolls, a length per sound, recording from pads, one built-in kit in the style of the analog drum machines (only if it sounds right).
 
 ### 6. MIDI
 

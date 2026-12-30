@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/drum_rack/drum_rack_view.h"
 #include "ui/mixer/mixer_view.h"
 #include "ui/plugins/plugin_chain_view.h"
 #include "ui/tracks/track_area_view.h"
@@ -23,6 +24,9 @@ public:
 	bool is_plugin_chain_visible() const { return plugin_chain.isVisible(); }
 	void set_plugin_chain_visible(bool visible);
 
+	bool is_drum_rack_visible() const { return drum_rack.isVisible(); }
+	void set_drum_rack_visible(bool visible);
+
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 
@@ -34,6 +38,7 @@ private:
 public:
 	TrackAreaView track_area;
 	PluginChainView plugin_chain;
+	DrumRackView drum_rack;
 
 private:
 	MixerView mixer;

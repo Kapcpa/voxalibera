@@ -64,6 +64,12 @@ int Project::index_of(TrackId id) const
 	return NOT_FOUND;
 }
 
+bool Project::is_audio_track(TrackId id) const
+{
+	const auto index = index_of(id);
+	return index != NOT_FOUND && tracks[(size_t) index].kind == TrackKind::audio;
+}
+
 bool Project::is_bus(TrackId id) const
 {
 	return std::ranges::find(buses, id, &Track::id) != buses.end();

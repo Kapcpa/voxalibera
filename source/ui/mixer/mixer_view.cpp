@@ -2,6 +2,8 @@
 
 #include "ui/theme.h"
 
+#include <algorithm>
+
 namespace
 {
 	constexpr int BUS_GAP = 8;
@@ -38,8 +40,13 @@ std::vector<const Track*> MixerView::shown_tracks() const
 {
 	std::vector<const Track*> shown;
 
-	for (const auto& track : context.project.tracks)
+	for (const auto& track : context.project.tracks) {
 		shown.push_back(&track);
+
+		if (track.shows_sounds)
+			for (const auto& sound : track.sounds)
+				shown.push_back(&sound);
+	}
 
 	for (const auto& bus : context.project.buses)
 		shown.push_back(&bus);
@@ -64,9 +71,10 @@ void MixerView::update()
 
 void MixerView::sync_strips()
 {
-	std::erase_if(strips, [&](const auto& entry) { return context.project.find_track(entry.first) == nullptr; });
+	const auto shown_strips = shown_tracks();
+	std::erase_if(strips, [&](const auto& entry) { return std::ranges::find(shown_strips, entry.first, &Track::id) == shown_strips.end(); });
 
-	for (const auto* shown : shown_tracks()) {
+	for (const auto* shown : shown_strips) {
 		const auto& track = *shown;
 		auto& strip = strips[track.id];
 
@@ -86,7 +94,7 @@ void MixerView::sync_strips()
 void MixerView::layout_strips()
 {
 	const auto shown = shown_tracks();
-	const auto track_count = context.project.tracks.size();
+	const auto track_count = shown.size() - context.project.buses.size();
 	const auto left_of = [&](size_t position) { return (int) position * MixerStrip::WIDTH + (position >= track_count ? BUS_GAP : 0); };
 	strip_row.setSize(left_of(shown.size()), viewport.getMaximumVisibleHeight());
 

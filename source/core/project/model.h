@@ -195,6 +195,7 @@ struct Track
 	bool solo = false;
 	bool plugins_bypassed = false;
 	bool expanded = false;
+	bool shows_sounds = true;
 	float volume_db = 0.0f;
 	float pan = 0.0f;
 	std::vector<Clip> clips;
@@ -232,6 +233,7 @@ struct Project
 	const Track* find_track(TrackId id) const;
 	int index_of(TrackId id) const;
 	bool is_bus(TrackId id) const;
+	bool is_audio_track(TrackId id) const;
 	Clip* find_clip(ClipId id);
 	const Clip* find_clip(ClipId id) const;
 	Track* find_track_of(ClipId id);

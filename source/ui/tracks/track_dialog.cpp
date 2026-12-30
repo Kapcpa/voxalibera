@@ -8,7 +8,9 @@
 namespace
 {
 	constexpr int WIDTH = 480;
-	constexpr int HEIGHT = 200;
+	constexpr int HEIGHT = 236;
+	constexpr int AUDIO_ID = 1;
+	constexpr int DRUM_RACK_ID = 2;
 	constexpr int MONO_ID = 1;
 	constexpr int STEREO_ID = 2;
 	constexpr auto CREATE_TEXT = "Create";
@@ -19,10 +21,16 @@ TrackDialog::TrackDialog(AppContext& context) : context(context)
 {
 	rows[0].label.setText("Name", juce::dontSendNotification);
 	rows[0].field = &name;
-	rows[1].label.setText("Channels", juce::dontSendNotification);
-	rows[1].field = &channels;
-	rows[2].label.setText("Input", juce::dontSendNotification);
-	rows[2].field = &input;
+	rows[1].label.setText("Type", juce::dontSendNotification);
+	rows[1].field = &type;
+	rows[2].label.setText("Channels", juce::dontSendNotification);
+	rows[2].field = &channels;
+	rows[3].label.setText("Input", juce::dontSendNotification);
+	rows[3].field = &input;
+
+	type.addItem("Audio", AUDIO_ID);
+	type.addItem("Drum Rack", DRUM_RACK_ID);
+	type.onChange = [this] { show_type(); };
 
 	channels.addItem("Mono", MONO_ID);
 	channels.addItem("Stereo", STEREO_ID);
@@ -47,7 +55,10 @@ void TrackDialog::prepare_new()
 {
 	editing = {};
 	confirm_button.setButtonText(CREATE_TEXT);
+	type.setSelectedId(AUDIO_ID, juce::dontSendNotification);
+	type.setEnabled(true);
 	show(context.tracks.next_default_name(), TrackChannels::mono, TrackInput{});
+	show_type();
 }
 
 void TrackDialog::prepare_edit(TrackId id)
@@ -59,7 +70,32 @@ void TrackDialog::prepare_edit(TrackId id)
 
 	editing = id;
 	confirm_button.setButtonText(APPLY_TEXT);
+	type.setSelectedId(AUDIO_ID, juce::dontSendNotification);
+	type.setEnabled(false);
 	show(track->name, track->channels, track->input);
+	show_type();
+}
+
+bool TrackDialog::is_rack_chosen() const
+{
+	return type.getSelectedId() == DRUM_RACK_ID;
+}
+
+void TrackDialog::show_type()
+{
+	const auto audio_name = context.tracks.next_default_name();
+	const auto rack_name = context.drums.next_default_name();
+	channels.setEnabled(!is_rack_chosen());
+	input.setEnabled(!is_rack_chosen());
+
+	if (!editing.is_valid() && name.getText() == (is_rack_chosen() ? audio_name : rack_name))
+		name.setText(is_rack_chosen() ? rack_name : audio_name, juce::dontSendNotification);
+}
+
+std::int64_t TrackDialog::playhead_tick() const
+{
+	const auto rate = context.engine.sample_rate.load();
+	return rate > 0.0 ? samples_to_ticks(context.engine.transport.position(), context.project.tempo, rate) : 0;
 }
 
 void TrackDialog::show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input)
@@ -100,10 +136,14 @@ void TrackDialog::confirm()
 {
 	const TrackSettings settings{name.getText().trim(), chosen_channels(), chosen_input()};
 
-	if (editing.is_valid())
+	if (editing.is_valid()) {
 		context.tracks.change_settings(editing, settings);
-	else
+	} else if (is_rack_chosen()) {
+		context.drums.add_rack(settings.name, playhead_tick());
+		on_rack_added();
+	} else {
 		context.tracks.add(settings);
+	}
 
 	on_finished();
 }

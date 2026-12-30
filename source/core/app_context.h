@@ -6,6 +6,7 @@
 #include "core/audio/recorder.h"
 #include "core/automation_editor.h"
 #include "core/clipboard.h"
+#include "core/drum_rack/drum_rack_editor.h"
 #include "core/editors.h"
 #include "core/log.h"
 #include "core/media/peaks.h"
@@ -29,6 +30,7 @@ struct AppContext
 	void load_ahead_of(std::int64_t sample);
 	void toggle_playback();
 	void toggle_recording();
+	void audition(TrackId sound);
 	void delete_selection();
 	void remove_selected_plugin();
 	void return_to_start();
@@ -64,6 +66,7 @@ struct AppContext
 	Selection selection;
 	Clipboard clipboard;
 	TrackEditor tracks{project, edits, selection};
+	DrumRackEditor drums{project, edits, tracks};
 	ClipEditor clips{project, edits, selection};
 	AutomationEditor automation{project, edits};
 	PeakStore peaks;

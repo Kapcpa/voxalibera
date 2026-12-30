@@ -53,6 +53,8 @@ struct TrackPlayback
 	std::vector<ClipPlayback> clips;
 	std::vector<DrumEvent> drum_events;
 	std::shared_ptr<DrumVoices> drum_voices;
+	DrumEvent audition;
+	int sound = 0;
 	std::shared_ptr<PluginChain> plugins;
 	int latency_after = 0;
 	std::vector<RoutePlayback> routes{RoutePlayback{}};

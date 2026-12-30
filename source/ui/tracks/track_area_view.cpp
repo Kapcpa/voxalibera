@@ -91,7 +91,7 @@ void TrackAreaView::show_automation(TrackId id)
 {
 	const auto* track = context.project.find_track(id);
 
-	if (track == nullptr)
+	if (track == nullptr || context.project.find_rack_of(id) != nullptr)
 		return;
 
 	if (!context.project.shows_buses && (id == MASTER_TRACK || context.project.is_bus(id)))

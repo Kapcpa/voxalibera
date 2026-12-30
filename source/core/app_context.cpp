@@ -103,6 +103,12 @@ void AppContext::toggle_recording()
 	recorder.start();
 }
 
+void AppContext::audition(TrackId sound)
+{
+	if (engine.running.load())
+		engine.mixer.auditions.push(sound.value);
+}
+
 void AppContext::delete_selection()
 {
 	if (selection.plugin.is_valid()) {

@@ -32,6 +32,7 @@ public:
 private:
 	bool is_master() const { return id == MASTER_TRACK; }
 	bool is_track() const;
+	bool is_audio_track() const { return context.project.is_audio_track(id); }
 	juce::String describe_details(const Track& track) const;
 	void set_volume(float volume_db);
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
