@@ -118,8 +118,12 @@ std::vector<Track*> Project::chain_owners()
 {
 	std::vector<Track*> owners;
 
-	for (auto& track : tracks)
+	for (auto& track : tracks) {
 		owners.push_back(&track);
+
+		for (auto& sound : track.sounds)
+			owners.push_back(&sound);
+	}
 
 	for (auto& bus : buses)
 		owners.push_back(&bus);
@@ -132,8 +136,12 @@ std::vector<const Track*> Project::chain_owners() const
 {
 	std::vector<const Track*> owners;
 
-	for (const auto& track : tracks)
+	for (const auto& track : tracks) {
 		owners.push_back(&track);
+
+		for (const auto& sound : track.sounds)
+			owners.push_back(&sound);
+	}
 
 	for (const auto& bus : buses)
 		owners.push_back(&bus);
@@ -172,6 +180,64 @@ Track* Project::find_track_of(PluginId id)
 	return nullptr;
 }
 
+const Track* Project::find_rack_of(TrackId sound) const
+{
+	for (const auto& track : tracks)
+		if (std::ranges::find(track.sounds, sound, &Track::id) != track.sounds.end())
+			return &track;
+
+	return nullptr;
+}
+
+const Track* Project::find_track_of(PatternId id) const
+{
+	for (const auto& track : tracks)
+		if (std::ranges::find(track.patterns, id, &Pattern::id) != track.patterns.end())
+			return &track;
+
+	return nullptr;
+}
+
+Pattern* Project::find_pattern(PatternId id)
+{
+	for (auto& track : tracks)
+		for (auto& pattern : track.patterns)
+			if (pattern.id == id)
+				return &pattern;
+
+	return nullptr;
+}
+
+PatternClip* Project::find_pattern_clip(ClipId id)
+{
+	for (auto& track : tracks)
+		for (auto& clip : track.pattern_clips)
+			if (clip.id == id)
+				return &clip;
+
+	return nullptr;
+}
+
+const Pattern* Project::find_pattern(PatternId id) const
+{
+	for (const auto& track : tracks)
+		for (const auto& pattern : track.patterns)
+			if (pattern.id == id)
+				return &pattern;
+
+	return nullptr;
+}
+
+const PatternClip* Project::find_pattern_clip(ClipId id) const
+{
+	for (const auto& track : tracks)
+		for (const auto& clip : track.pattern_clips)
+			if (clip.id == id)
+				return &clip;
+
+	return nullptr;
+}
+
 ClipId Project::allocate_clip_id()
 {
 	return ClipId{next_id++};
@@ -180,6 +246,11 @@ ClipId Project::allocate_clip_id()
 PluginId Project::allocate_plugin_id()
 {
 	return PluginId{next_id++};
+}
+
+PatternId Project::allocate_pattern_id()
+{
+	return PatternId{next_id++};
 }
 
 double timeline_rate(const Project& project, double device_rate)
@@ -196,4 +267,16 @@ std::int64_t project_end(const Project& project)
 			end = std::max(end, clip.end());
 
 	return end;
+}
+
+juce::StringArray sample_files(const Project& project)
+{
+	juce::StringArray files;
+
+	for (const auto& track : project.tracks)
+		for (const auto& sound : track.sounds)
+			if (sound.sample.file.isNotEmpty())
+				files.addIfNotAlreadyThere(sound.sample.file);
+
+	return files;
 }

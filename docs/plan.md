@@ -4,7 +4,7 @@ Rough development plan. Each milestone ends with something usable, so the app is
 
 ## Where we are
 
-Milestones 1 to 3 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, and exporting the mix to WAV. Next is milestone 4 (Mix).
+Milestones 1 to 4 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, exporting the mix to WAV, buses, groups and sends, automation, and our own reverb, delay, compressor, limiter and EQs. Next is milestone 5 (Beats).
 
 ## Architecture to settle before milestone 1
 
@@ -103,15 +103,16 @@ Everything needed to finish a mix of recorded tracks without leaving the app.
 
 ### 5. Beats
 
-Drums from your own samples, clicked in like FL's step sequencer.
+Drums from your own samples. FL's grid of steps, worked like a drum machine: the pattern loops and every change is heard right away. Nothing is recorded, clicking a step or turning a knob is an ordinary edit.
 
-- Note clips in the model: notes with position, length, pitch and velocity. Every editor and instrument works on these, so a piano roll later is just another view.
-- Drum rack track: a third kind of track next to audio and MIDI. In the mixer it is the group bus of its sounds.
-- Each sound is a sample with tuning, played by one note number. Adding one adds its own mixer strip (volume, pan, effects, sends) right after the rack's; the strips fold away.
+- Drum rack track: a second kind of track next to audio. In the mixer it is the group bus of its sounds.
+- Each sound is a sample with tuning, decay and a choke group (a closed hat cuts the open one), played by one note number. It has its own mixer strip (volume, pan, effects, sends) right after the rack's; the strips fold away.
+- Patterns are named A, B, C... and belong to the rack. A clip on the timeline says which one plays, so changing A changes it everywhere; a copy of A becomes a new pattern. A new rack starts with a clip of A.
+- Patterns hold notes in ticks: position, length, pitch, velocity, and changes to tune, pan and decay for one hit. A piano roll later is another view of the same notes.
+- Drum rack view, a bottom panel: the patterns, their length and swing, a row of steps per sound, and knobs of the selected sound. Click a step to switch it, drag sideways to paint, drag up or down for velocity; with steps selected (Shift+click) the knobs change only them. Loop puts the loop range around the selected clip.
 - In the tracks area the rack is one track. Automation of its sounds is in the rack's lanes, not among the buses.
-- Drum rack view: a bottom panel like the plugin chain, with the sounds and the step sequencer.
-- Step sequencer for pattern clips: rows are the rack's sounds with their sample names, click a step to add a hit, velocity per step, swing.
-- Pattern clips sit on the timeline like audio clips, so copy, duplicate and loop work the same.
+
+Later: step probability, rolls, a length per sound, recording from pads.
 
 ### 6. MIDI
 
@@ -149,5 +150,5 @@ Self-contained and not urgent, each fits one pull request. Say in an issue which
 - **Export to FLAC and MP3** next to WAV (`core/audio/mix_export`).
 - **Markers:** named positions on the ruler, saved under `markers` in the project file ([projects.md](projects.md)).
 - **Themes:** all colours are in `ui/theme.h`; make them switchable and add a light theme or two.
-- **Our own effects:** parametric EQ, modulation (chorus, flanger, phaser), pitch shifter. Building blocks are in `engine/dsp/`, existing effects in `engine/plugins/builtin/`.
+- **Our own effects:** modulation (chorus, flanger, phaser), pitch shifter. Building blocks are in `engine/dsp/`, existing effects in `engine/plugins/builtin/`.
 - **AUR package:** a PKGBUILD that builds a tagged release.

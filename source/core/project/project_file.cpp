@@ -1,5 +1,7 @@
 #include "core/project/project_file.h"
 
+#include "core/project/drum_rack_json.h"
+#include "core/project/project_json.h"
 #include "core/project/routing.h"
 
 #include <algorithm>
@@ -9,21 +11,12 @@
 
 namespace
 {
-	using Object = juce::DynamicObject::Ptr;
+	using namespace project_json;
 
 	constexpr auto MONO = "mono";
 	constexpr auto STEREO = "stereo";
-
-	juce::var read(const juce::var& object, const char* key, const juce::var& fallback)
-	{
-		const auto* dynamic = object.getDynamicObject();
-		return dynamic != nullptr && dynamic->hasProperty(key) ? dynamic->getProperty(key) : fallback;
-	}
-
-	std::int64_t read_samples(const juce::var& object, const char* key)
-	{
-		return (std::int64_t) (juce::int64) read(object, key, 0);
-	}
+	constexpr auto AUDIO = "audio";
+	constexpr auto DRUM_RACK = "drum-rack";
 
 	juce::String colour_text(std::uint32_t argb)
 	{
@@ -173,6 +166,15 @@ namespace
 					track.automation_lanes.push_back(*address);
 	}
 
+	juce::var write_track(const Track& track);
+
+	juce::var write_sound(const Track& sound)
+	{
+		auto json = write_track(sound);
+		json.getDynamicObject()->setProperty("sample", write_sample(sound.sample));
+		return json;
+	}
+
 	juce::var write_track(const Track& track)
 	{
 		juce::Array<juce::var> sends;
@@ -192,6 +194,7 @@ namespace
 
 		Object object = new juce::DynamicObject();
 		object->setProperty("id", track.id.value);
+		object->setProperty("kind", track.kind == TrackKind::drum_rack ? DRUM_RACK : AUDIO);
 		object->setProperty("name", track.name);
 		object->setProperty("colour", colour_text(track.colour));
 		object->setProperty("channels", track.channels == TrackChannels::stereo ? STEREO : MONO);
@@ -210,6 +213,13 @@ namespace
 		object->setProperty("sends", sends);
 		object->setProperty("clips", clips);
 		object->setProperty("plugins", plugins);
+
+		if (track.kind == TrackKind::drum_rack) {
+			object->setProperty("sounds", write_list(track.sounds, write_sound));
+			object->setProperty("patterns", write_list(track.patterns, write_pattern));
+			object->setProperty("pattern-clips", write_list(track.pattern_clips, write_pattern_clip));
+		}
+
 		return object.get();
 	}
 
@@ -320,6 +330,26 @@ namespace
 		return bus;
 	}
 
+	Track read_sound(const juce::var& json)
+	{
+		auto sound = read_bus(json);
+		sound.sample = read_sample(read(json, "sample", juce::var()));
+		return sound;
+	}
+
+	Track read_main_track(const juce::var& json)
+	{
+		if (read(json, "kind", AUDIO).toString() != DRUM_RACK)
+			return read_track(json);
+
+		auto rack = read_bus(json);
+		rack.kind = TrackKind::drum_rack;
+		rack.sounds = read_list(json, "sounds", read_sound);
+		rack.patterns = read_list(json, "patterns", read_pattern);
+		rack.pattern_clips = read_list(json, "pattern-clips", read_pattern_clip);
+		return rack;
+	}
+
 	bool is_usable(const Clip& clip)
 	{
 		return clip.id.is_valid() && clip.file.isNotEmpty() && clip.length > 0 && clip.start >= 0 && clip.source_offset >= 0;
@@ -346,6 +376,31 @@ namespace
 
 		std::erase_if(project.tracks, has_bad_id);
 		std::erase_if(project.buses, has_bad_id);
+
+		for (auto& track : project.tracks) {
+			std::erase_if(track.sounds, has_bad_id);
+
+			for (auto& sound : track.sounds)
+				sound.output = track.id;
+
+			std::erase_if(track.patterns, [&](const Pattern& pattern) {
+				if (pattern.length > 0 && claim(pattern.id.value))
+					return false;
+
+				problems.add("Skipped a broken pattern on track \"" + track.name + "\"");
+				return true;
+			});
+
+			std::erase_if(track.pattern_clips, [&](const PatternClip& clip) {
+				const auto has_pattern = std::ranges::find(track.patterns, clip.pattern, &Pattern::id) != track.patterns.end();
+
+				if (has_pattern && clip.start >= 0 && clip.offset >= 0 && clip.length > 0 && claim(clip.id.value))
+					return false;
+
+				problems.add("Skipped a broken pattern clip on track \"" + track.name + "\"");
+				return true;
+			});
+		}
 
 		for (auto* owner : project.chain_owners()) {
 			auto& track = *owner;
@@ -508,7 +563,7 @@ std::optional<LoadedProject> read_project(const juce::String& text)
 
 	if (const auto* tracks = read(json, "tracks", juce::var()).getArray())
 		for (const auto& track : *tracks)
-			project.tracks.push_back(read_track(track));
+			project.tracks.push_back(read_main_track(track));
 
 	if (const auto* buses = read(json, "buses", juce::var()).getArray())
 		for (const auto& bus : *buses)

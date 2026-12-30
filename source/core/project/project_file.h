@@ -6,7 +6,7 @@
 
 #include <optional>
 
-constexpr int PROJECT_FORMAT = 1;
+constexpr int PROJECT_FORMAT = 2;
 constexpr auto PROJECT_EXTENSION = ".vxl";
 
 struct LoadedProject
