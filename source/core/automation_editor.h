@@ -18,7 +18,7 @@ public:
 
 	void add_lane(TrackId track, const ParameterAddress& address);
 	void change_lane(TrackId track, const ParameterAddress& from, const ParameterAddress& to);
-	void hide_lane(TrackId track, const ParameterAddress& address);
+	void remove_lane(TrackId track, const ParameterAddress& address);
 
 private:
 	Project& project;

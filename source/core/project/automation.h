@@ -8,6 +8,7 @@ void store_automation(Project& project, const ParameterAddress& address, const A
 
 bool belongs_to(const ParameterAddress& address, const Track& track);
 std::vector<ParameterAddress> automated_parameters(const Track& track);
+std::vector<ParameterAddress> all_automation_lanes(const Track& track);
 std::vector<ParameterAddress> shown_automation(const Track& track);
 
 float position_of_value(ParameterAddress::Kind kind, float value);

@@ -45,6 +45,7 @@ namespace
 		{"Automation lanes",
 		 {
 			 {"Chevron in track header", "Show or hide the lanes"},
+			 {"Right-click a mixer strip", "Show its lanes"},
 			 {"Click", "Add a point"},
 			 {"Drag a point", "Move it, snapped to the grid"},
 			 {"Shift+Drag a line", "Bend it"},

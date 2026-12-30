@@ -24,6 +24,8 @@ MainView::MainView(AppContext& context) : transport_bar(context), track_area(con
 			on_show_plugins(id);
 	};
 
+	mixer.on_show_automation = [this](TrackId id) { track_area.show_automation(id); };
+
 	setSize(WIDTH, HEIGHT);
 }
 

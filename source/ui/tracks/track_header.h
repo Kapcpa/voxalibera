@@ -30,10 +30,13 @@ public:
 	std::function<void(TrackId, int)> on_reorder_drop;
 
 private:
+	bool is_master() const { return id == MASTER_TRACK; }
+	bool is_track() const;
+	juce::String describe_details(const Track& track) const;
+	void set_volume(float volume_db);
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
 	void choose_colour();
 	juce::Rectangle<int> expander_area() const;
-	void paint_expander(juce::Graphics& graphics);
 
 	AppContext& context;
 	TrackId id;

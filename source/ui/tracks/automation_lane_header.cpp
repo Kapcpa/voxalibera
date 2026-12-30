@@ -12,7 +12,7 @@ namespace
 	constexpr int GAP = 3;
 	constexpr float VALUE_FONT_SIZE = 12.0f;
 	constexpr float STRIP_ALPHA = 0.5f;
-	constexpr auto HIDE_TEXT = "\xc3\x97";
+	constexpr auto REMOVE_TEXT = "\xc3\x97";
 }
 
 AutomationLaneHeader::AutomationLaneHeader(AppContext& context, TrackId track, const ParameterAddress& address) : context(context), track(track), address(address)
@@ -22,16 +22,16 @@ AutomationLaneHeader::AutomationLaneHeader(AppContext& context, TrackId track, c
 		show_automation_menu(this->context, this->track, parameter_button, [&automation = this->context.automation, id = this->track, from = this->address](const ParameterAddress& to) { automation.change_lane(id, from, to); });
 	};
 
-	hide_button.setButtonText(juce::CharPointer_UTF8(HIDE_TEXT));
-	hide_button.setTooltip("Hide this lane, its automation keeps playing");
-	hide_button.onClick = [this] { this->context.automation.hide_lane(this->track, this->address); };
+	remove_button.setButtonText(juce::CharPointer_UTF8(REMOVE_TEXT));
+	remove_button.setTooltip("Delete this automation");
+	remove_button.onClick = [this] { this->context.automation.remove_lane(this->track, this->address); };
 
 	value.setFont(juce::FontOptions(VALUE_FONT_SIZE));
 	value.setColour(juce::Label::textColourId, theme::DIM_TEXT.brighter(0.5f));
 	value.setInterceptsMouseClicks(false, false);
 	addAndMakeVisible(value);
 
-	for (auto* button : {&parameter_button, &hide_button}) {
+	for (auto* button : {&parameter_button, &remove_button}) {
 		button->setWantsKeyboardFocus(false);
 		addAndMakeVisible(button);
 	}
@@ -69,7 +69,7 @@ void AutomationLaneHeader::resized()
 	auto area = getLocalBounds().withTrimmedLeft(INDENT).reduced(PADDING, PADDING);
 	auto top = area.removeFromTop(ROW_HEIGHT);
 
-	hide_button.setBounds(top.removeFromRight(BUTTON_SIZE));
+	remove_button.setBounds(top.removeFromRight(BUTTON_SIZE));
 	top.removeFromRight(GAP);
 	parameter_button.setBounds(top);
 	area.removeFromTop(GAP);

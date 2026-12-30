@@ -188,6 +188,7 @@ struct Project
 	bool count_in = false;
 	LoopRange loop;
 	Grid grid;
+	bool shows_buses = false;
 	float master_volume_db = 0.0f;
 	std::vector<Track> tracks;
 	std::vector<Track> buses;

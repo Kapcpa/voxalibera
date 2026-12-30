@@ -9,14 +9,23 @@ namespace
 
 MixerView::MixerView(AppContext& context) : context(context), master(context, MASTER_TRACK)
 {
-	master.on_show_plugins = [this](TrackId id) {
-		if (on_show_plugins)
-			on_show_plugins(id);
-	};
+	connect(master);
 	viewport.setViewedComponent(&strip_row, false);
 	viewport.setScrollBarsShown(false, true);
 	addAndMakeVisible(master);
 	addAndMakeVisible(viewport);
+}
+
+void MixerView::connect(MixerStrip& strip)
+{
+	strip.on_show_plugins = [this](TrackId id) {
+		if (on_show_plugins)
+			on_show_plugins(id);
+	};
+	strip.on_show_automation = [this](TrackId id) {
+		if (on_show_automation)
+			on_show_automation(id);
+	};
 }
 
 LevelMeter* MixerView::meter_for(TrackId id)
@@ -63,10 +72,7 @@ void MixerView::sync_strips()
 
 		if (strip == nullptr) {
 			strip = std::make_unique<MixerStrip>(context, track.id);
-			strip->on_show_plugins = [this](TrackId id) {
-				if (on_show_plugins)
-					on_show_plugins(id);
-			};
+			connect(*strip);
 			strip_row.addAndMakeVisible(*strip);
 		}
 

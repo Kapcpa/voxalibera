@@ -31,6 +31,7 @@ namespace
 		{command::ADAPTIVE_GRID, "Adaptive Grid", "Edit", '5', CONTROL},
 		{command::TOGGLE_MIXER, "Mixer", "View", 'x', NO_MODIFIERS},
 		{command::TOGGLE_PLUGIN_CHAIN, "Plugin Chain", "View", 'v', NO_MODIFIERS},
+		{command::TOGGLE_BUSES, "Buses", "View", 'b', SHIFT},
 		{command::PLAY_STOP, "Play / Stop", "Transport", juce::KeyPress::spaceKey, NO_MODIFIERS},
 		{command::RETURN_TO_START, "Return to Start", "Transport", juce::KeyPress::returnKey, NO_MODIFIERS},
 		{command::RECORD, "Record", "Transport", 'r', CONTROL},

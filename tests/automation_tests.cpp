@@ -227,8 +227,33 @@ TEST_CASE("an expanded track shows the lanes picked for it, without those of a r
 	history.begin("Remove").remove_plugin(plugin);
 	CHECK(shown() == std::vector{pan});
 	history.undo();
-	editor.hide_lane(id, pan);
+	editor.remove_lane(id, pan);
 	CHECK(shown() == std::vector{drive});
+}
+
+TEST_CASE("removing a lane removes its automation, and a curve is never left without a lane")
+{
+	Project project;
+	EditHistory history(project);
+	AutomationEditor editor(project, history);
+	const auto id = history.begin("Add").add_track({}, 0);
+	const auto volume = ParameterAddress::volume_of(id);
+	const auto pan = ParameterAddress::pan_of(id);
+	const auto shown = [&] { return shown_automation(*project.find_track(id)); };
+
+	history.begin("Expand").set(id, &Track::expanded, true);
+	editor.add_point(volume, {0, -6.0f, 0.0f}, "point");
+	CHECK(shown() == std::vector{volume});
+	editor.change_lane(id, volume, pan);
+	CHECK(shown() == std::vector{volume, pan});
+
+	const auto curve = automation_of(project, volume);
+	editor.remove_lane(id, volume);
+	CHECK(shown() == std::vector{pan});
+	CHECK(automation_of(project, volume).is_empty());
+	history.undo();
+	CHECK(shown() == std::vector{volume, pan});
+	CHECK(automation_of(project, volume) == curve);
 }
 
 TEST_CASE("fader positions turn back into the same level")

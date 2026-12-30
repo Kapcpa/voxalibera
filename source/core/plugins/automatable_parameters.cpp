@@ -34,7 +34,10 @@ namespace
 
 std::vector<AutomatableParameter> track_parameters(const Project& project, const Track& track)
 {
-	std::vector<AutomatableParameter> parameters{{ParameterAddress::volume_of(track.id), "Volume"}, {ParameterAddress::pan_of(track.id), "Pan"}};
+	std::vector<AutomatableParameter> parameters{{ParameterAddress::volume_of(track.id), "Volume"}};
+
+	if (track.id != MASTER_TRACK)
+		parameters.push_back({ParameterAddress::pan_of(track.id), "Pan"});
 
 	for (const auto& send : track.sends)
 		if (const auto* bus = project.find_track(send.bus))
@@ -114,6 +117,9 @@ float chosen_position(const Project& project, const PluginPool& plugins, const P
 		const auto index = processor != nullptr ? processor->parameter_index(address.parameter) : PluginProcessor::NO_PARAMETER;
 		return index != PluginProcessor::NO_PARAMETER ? processor->chosen_position(index) : 0.0f;
 	}
+
+	if (address.track == MASTER_TRACK)
+		return position_of_value(address.kind, project.master_volume_db);
 
 	if (address.kind == ParameterAddress::Kind::send) {
 		const auto* send = find_send(project, address);

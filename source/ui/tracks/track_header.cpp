@@ -2,6 +2,7 @@
 
 #include "core/project/automation.h"
 #include "core/project/takes.h"
+#include "ui/parts/chevron.h"
 #include "ui/theme.h"
 #include "ui/tracks/timeline_layout.h"
 
@@ -18,18 +19,16 @@ namespace
 	constexpr int DETAILS_WIDTH = 82;
 	constexpr int EXPANDER_HEIGHT = 11;
 	constexpr int REORDER_THRESHOLD = 4;
-	constexpr float CHEVRON_HALF_WIDTH = 5.0f;
-	constexpr float CHEVRON_HALF_HEIGHT = 2.5f;
-	constexpr float CHEVRON_THICKNESS = 1.5f;
 	constexpr int KEEP_COMP_WIDTH = 78;
-	constexpr int VOLUME_TEXT_WIDTH = 46;
+	constexpr int VOLUME_TEXT_WIDTH = 54;
 	constexpr float NAME_FONT_SIZE = 14.0f;
 	constexpr float DETAILS_FONT_SIZE = 12.0f;
 	constexpr double MIN_VOLUME_DB = -60.0;
 	constexpr double MAX_VOLUME_DB = 6.0;
 	constexpr double VOLUME_STEP_DB = 0.1;
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
-
+	constexpr auto BUS_DETAILS = "Bus";
+	constexpr auto MASTER_DETAILS = "Main output";
 }
 
 TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id(id)
@@ -68,10 +67,35 @@ TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id
 	volume.setNumDecimalPlacesToDisplay(1);
 	volume.setTextBoxStyle(juce::Slider::TextBoxRight, false, VOLUME_TEXT_WIDTH, ROW_HEIGHT);
 	volume.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-	volume.onValueChange = [this] { this->context.tracks.set_volume(this->id, (float) volume.getValue()); };
+	volume.onValueChange = [this] { set_volume((float) volume.getValue()); };
 
 	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
 		addAndMakeVisible(child);
+
+	arm_button.setVisible(is_track());
+	mute_button.setVisible(!is_master());
+	solo_button.setVisible(!is_master());
+}
+
+juce::String TrackHeader::describe_details(const Track& track) const
+{
+	if (is_master())
+		return MASTER_DETAILS;
+
+	return is_track() ? describe_channels(track.channels) + " · " + describe_input(track.input, track.channels) : juce::String(BUS_DETAILS);
+}
+
+bool TrackHeader::is_track() const
+{
+	return !is_master() && !context.project.is_bus(id);
+}
+
+void TrackHeader::set_volume(float volume_db)
+{
+	if (is_master())
+		context.set_master_volume(volume_db);
+	else
+		context.tracks.set_volume(id, volume_db);
 }
 
 void TrackHeader::style_toggle(juce::TextButton& button, juce::Colour on_colour)
@@ -89,7 +113,7 @@ void TrackHeader::show(const Track& track, bool is_selected)
 	if (!name.isBeingEdited())
 		name.setText(track.name, juce::dontSendNotification);
 
-	details.setText(describe_channels(track.channels) + " · " + describe_input(track.input, track.channels), juce::dontSendNotification);
+	details.setText(describe_details(track), juce::dontSendNotification);
 	automated = !automated_parameters(track).empty();
 	expanded = track.expanded;
 	takes_count.setText(juce::String(lane_count(track)) + " takes", juce::dontSendNotification);
@@ -102,7 +126,7 @@ void TrackHeader::show(const Track& track, bool is_selected)
 	plugins_button.show(track);
 
 	if (!volume.isMouseButtonDown())
-		volume.setValue(track.volume_db, juce::dontSendNotification);
+		volume.setValue(is_master() ? context.project.master_volume_db : track.volume_db, juce::dontSendNotification);
 
 	repaint();
 }
@@ -124,27 +148,13 @@ void TrackHeader::paint(juce::Graphics& graphics)
 	graphics.fillRect(getLocalBounds().removeFromLeft(COLOUR_STRIP_WIDTH));
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawHorizontalLine(getHeight() - 1, 0.0f, (float) getWidth());
-	paint_expander(graphics);
+	paint_expander(graphics, expander_area().toFloat().getCentre(), expanded, expander_hovered ? theme::TEXT : automated ? theme::ACCENT
+																														 : theme::DIM_TEXT);
 }
 
 juce::Rectangle<int> TrackHeader::expander_area() const
 {
 	return getLocalBounds().withTrimmedLeft(COLOUR_STRIP_WIDTH).removeFromBottom(EXPANDER_HEIGHT);
-}
-
-void TrackHeader::paint_expander(juce::Graphics& graphics)
-{
-	const auto centre = expander_area().toFloat().getCentre();
-	const auto tip = expanded ? -CHEVRON_HALF_HEIGHT : CHEVRON_HALF_HEIGHT;
-
-	juce::Path chevron;
-	chevron.startNewSubPath(centre.x - CHEVRON_HALF_WIDTH, centre.y - tip);
-	chevron.lineTo(centre.x, centre.y + tip);
-	chevron.lineTo(centre.x + CHEVRON_HALF_WIDTH, centre.y - tip);
-
-	graphics.setColour(expander_hovered ? theme::TEXT : automated ? theme::ACCENT
-																  : theme::DIM_TEXT);
-	graphics.strokePath(chevron, juce::PathStrokeType(CHEVRON_THICKNESS, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 void TrackHeader::resized()
@@ -154,6 +164,9 @@ void TrackHeader::resized()
 	auto top = area.removeFromTop(ROW_HEIGHT);
 
 	for (auto* button : {&solo_button, &mute_button, &arm_button}) {
+		if (!button->isVisible())
+			continue;
+
 		button->setBounds(top.removeFromRight(TOGGLE_SIZE));
 		top.removeFromRight(TOGGLE_GAP);
 	}
@@ -203,7 +216,7 @@ void TrackHeader::mouseDown(const juce::MouseEvent& event)
 		return;
 	}
 
-	if (event.x < COLOUR_STRIP_WIDTH + PADDING) {
+	if (event.x < COLOUR_STRIP_WIDTH + PADDING && !is_master()) {
 		choose_colour();
 		return;
 	}
@@ -214,13 +227,16 @@ void TrackHeader::mouseDown(const juce::MouseEvent& event)
 		context.selection.select_only(id);
 
 	if (event.getNumberOfClicks() != 2) {
-		reorder_allowed = !event.mods.isShiftDown();
+		reorder_allowed = is_track() && !event.mods.isShiftDown();
 		return;
 	}
 
+	if (is_master())
+		return;
+
 	if (name.getBounds().contains(event.getPosition()))
 		name.showEditor();
-	else if (details.getBounds().contains(event.getPosition()) && on_edit)
+	else if (details.getBounds().contains(event.getPosition()) && is_track() && on_edit)
 		on_edit(id);
 }
 

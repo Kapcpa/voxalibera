@@ -25,6 +25,6 @@ private:
 	const ParameterAddress address;
 	juce::Colour colour;
 	juce::TextButton parameter_button;
-	juce::TextButton hide_button;
+	juce::TextButton remove_button;
 	juce::Label value;
 };

@@ -4,7 +4,7 @@
 
 bool Selection::contains(TrackId id) const
 {
-	return std::find(tracks.begin(), tracks.end(), id) != tracks.end();
+	return id == MASTER_TRACK ? master : std::find(tracks.begin(), tracks.end(), id) != tracks.end();
 }
 
 bool Selection::contains(ClipId id) const
@@ -14,6 +14,11 @@ bool Selection::contains(ClipId id) const
 
 void Selection::select_only(TrackId id)
 {
+	if (id == MASTER_TRACK) {
+		select_master();
+		return;
+	}
+
 	tracks = {id};
 	master = false;
 	clips.clear();
@@ -65,6 +70,11 @@ void Selection::deselect_clips()
 
 void Selection::toggle(TrackId id)
 {
+	if (id == MASTER_TRACK) {
+		select_master();
+		return;
+	}
+
 	if (contains(id))
 		std::erase(tracks, id);
 	else

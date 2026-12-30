@@ -29,6 +29,8 @@ namespace
 	constexpr double PAN_STEP = 0.01;
 	constexpr int PAN_PERCENT = 100;
 	constexpr int OUTPUT_BAR_HEIGHT = 3;
+	constexpr float AUTOMATION_DOT_SIZE = 5.0f;
+	constexpr float AUTOMATION_DOT_MARGIN = 5.0f;
 
 	juce::String describe_pan(double pan)
 	{
@@ -88,6 +90,7 @@ MixerStrip::MixerStrip(AppContext& context, TrackId id) : context(context), id(i
 	style_toggle(solo_button, theme::SOLO);
 	mute_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::mute, "Mute Track"); };
 	solo_button.onClick = [this] { this->context.tracks.toggle(this->id, &Track::solo, "Solo Track"); };
+	meter_view.setInterceptsMouseClicks(false, false);
 	plugins_button.onClick = [this] {
 		if (on_show_plugins)
 			on_show_plugins(this->id);
@@ -134,6 +137,7 @@ void MixerStrip::show_track(const Track& track, std::optional<juce::Colour> bus_
 	mute_button.setToggleState(track.mute, juce::dontSendNotification);
 	solo_button.setToggleState(track.solo, juce::dontSendNotification);
 	plugins_button.show(track);
+	automated = !automated_parameters(track).empty();
 
 	if (!pan.isMouseButtonDown())
 		pan.setValue(track.pan, juce::dontSendNotification);
@@ -153,6 +157,7 @@ void MixerStrip::show_master(const Track& master, float volume_db, bool is_selec
 	selected = is_selected;
 	name.setText(master.name, juce::dontSendNotification);
 	plugins_button.show(master);
+	automated = !automated_parameters(master).empty();
 
 	if (!fader.isMouseButtonDown())
 		fader.setValue(volume_db, juce::dontSendNotification);
@@ -208,6 +213,11 @@ void MixerStrip::paint(juce::Graphics& graphics)
 		graphics.fillRect(name_plate.withHeight(OUTPUT_BAR_HEIGHT));
 	}
 
+	if (automated) {
+		graphics.setColour(theme::ACCENT);
+		graphics.fillEllipse((float) getWidth() - AUTOMATION_DOT_MARGIN - AUTOMATION_DOT_SIZE, (float) COLOUR_BAR_HEIGHT + AUTOMATION_DOT_MARGIN, AUTOMATION_DOT_SIZE, AUTOMATION_DOT_SIZE);
+	}
+
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawVerticalLine(getWidth() - 1, 0.0f, (float) getHeight());
 }
@@ -239,8 +249,24 @@ void MixerStrip::resized()
 	meter_view.setBounds(fader_and_meter.removeFromLeft(METER_WIDTH).reduced(0, ThemeLookAndFeel::SLIDER_END_MARGIN));
 }
 
+void MixerStrip::show_menu()
+{
+	juce::PopupMenu menu;
+	menu.addItem("Show automation", [strip = juce::Component::SafePointer<MixerStrip>(this)] {
+		if (strip != nullptr && strip->on_show_automation)
+			strip->on_show_automation(strip->id);
+	});
+	menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+}
+
 void MixerStrip::mouseDown(const juce::MouseEvent& event)
 {
+	if (event.mods.isPopupMenu()) {
+		context.selection.select_only(id);
+		show_menu();
+		return;
+	}
+
 	if (is_master()) {
 		context.selection.select_master();
 		return;

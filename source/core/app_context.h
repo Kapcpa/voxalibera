@@ -36,6 +36,7 @@ struct AppContext
 	void locate_to_tick(std::int64_t tick);
 	void toggle_metronome();
 	void toggle_count_in();
+	void toggle_buses();
 	void set_grid(const Grid& grid);
 	void set_loop(const LoopRange& loop);
 	void toggle_loop();

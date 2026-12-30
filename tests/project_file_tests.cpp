@@ -17,6 +17,7 @@ namespace
 		project.sample_rate = 48000.0;
 		project.tempo = {96.5, {7, 8}};
 		project.metronome = false;
+		project.shows_buses = true;
 		project.master_volume_db = -3.0f;
 
 		Track guitar;
@@ -82,6 +83,7 @@ TEST_CASE("a project survives writing and reading back")
 	CHECK(near(project.sample_rate, 48000.0));
 	CHECK(project.tempo == original.tempo);
 	CHECK_FALSE(project.metronome);
+	CHECK(project.shows_buses);
 	CHECK(near(project.master_volume_db, -3.0));
 	CHECK(project.next_id == original.next_id);
 	REQUIRE(project.tracks.size() == 2);
@@ -135,6 +137,8 @@ TEST_CASE("master effects survive writing and reading back")
 	limiter.name = "Limiter";
 	original.master.plugins.push_back(limiter);
 	original.master.plugins_bypassed = true;
+	original.master.expanded = true;
+	original.master.automation_lanes = {ParameterAddress::volume_of(MASTER_TRACK), ParameterAddress::effect_of(limiter.id, "gain")};
 
 	const auto loaded = read_project(write_project(original, "test"));
 
@@ -144,6 +148,8 @@ TEST_CASE("master effects survive writing and reading back")
 	const auto& master = loaded->project.master;
 	CHECK(master.id == MASTER_TRACK);
 	CHECK(master.plugins_bypassed);
+	CHECK(master.expanded);
+	CHECK(master.automation_lanes == original.master.automation_lanes);
 	REQUIRE(master.plugins.size() == 1);
 	CHECK(master.plugins[0].name == "Limiter");
 	CHECK(loaded->project.find_plugin(limiter.id) == &master.plugins[0]);

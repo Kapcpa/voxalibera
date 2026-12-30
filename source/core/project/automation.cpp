@@ -100,9 +100,20 @@ std::vector<ParameterAddress> automated_parameters(const Track& track)
 	return automated;
 }
 
+std::vector<ParameterAddress> all_automation_lanes(const Track& track)
+{
+	auto lanes = track.automation_lanes;
+
+	for (const auto& address : automated_parameters(track))
+		if (std::ranges::find(lanes, address) == lanes.end())
+			lanes.push_back(address);
+
+	return lanes;
+}
+
 std::vector<ParameterAddress> shown_automation(const Track& track)
 {
-	auto shown = track.expanded ? track.automation_lanes : std::vector<ParameterAddress>{};
+	auto shown = track.expanded ? all_automation_lanes(track) : std::vector<ParameterAddress>{};
 	std::erase_if(shown, [&](const ParameterAddress& address) { return !belongs_to(address, track); });
 	return shown;
 }

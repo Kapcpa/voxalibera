@@ -120,17 +120,17 @@ void TimelineMouse::finish_comp(const juce::MouseEvent& event)
 void TimelineMouse::select_track_at(const juce::MouseEvent& event)
 {
 	const auto index = layout.track_index_at(event.y);
-	const auto& tracks = context.project.tracks;
+	const auto tracks = shown_tracks(context.project);
 
-	if (index < 0 || index >= (int) tracks.size()) {
+	if (index < 0 || index >= (int) tracks.size() || event.y < layout.track_top((size_t) index)) {
 		context.selection.clear();
 		return;
 	}
 
 	if (event.mods.isShiftDown())
-		context.selection.toggle(tracks[(size_t) index].id);
+		context.selection.toggle(tracks[(size_t) index]->id);
 	else
-		context.selection.select_only(tracks[(size_t) index].id);
+		context.selection.select_only(tracks[(size_t) index]->id);
 }
 
 void TimelineMouse::drag(const juce::MouseEvent& event)

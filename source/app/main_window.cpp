@@ -72,6 +72,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		 }},
 		{command::TOGGLE_MIXER, [this] { toggle_mixer(); }},
 		{command::TOGGLE_PLUGIN_CHAIN, [this] { toggle_plugin_chain(); }},
+		{command::TOGGLE_BUSES, [this] { this->context.toggle_buses(); }},
 		{command::PLAY_STOP, [this] { this->context.toggle_playback(); }},
 		{command::RETURN_TO_START, [this] {
 			 if (!main_view.plugin_chain.activate_selection())
@@ -108,7 +109,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::MUTE_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::mute, "Mute Track"); }},
 		{command::SOLO_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::solo, "Solo Track"); }},
 		{command::BYPASS_TRACK_PLUGINS, [this] { this->context.tracks.toggle_selected(&Track::plugins_bypassed, "Bypass Effects"); }},
-		{command::EXPAND_TRACKS, [this] { this->context.tracks.toggle_selected(&Track::expanded, "Expand Track"); }},
+		{command::EXPAND_TRACKS, [this] { main_view.track_area.toggle_selected_lanes(); }},
 		{command::MOVE_TRACKS_UP, [this] { this->context.tracks.move_selected(-1); }},
 		{command::MOVE_TRACKS_DOWN, [this] { this->context.tracks.move_selected(1); }},
 		{command::AUDIO_SETTINGS, [this] { show_settings(SettingsView::AUDIO_PAGE); }},
@@ -256,8 +257,9 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::MUTE_TRACKS:
 		case command::SOLO_TRACKS:
 		case command::BYPASS_TRACK_PLUGINS:
-		case command::EXPAND_TRACKS:
 			return !context.selection.tracks.empty();
+		case command::EXPAND_TRACKS:
+			return !context.selection.tracks.empty() || context.selection.master;
 		case command::MOVE_TRACKS_UP:
 		case command::MOVE_TRACKS_DOWN:
 			return !context.selection.tracks.empty() && !context.recorder.is_recording();
@@ -282,6 +284,9 @@ void MainWindow::describe_dynamic_command(juce::CommandID id, juce::ApplicationC
 
 	if (id == command::TOGGLE_PLUGIN_CHAIN)
 		info.setTicked(main_view.is_plugin_chain_visible());
+
+	if (id == command::TOGGLE_BUSES)
+		info.setTicked(context.project.shows_buses);
 
 	if (id == command::TOGGLE_LOOP)
 		info.setTicked(context.project.loop.enabled);
