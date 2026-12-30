@@ -1,5 +1,7 @@
 #include "core/audio/drum_events.h"
+#include "core/clipboard.h"
 #include "core/drum_rack/drum_rack_editor.h"
+#include "core/drum_rack/pattern_editor.h"
 #include "core/editors.h"
 #include "core/project/project_file.h"
 #include "core/project/routing.h"
@@ -50,6 +52,8 @@ namespace
 		Selection selection;
 		TrackEditor tracks{project, edits, selection};
 		ClipEditor clips{project, edits, selection};
+		PatternEditor patterns{project, edits, selection};
+		Clipboard clipboard;
 		DrumRackEditor drums{project, edits, tracks};
 		TrackId rack;
 		TrackId kick;
@@ -340,7 +344,7 @@ TEST_CASE("racks and sounds can't be armed, moved to a bus or given audio clips"
 
 	beat.selection.select_only(clip);
 	const auto towards_rack = beat.project.index_of(beat.rack) - beat.project.index_of(guitar);
-	CHECK(beat.clips.limit_move({100, towards_rack}).track_offset == 0);
+	CHECK(beat.clips.limit_move({100, towards_rack}, RATE).track_offset == 0);
 }
 
 TEST_CASE("a sound can be auditioned while the transport is stopped")
@@ -361,4 +365,103 @@ TEST_CASE("a sound can be auditioned while the transport is stopped")
 	CHECK(near(left[250], 1.0f));
 	renderer.render(snapshot, {}, outputs, 2, 500, {.playing = false});
 	CHECK(near(left[250], 1.0f));
+}
+
+TEST_CASE("splitting a pattern clip keeps every hit where it was")
+{
+	Beat beat;
+	const auto before = hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE));
+	beat.selection.select_only(beat.clip);
+	beat.clips.split_selected(ticks_to_samples(3840 + 4000, {}, RATE), RATE);
+
+	REQUIRE(beat.drum_track().pattern_clips.size() == 2);
+	CHECK(beat.drum_track().pattern_clips[1].start == 3840 + 4000);
+	CHECK(beat.drum_track().pattern_clips[1].offset == (960 + 4000) % 3840);
+	CHECK(hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE)) == before);
+}
+
+TEST_CASE("dragging the edges of a pattern clip repeats the pattern without shifting it")
+{
+	Beat beat;
+	beat.patterns.set_clip_end(beat.clip, 3840 + 4 * 3840);
+	beat.patterns.set_clip_start(beat.clip, 0);
+
+	const auto& clip = *beat.project.find_pattern_clip(beat.clip);
+	CHECK(clip.start == 0);
+	CHECK(clip.end() == 5 * 3840);
+	CHECK(clip.offset == 960);
+	CHECK(hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE)).size() == 5);
+
+	beat.patterns.set_clip_end(beat.clip, -100);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->length == PatternEditor::MIN_CLIP_LENGTH);
+}
+
+TEST_CASE("pattern clips move, copy and get deleted together with audio clips")
+{
+	Beat beat;
+	const auto guitar = beat.tracks.add({"Guitar", TrackChannels::mono, {}});
+	const auto audio = beat.edits.begin("Add").add_clip(guitar, {{}, "audio/guitar.wav", 48000, 0, 24000, 24000});
+	beat.selection.clips = {audio, beat.clip};
+
+	beat.clips.move_selected({24000, 1}, RATE);
+	CHECK(beat.project.find_clip(audio)->start == 72000);
+	CHECK(beat.project.find_track_of(audio)->id == guitar);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->start == 3840 + 960);
+
+	CHECK(beat.clips.limit_move({-1000000, 0}, RATE).delta == -72000);
+
+	beat.clips.duplicate_selected(RATE);
+	REQUIRE(beat.drum_track().pattern_clips.size() == 2);
+	CHECK(beat.drum_track().pattern_clips[1].start - (3840 + 960) == samples_to_ticks(120000 + 192000 - 72000, {}, RATE));
+	CHECK(beat.selection.clips.size() == 2);
+
+	beat.clipboard.copy(beat.selection, beat.project, RATE);
+	beat.clips.remove_selected();
+	CHECK(beat.drum_track().pattern_clips.size() == 1);
+	CHECK(beat.selection.clips.empty());
+
+	beat.clips.paste_clips(beat.clipboard, 0, RATE);
+	CHECK(beat.drum_track().pattern_clips.size() == 2);
+	CHECK(beat.project.find_track(guitar)->clips.size() == 2);
+
+	beat.edits.undo();
+	beat.edits.undo();
+	beat.edits.undo();
+	beat.edits.undo();
+	CHECK(beat.drum_track().pattern_clips.size() == 1);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->start == 3840);
+}
+
+TEST_CASE("changing a copied pattern leaves the original alone")
+{
+	Beat beat;
+	beat.patterns.use_copy_of_pattern(beat.clip);
+
+	const auto copy = beat.project.find_pattern_clip(beat.clip)->pattern;
+	CHECK(copy != beat.verse);
+	CHECK(beat.project.find_pattern(copy)->name == "B");
+	CHECK(beat.project.find_pattern(copy)->notes == beat.project.find_pattern(beat.verse)->notes);
+
+	beat.edits.begin("Clear").set(copy, &Pattern::notes, std::vector<Note>{});
+	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 2);
+
+	beat.patterns.use_pattern(beat.clip, beat.verse);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
+}
+
+TEST_CASE("a new pattern clip fits between its neighbours")
+{
+	Beat beat;
+	beat.patterns.set_clip_end(beat.clip, 3840 + 3000);
+	beat.patterns.add_clip(beat.rack, 3840 + 3500);
+
+	const auto added = beat.project.find_pattern_clip(beat.selection.clips.front());
+	CHECK(added->start == 3840 + 3000);
+	CHECK(added->pattern == beat.verse);
+
+	beat.patterns.add_clip_of_new_pattern(beat.rack, 1000);
+	const auto first = beat.project.find_pattern_clip(beat.selection.clips.front());
+	CHECK(first->start == 0);
+	CHECK(first->end() == 3840);
+	CHECK(beat.project.find_pattern(first->pattern)->name == "B");
 }

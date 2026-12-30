@@ -1,5 +1,6 @@
 #include "ui/tracks/timeline_mouse.h"
 
+#include "ui/drum_rack/pattern_menu.h"
 #include "ui/tracks/clip_painter.h"
 
 #include <cmath>
@@ -7,6 +8,7 @@
 namespace
 {
 	constexpr float HANDLE_SIZE = 8.0f;
+	constexpr float MAX_HANDLE_SHARE = 0.25f;
 	constexpr float GAIN_DB_PER_PIXEL = 0.2f;
 }
 
@@ -18,11 +20,17 @@ ClipZone TimelineMouse::zone_at(juce::Point<int> position, const ClipUnder& clip
 {
 	const auto point = position.toFloat();
 	const auto* model_clip = context.project.find_clip(clip.id);
+	const auto to_trim_left = std::abs(point.x - clip.area.getX());
+	const auto to_trim_right = std::abs(point.x - clip.area.getRight());
+	const auto near_edge = std::min(to_trim_left, to_trim_right) < std::min(HANDLE_SIZE, clip.area.getWidth() * MAX_HANDLE_SHARE);
+	const auto nearest_edge = to_trim_left <= to_trim_right ? ClipZone::trim_left : ClipZone::trim_right;
+
+	if (model_clip == nullptr)
+		return near_edge ? nearest_edge : ClipZone::body;
+
 	const auto handles = fade_handles(clip.area, model_clip->length, model_clip->fade_in, model_clip->fade_out);
 	const auto to_fade_in = point.getDistanceFrom({handles.fade_in_x, handles.y});
 	const auto to_fade_out = point.getDistanceFrom({handles.fade_out_x, handles.y});
-	const auto to_trim_left = std::abs(point.x - clip.area.getX());
-	const auto to_trim_right = std::abs(point.x - clip.area.getRight());
 
 	if (std::min(to_fade_in, to_fade_out) < HANDLE_SIZE)
 		return to_fade_in <= to_fade_out ? ClipZone::fade_in : ClipZone::fade_out;
@@ -30,8 +38,8 @@ ClipZone TimelineMouse::zone_at(juce::Point<int> position, const ClipUnder& clip
 	if (point.y < clip.area.getY() + CLIP_HEADER_HEIGHT)
 		return ClipZone::gain;
 
-	if (std::min(to_trim_left, to_trim_right) < HANDLE_SIZE)
-		return to_trim_left <= to_trim_right ? ClipZone::trim_left : ClipZone::trim_right;
+	if (near_edge)
+		return nearest_edge;
 
 	return ClipZone::body;
 }
@@ -60,7 +68,7 @@ juce::MouseCursor TimelineMouse::cursor_at(juce::Point<int> position) const
 
 void TimelineMouse::down(const juce::MouseEvent& event)
 {
-	if (start_comp(event))
+	if (start_comp(event) || open_pattern_menu(event))
 		return;
 
 	const auto clip = layout.clip_at(event.getPosition());
@@ -85,7 +93,33 @@ void TimelineMouse::down(const juce::MouseEvent& event)
 		context.selection.select_only(clip->id);
 
 	const auto* model_clip = context.project.find_clip(clip->id);
-	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, model_clip->start, layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip->gain_db, {}};
+	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, start_of(clip->id), layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip != nullptr ? model_clip->gain_db : 0.0f, {}};
+}
+
+std::int64_t TimelineMouse::start_of(ClipId id) const
+{
+	if (const auto* pattern_clip = context.project.find_pattern_clip(id))
+		return ticks_to_samples(pattern_clip->start, context.project.tempo, layout.sample_rate());
+
+	return context.project.find_clip(id)->start;
+}
+
+bool TimelineMouse::open_pattern_menu(const juce::MouseEvent& event)
+{
+	const auto rack = layout.rack_at(event.y);
+
+	if (!event.mods.isPopupMenu() || !rack)
+		return false;
+
+	if (const auto clip = layout.clip_at(event.getPosition())) {
+		context.selection.select_only(clip->id);
+		show_pattern_clip_menu(context, clip->id);
+	} else {
+		context.selection.select_only(*rack);
+		show_new_pattern_clip_menu(context, *rack, layout.tick_at(event.x, juce::ModifierKeys::commandModifier));
+	}
+
+	return true;
 }
 
 bool TimelineMouse::start_comp(const juce::MouseEvent& event)
@@ -179,7 +213,7 @@ void TimelineMouse::drag_move(const juce::MouseEvent& event)
 	const auto start_beat = (double) current->anchor_start / spacing + layout.viewport.x_to_beat(event.x) - current->grab_beat;
 	const auto new_start = (std::int64_t) (std::max(0.0, layout.snap(start_beat, event.mods)) * spacing);
 
-	current->move = context.clips.limit_move({new_start - current->anchor_start, layout.track_index_at(event.y) - current->grab_track});
+	current->move = context.clips.limit_move({new_start - current->anchor_start, layout.track_index_at(event.y) - current->grab_track}, context.engine.sample_rate.load());
 }
 
 void TimelineMouse::drag_gain(const juce::MouseEvent& event)
@@ -208,6 +242,12 @@ void TimelineMouse::drag_fade_out(const juce::MouseEvent& event)
 void TimelineMouse::drag_trim_left(const juce::MouseEvent& event)
 {
 	const auto* model_clip = context.project.find_clip(current->anchor);
+
+	if (model_clip == nullptr) {
+		context.patterns.set_clip_start(current->anchor, layout.tick_at(event.x, event.mods));
+		return;
+	}
+
 	const auto new_trim_left = layout.snap(layout.viewport.x_to_beat(event.x), event.mods) * samples_per_beat(context.project.tempo, layout.sample_rate()) - model_clip->start;
 
 	context.clips.set_trim_left(current->anchor, (std::int64_t) new_trim_left);
@@ -216,6 +256,12 @@ void TimelineMouse::drag_trim_left(const juce::MouseEvent& event)
 void TimelineMouse::drag_trim_right(const juce::MouseEvent& event)
 {
 	const auto* model_clip = context.project.find_clip(current->anchor);
+
+	if (model_clip == nullptr) {
+		context.patterns.set_clip_end(current->anchor, layout.tick_at(event.x, event.mods));
+		return;
+	}
+
 	const auto new_trim_right = model_clip->start + model_clip->length - layout.snap(layout.viewport.x_to_beat(event.x), event.mods) * samples_per_beat(context.project.tempo, layout.sample_rate());
 
 	context.clips.set_trim_right(current->anchor, (std::int64_t) new_trim_right);
@@ -242,7 +288,7 @@ void TimelineMouse::up(const juce::MouseEvent& event)
 	if (!event.mouseWasDraggedSinceMouseDown())
 		context.selection.select_only(current->anchor);
 	else if (current->zone == ClipZone::body)
-		context.clips.move_selected(current->move);
+		context.clips.move_selected(current->move, context.engine.sample_rate.load());
 
 	current.reset();
 }

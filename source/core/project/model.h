@@ -247,6 +247,7 @@ struct Project
 	const Track* find_track_of(PatternId id) const;
 	PatternClip* find_pattern_clip(ClipId id);
 	const PatternClip* find_pattern_clip(ClipId id) const;
+	bool has_clip(ClipId id) const { return find_clip(id) != nullptr || find_pattern_clip(id) != nullptr; }
 	std::vector<Track*> chain_owners();
 	std::vector<const Track*> chain_owners() const;
 	TrackId allocate_track_id();

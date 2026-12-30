@@ -16,6 +16,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/automation_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/clipboard.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/drum_rack_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/drum_rack/pattern_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editors.cpp
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/automation.cpp

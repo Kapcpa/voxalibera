@@ -39,6 +39,10 @@ const Track* DrumRackView::find_rack() const
 	const auto& project = std::as_const(context.project);
 	const auto is_rack = [](const Track* track) { return track != nullptr && track->kind == TrackKind::drum_rack; };
 
+	if (!context.selection.clips.empty())
+		if (const auto* clip = project.find_pattern_clip(context.selection.clips.front()))
+			return project.find_track_of(clip->pattern);
+
 	if (!context.selection.tracks.empty()) {
 		const auto selected = context.selection.tracks.front();
 

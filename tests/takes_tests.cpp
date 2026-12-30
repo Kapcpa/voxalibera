@@ -215,7 +215,7 @@ TEST_CASE("copying a comp piece pastes every take under it with the same choice"
 	fixture.record(0, 1000, "a.wav");
 	fixture.record(0, 1000, "b.wav");
 	fixture.select_active_at(0);
-	fixture.clipboard.copy(fixture.selection, fixture.project);
+	fixture.clipboard.copy(fixture.selection, fixture.project, 48000.0);
 	fixture.clips.paste_clips(fixture.clipboard, 2000, SAMPLE_RATE);
 
 	std::vector<Clip> pasted;
@@ -235,7 +235,7 @@ TEST_CASE("pasting a comp over takes never plays two takes at once")
 	fixture.record(0, 1000, "a.wav");
 	fixture.record(0, 1000, "b.wav");
 	fixture.select_active_at(0);
-	fixture.clipboard.copy(fixture.selection, fixture.project);
+	fixture.clipboard.copy(fixture.selection, fixture.project, 48000.0);
 	fixture.clips.paste_clips(fixture.clipboard, 500, SAMPLE_RATE);
 
 	CHECK_FALSE(fixture.active_clips_overlap());

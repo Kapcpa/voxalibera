@@ -100,6 +100,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - Higher-level actions live in editors like `TrackEditor` (`add`, `remove_selected`, `toggle_selected`...), which commands and views call. Views never touch the model directly.
 - A drum rack is a `Track` with `TrackKind::drum_rack`. Its sounds are `Track`s inside it (`Track::sounds`), so faders, effects, sends and undo work on them like on any track; `find_track` and `chain_owners` include them, `project.tracks` doesn't. Patterns and `PatternClip`s are in ticks, `Clip`s in samples.
 - Drums play from memory (`SamplePool`), not from mapped files. `core/audio/drum_events` works out every hit of a sound in device samples: pattern clips repeated, swing, a choke as an event that only cuts. `DrumVoices` plays them; it is kept between snapshots, so hits ring through edits and the loop end. A new hit cuts the previous one of the same sound; stopping cuts everything, except in an export. Snapshot `tracks` are `sources_in_order` (sounds included), `buses` are `buses_in_order` (racks first).
+- Audio and pattern clips share `ClipId` and `selection.clips`, so one selection can hold both and `ClipEditor` handles them in one edit. An id is in only one of `find_clip` and `find_pattern_clip`; `project.has_clip` asks for either.
 - Clicking a sound's name plays it through its own chain, also when stopped: `context.audition` pushes the sound's id to `MixRenderer::auditions`.
 - Only audio tracks record, take audio clips and have an input: ask `project.is_audio_track(id)`, not `!is_bus(id)`. Sounds always play into their rack; `TrackEditor` ignores changes of their output.
 - Selection lives in `core/Selection`, outside the model and outside undo.
@@ -202,6 +203,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 ### Drum rack panel
 
 - In the same place as the effect chain, opening one closes the other: View > Drum Rack, `D`, a double click on a rack in the tracks area, or creating a rack. It shows the rack of the selected track or sound, otherwise the last one shown.
+- Pattern clips on the timeline: double click empty space adds one of the pattern before it, double click a clip opens the panel, dragging an edge repeats or shortens the pattern, right click chooses, copies or adds a pattern. The rest works like audio clips, except that they stay on their rack.
 - Dropped files become sounds; one file dropped on a sound's name replaces its sample. Dropping on the rack's row in the tracks area works too. Files are copied into the project like any import.
 
 ### Devices

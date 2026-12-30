@@ -63,7 +63,10 @@ namespace
 		 }},
 		{"Drum rack",
 		 {
-			 {"Double-click a rack on the timeline", "Open the drum rack"},
+			 {"Double-click empty space in its track", "Add a clip of the last pattern"},
+			 {"Double-click a pattern clip", "Open the drum rack"},
+			 {"Drag a pattern clip's edge", "Repeat or shorten the pattern"},
+			 {"Right-click a pattern clip", "Choose, copy or add a pattern"},
 			 {"Drop audio files", "Add them as sounds"},
 			 {"Drop a file on a sound's name", "Replace its sample"},
 			 {"Click a sound", "Select and play it"},

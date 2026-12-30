@@ -1,6 +1,7 @@
 #include "core/editors.h"
 
 #include "core/clipboard.h"
+#include "core/drum_rack/pattern_editor.h"
 #include "core/project/model.h"
 #include "core/project/routing.h"
 #include "core/project/takes.h"
@@ -385,13 +386,20 @@ bool ClipEditor::can_land(int track_offset) const
 	});
 }
 
-ClipMove ClipEditor::limit_move(ClipMove move) const
+ClipMove ClipEditor::limit_move(ClipMove move, double device_rate) const
 {
 	auto earliest_start = std::numeric_limits<std::int64_t>::max();
 	auto lowest_track = std::numeric_limits<int>::max();
 	auto highest_track = 0;
+	auto has_patterns = false;
 
 	for (const auto id : selection.clips) {
+		if (const auto* pattern_clip = project.find_pattern_clip(id)) {
+			earliest_start = std::min(earliest_start, ticks_to_samples(pattern_clip->start, project.tempo, timeline_rate(project, device_rate)));
+			has_patterns = true;
+			continue;
+		}
+
 		const auto* clip = project.find_clip(id);
 		const auto* track = project.find_track_of(id);
 
@@ -404,10 +412,14 @@ ClipMove ClipEditor::limit_move(ClipMove move) const
 		highest_track = std::max(highest_track, index);
 	}
 
-	if (lowest_track == std::numeric_limits<int>::max())
+	if (earliest_start == std::numeric_limits<std::int64_t>::max())
 		return {};
 
 	move.delta = std::max(move.delta, -earliest_start);
+
+	if (has_patterns)
+		return {move.delta, 0};
+
 	move.track_offset = std::clamp(move.track_offset, -lowest_track, (int) project.tracks.size() - 1 - highest_track);
 
 	while (move.track_offset != 0 && !can_land(move.track_offset))
@@ -416,16 +428,23 @@ ClipMove ClipEditor::limit_move(ClipMove move) const
 	return move;
 }
 
-void ClipEditor::move_selected(ClipMove move)
+void ClipEditor::move_selected(ClipMove move, double device_rate)
 {
-	move = limit_move(move);
+	move = limit_move(move, device_rate);
 
 	if (move.is_empty())
 		return;
 
 	auto edit = edits.begin(selection.clips.size() == 1 ? "Move Clip" : "Move Clips");
 
+	const auto ticks = samples_to_ticks(move.delta, project.tempo, timeline_rate(project, device_rate));
+
 	for (const auto id : selection.clips) {
+		if (const auto* pattern_clip = project.find_pattern_clip(id)) {
+			edit.set(id, &PatternClip::start, std::max<std::int64_t>(0, pattern_clip->start + ticks));
+			continue;
+		}
+
 		const auto* clip = project.find_clip(id);
 		const auto track_index = project.index_of(project.find_track_of(id)->id);
 		edit.set(id, &Clip::start, clip->start + move.delta);
@@ -450,6 +469,11 @@ void ClipEditor::remove_selected()
 	for (const auto id : plain_clips)
 		edit.remove_clip(id);
 
+	const auto selected = selection.clips;
+
+	for (const auto id : selected)
+		edit.remove_pattern_clip(id);
+
 	for (const auto& range : ranges)
 		remove_range(edit, project, range.track, range.start, range.end);
 
@@ -464,12 +488,13 @@ void ClipEditor::split_selected(std::int64_t position, double device_rate)
 
 	auto edit = edits.begin(selection.clips.size() == 1 ? "Split Clip" : "Split Clips");
 
+	const auto tick = samples_to_ticks(position, project.tempo, device_rate);
 	position = convert_samples(position, device_rate, timeline_rate(project, device_rate));
 
 	std::vector<ClipId> right_clips;
 
 	for (const auto id : selection.clips)
-		if (const auto right_clip_id = split_clip(edit, project, id, position); right_clip_id.is_valid())
+		if (const auto right_clip_id = project.find_pattern_clip(id) != nullptr ? split_pattern_clip(edit, project, id, tick) : split_clip(edit, project, id, position); right_clip_id.is_valid())
 			right_clips.push_back(right_clip_id);
 
 	if (right_clips.empty())
@@ -510,7 +535,7 @@ void ClipEditor::forget_inactive()
 {
 	const auto removed = std::erase_if(selection.clips, [this](ClipId id) {
 		const auto* clip = project.find_clip(id);
-		return clip == nullptr || !clip->active;
+		return !project.has_clip(id) || (clip != nullptr && !clip->active);
 	});
 
 	if (removed > 0)
@@ -567,31 +592,51 @@ void ClipEditor::set_trim_right(ClipId id, std::int64_t trim_right)
 
 void ClipEditor::paste_clips(const Clipboard& clipboard, std::int64_t position, double device_rate)
 {
-	if (clipboard.clips.empty())
+	if (clipboard.is_empty())
 		return;
 
+	const auto tick = samples_to_ticks(position, project.tempo, device_rate);
 	position = convert_samples(position, device_rate, timeline_rate(project, device_rate));
 
-	auto edit = edits.begin(clipboard.clips.size() == 1 ? "Paste Clip" : "Paste Clips");
-	const auto pasted_clips = add_copies(edit, clipboard.clips, position);
+	auto edit = edits.begin(clipboard.clips.size() + clipboard.pattern_clips.size() == 1 ? "Paste Clip" : "Paste Clips");
+	auto pasted_clips = add_copies(edit, clipboard.clips, position);
+	std::ranges::copy(add_pattern_copies(edit, clipboard.pattern_clips, tick), std::back_inserter(pasted_clips));
 	edit.commit();
 	select_only(pasted_clips);
 }
 
-void ClipEditor::duplicate_selected()
+void ClipEditor::duplicate_selected(double device_rate)
 {
 	const auto copies = copies_of(selection, project);
+	const auto pattern_copies = pattern_copies_of(selection, project);
 
-	if (copies.empty())
+	if (copies.empty() && pattern_copies.empty())
 		return;
 
-	const auto earliest_start = std::ranges::min(copies, {}, [](const CopiedClip& entry) { return entry.clip.start; }).clip.start;
-	const auto latest_end = std::ranges::max(copies, {}, [](const CopiedClip& entry) { return entry.clip.end(); }).clip.end();
+	const auto rate = timeline_rate(project, device_rate);
+	const auto span = span_of(copies, pattern_copies, project.tempo, rate);
+	const auto length = span.end - span.start;
 
 	auto edit = edits.begin(selection.clips.size() == 1 ? "Duplicate Clip" : "Duplicate Clips");
-	const auto duplicated_clips = add_copies(edit, copies, latest_end - earliest_start);
+	auto duplicated_clips = add_copies(edit, copies, length);
+	std::ranges::copy(add_pattern_copies(edit, pattern_copies, samples_to_ticks(length, project.tempo, rate)), std::back_inserter(duplicated_clips));
 	edit.commit();
 	select_only(duplicated_clips);
+}
+
+std::vector<ClipId> ClipEditor::add_pattern_copies(Edit& edit, const std::vector<CopiedPatternClip>& copies, std::int64_t tick_offset)
+{
+	std::vector<ClipId> added;
+
+	for (const auto& entry : copies) {
+		auto clip = entry.clip;
+		clip.start += tick_offset;
+
+		if (const auto id = edit.add_pattern_clip(entry.rack, clip); id.is_valid())
+			added.push_back(id);
+	}
+
+	return added;
 }
 
 std::vector<ClipId> ClipEditor::add_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset)
@@ -637,7 +682,7 @@ void ClipEditor::select_only(std::vector<ClipId> ids)
 {
 	std::erase_if(ids, [this](ClipId id) {
 		const auto* clip = project.find_clip(id);
-		return clip == nullptr || !clip->active;
+		return !project.has_clip(id) || (clip != nullptr && !clip->active);
 	});
 
 	if (ids.empty())

@@ -32,4 +32,6 @@ struct FadeHandles
 };
 
 FadeHandles fade_handles(juce::Rectangle<float> bounds, std::int64_t length, std::int64_t fade_in, std::int64_t fade_out);
+juce::Rectangle<float> paint_clip_background(juce::Graphics& graphics, juce::Rectangle<float> bounds, juce::Colour colour);
+void paint_clip_frame(juce::Graphics& graphics, juce::Rectangle<float> bounds, const juce::String& name, juce::Colour colour, bool selected);
 void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const ClipAppearance& clip);

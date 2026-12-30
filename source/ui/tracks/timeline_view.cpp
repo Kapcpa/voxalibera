@@ -4,6 +4,7 @@
 #include "core/media/project_folders.h"
 #include "core/project/automation.h"
 #include "core/project/takes.h"
+#include "ui/drum_rack/pattern_clip_painter.h"
 #include "ui/theme.h"
 #include "ui/tracks/clip_painter.h"
 
@@ -86,6 +87,7 @@ void TimelineView::paint(juce::Graphics& graphics)
 	paint_grid(graphics);
 	paint_loop_range(graphics);
 	paint_clips(graphics);
+	paint_pattern_clips(graphics);
 	paint_live_takes(graphics);
 	paint_comp_gesture(graphics);
 	paint_drop_place(graphics);
@@ -203,6 +205,24 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 		}
 }
 
+void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
+{
+	const auto& tracks = context.project.tracks;
+	const auto& gesture = mouse.gesture();
+	const auto moved_ticks = gesture && gesture->zone == ClipZone::body ? samples_to_ticks(gesture->move.delta, context.project.tempo, layout.sample_rate()) : 0;
+
+	for (size_t index = 0; index < tracks.size(); ++index)
+		for (const auto& clip : tracks[index].pattern_clips) {
+			const auto selected = context.selection.contains(clip.id);
+			auto shown = clip;
+			shown.start += selected ? moved_ticks : 0;
+			const auto area = layout.pattern_clip_area(index, shown.start, shown.length);
+
+			if (area.getRight() >= 0.0f && area.getX() <= (float) getWidth())
+				paint_pattern_clip(graphics, area, tracks[index], shown, selected);
+		}
+}
+
 void TimelineView::paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area)
 {
 	if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
@@ -263,10 +283,15 @@ void TimelineView::mouseUp(const juce::MouseEvent& event)
 
 void TimelineView::mouseDoubleClick(const juce::MouseEvent& event)
 {
-	const auto index = layout.track_index_at(event.y);
+	const auto rack = layout.rack_at(event.y);
 
-	if (index >= 0 && index < (int) context.project.tracks.size() && context.project.tracks[(size_t) index].kind == TrackKind::drum_rack && on_open_rack)
-		on_open_rack(context.project.tracks[(size_t) index].id);
+	if (!rack || event.mods.isPopupMenu())
+		return;
+
+	if (!layout.clip_at(event.getPosition()))
+		context.patterns.add_clip(*rack, layout.tick_at(event.x, juce::ModifierKeys::commandModifier));
+	else if (on_open_rack)
+		on_open_rack(*rack);
 }
 
 void TimelineView::mouseMove(const juce::MouseEvent& event)
