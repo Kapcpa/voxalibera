@@ -106,8 +106,11 @@ Everything needed to finish a mix of recorded tracks without leaving the app.
 Drums from your own samples, clicked in like FL's step sequencer.
 
 - Note clips in the model: notes with position, length, pitch and velocity. Every editor and instrument works on these, so a piano roll later is just another view.
-- Drum rack: a builtin instrument where each pad is a sample with its own volume, pan and tuning, played by one note number.
-- Step sequencer for pattern clips: rows are the rack's pads with their sample names, click a step to add a hit, velocity per step, swing.
+- Drum rack track: a third kind of track next to audio and MIDI. In the mixer it is the group bus of its sounds.
+- Each sound is a sample with tuning, played by one note number. Adding one adds its own mixer strip (volume, pan, effects, sends) right after the rack's; the strips fold away.
+- In the tracks area the rack is one track. Automation of its sounds is in the rack's lanes, not among the buses.
+- Drum rack view: a bottom panel like the plugin chain, with the sounds and the step sequencer.
+- Step sequencer for pattern clips: rows are the rack's sounds with their sample names, click a step to add a hit, velocity per step, swing.
 - Pattern clips sit on the timeline like audio clips, so copy, duplicate and loop work the same.
 
 ### 6. MIDI
