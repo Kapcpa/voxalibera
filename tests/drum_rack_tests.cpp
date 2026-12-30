@@ -2,6 +2,7 @@
 #include "core/clipboard.h"
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
+#include "core/drum_rack/pattern_peaks.h"
 #include "core/editors.h"
 #include "core/project/project_file.h"
 #include "core/project/routing.h"
@@ -380,20 +381,24 @@ TEST_CASE("splitting a pattern clip keeps every hit where it was")
 	CHECK(hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE)) == before);
 }
 
-TEST_CASE("dragging the edges of a pattern clip repeats the pattern without shifting it")
+TEST_CASE("the edges of a pattern clip only trim it")
 {
 	Beat beat;
-	beat.patterns.set_clip_end(beat.clip, 3840 + 4 * 3840);
-	beat.patterns.set_clip_start(beat.clip, 0);
+	beat.patterns.set_clip_end(beat.clip, 100 * 3840);
 
 	const auto& clip = *beat.project.find_pattern_clip(beat.clip);
-	CHECK(clip.start == 0);
-	CHECK(clip.end() == 5 * 3840);
+	CHECK(clip.length == 3840 - 960);
+
+	beat.patterns.set_clip_start(beat.clip, 0);
+	CHECK(clip.start == 3840 - 960);
+	CHECK(clip.offset == 0);
+	CHECK(clip.length == 3840);
+
+	beat.patterns.set_clip_start(beat.clip, 3840);
 	CHECK(clip.offset == 960);
-	CHECK(hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE)).size() == 5);
 
 	beat.patterns.set_clip_end(beat.clip, -100);
-	CHECK(beat.project.find_pattern_clip(beat.clip)->length == PatternEditor::MIN_CLIP_LENGTH);
+	CHECK(clip.length == PatternEditor::MIN_CLIP_LENGTH);
 }
 
 TEST_CASE("pattern clips move, copy and get deleted together with audio clips")
@@ -432,36 +437,49 @@ TEST_CASE("pattern clips move, copy and get deleted together with audio clips")
 	CHECK(beat.project.find_pattern_clip(beat.clip)->start == 3840);
 }
 
-TEST_CASE("changing a copied pattern leaves the original alone")
+TEST_CASE("choosing or adding a pattern changes the selected clips")
 {
 	Beat beat;
-	beat.patterns.use_copy_of_pattern(beat.clip);
+	const auto unused = beat.patterns.add_pattern(beat.rack, beat.verse);
+	CHECK(beat.project.find_pattern(unused)->name == "B");
+	CHECK(beat.project.find_pattern(unused)->notes == beat.project.find_pattern(beat.verse)->notes);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
 
-	const auto copy = beat.project.find_pattern_clip(beat.clip)->pattern;
-	CHECK(copy != beat.verse);
-	CHECK(beat.project.find_pattern(copy)->name == "B");
-	CHECK(beat.project.find_pattern(copy)->notes == beat.project.find_pattern(beat.verse)->notes);
+	beat.selection.select_only(beat.clip);
+	const auto copy = beat.patterns.add_pattern(beat.rack, beat.verse);
+	CHECK(beat.project.find_pattern(copy)->name == "C");
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == copy);
 
 	beat.edits.begin("Clear").set(copy, &Pattern::notes, std::vector<Note>{});
 	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 2);
 
-	beat.patterns.use_pattern(beat.clip, beat.verse);
+	beat.patterns.use_pattern(beat.verse);
 	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
 }
 
-TEST_CASE("a new pattern clip fits between its neighbours")
+TEST_CASE("a dropped pattern becomes a clip as long as the pattern")
 {
 	Beat beat;
-	beat.patterns.set_clip_end(beat.clip, 3840 + 3000);
-	beat.patterns.add_clip(beat.rack, 3840 + 3500);
+	beat.patterns.add_clip(beat.verse, 5 * 3840 + 960);
 
-	const auto added = beat.project.find_pattern_clip(beat.selection.clips.front());
-	CHECK(added->start == 3840 + 3000);
-	CHECK(added->pattern == beat.verse);
+	const auto* added = beat.project.find_pattern_clip(beat.selection.clips.front());
+	CHECK(added->start == 5 * 3840 + 960);
+	CHECK(added->offset == 0);
+	CHECK(added->length == 3840);
 
-	beat.patterns.add_clip_of_new_pattern(beat.rack, 1000);
-	const auto first = beat.project.find_pattern_clip(beat.selection.clips.front());
-	CHECK(first->start == 0);
-	CHECK(first->end() == 3840);
-	CHECK(beat.project.find_pattern(first->pattern)->name == "B");
+	beat.edits.undo();
+	CHECK(beat.drum_track().pattern_clips.size() == 1);
+}
+
+TEST_CASE("the waveform of a pattern clip shows the hits it plays")
+{
+	Beat beat;
+	PeakStore samples;
+	samples.store("audio/Kick.wav", {256, {std::vector<float>(4, 0.5f)}, RATE});
+
+	const auto peaks = pattern_peaks(beat.drum_track(), *beat.project.find_pattern_clip(beat.clip), {}, RATE, samples);
+	const auto hit = (size_t) (ticks_to_samples(3840 - 960, {}, RATE) / 256);
+	CHECK(peaks.channels[0][hit] > 0.1f);
+	CHECK(peaks.channels[0][hit - 1] < 0.001f);
+	CHECK(peaks.channels[0][hit + 20] < 0.001f);
 }

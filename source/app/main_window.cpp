@@ -149,9 +149,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	main_view.plugin_chain.on_browse = [this](TrackId track, size_t position) { show_plugin_browser(track, position); };
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
-		if (this->context.project.find_track(track)->kind == TrackKind::drum_rack)
-			set_drum_rack_visible(true);
-		else if (is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
+		if (this->context.project.is_audio_track(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
 			show_track_settings(track);
 	};
 	main_view.drum_rack.on_unreadable_files = [this](const juce::StringArray& files) {

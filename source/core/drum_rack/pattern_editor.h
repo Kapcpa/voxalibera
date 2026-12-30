@@ -12,19 +12,15 @@ public:
 
 	PatternEditor(Project& project, EditHistory& edits, Selection& selection);
 
-	void add_clip(TrackId rack, std::int64_t tick);
-	void add_clip(TrackId rack, PatternId pattern, std::int64_t tick);
-	void add_clip_of_new_pattern(TrackId rack, std::int64_t tick);
-	void use_pattern(ClipId clip, PatternId pattern);
-	void use_new_pattern(ClipId clip);
-	void use_copy_of_pattern(ClipId clip);
+	void add_clip(PatternId pattern, std::int64_t tick);
+	PatternId add_pattern(TrackId rack, PatternId copied);
+	void use_pattern(PatternId pattern);
 	void set_clip_start(ClipId clip, std::int64_t tick);
 	void set_clip_end(ClipId clip, std::int64_t tick);
 
 private:
-	void place_clip(Edit& edit, const Track& rack, const Pattern& pattern, std::int64_t tick);
-	void switch_to_added(const juce::String& action_name, ClipId clip, Pattern pattern);
-	Pattern empty_pattern(const Track& rack) const;
+	std::vector<ClipId> selected_clips(TrackId rack) const;
+	void put_in_selected_clips(Edit& edit, PatternId pattern);
 
 	Project& project;
 	EditHistory& edits;

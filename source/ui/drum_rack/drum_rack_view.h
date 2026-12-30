@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/drum_rack/pattern_bar.h"
 #include "ui/drum_rack/sound_controls.h"
 #include "ui/drum_rack/sound_row.h"
 
@@ -29,6 +30,7 @@ public:
 private:
 	const Track* find_rack() const;
 	const Track* selected_sound() const;
+	const Pattern* find_pattern(const Track& rack) const;
 	void refresh();
 	void sync_rows(const Track& rack);
 	void layout_rows();
@@ -36,11 +38,13 @@ private:
 	void show_drop(bool dragging, TrackId target);
 	void add_files(const juce::StringArray& paths);
 	void replace(TrackId sound, const juce::File& file);
-	void choose_files(const juce::String& title, bool several, const std::function<void(const juce::StringArray&)>& on_chosen);
+	void choose_files();
 
 	AppContext& context;
 	TrackId shown_rack;
+	PatternId shown_pattern;
 	juce::Label title;
+	PatternBar pattern_bar;
 	juce::TextButton add_button{"+ Add sounds"};
 	juce::Viewport viewport;
 	juce::Component list;

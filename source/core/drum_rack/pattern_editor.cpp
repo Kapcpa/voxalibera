@@ -1,7 +1,6 @@
 #include "core/drum_rack/pattern_editor.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace
 {
@@ -23,20 +22,6 @@ namespace
 		}
 	}
 
-	const Pattern* pattern_before(const Track& rack, std::int64_t tick)
-	{
-		const PatternClip* nearest = nullptr;
-
-		for (const auto& clip : rack.pattern_clips)
-			if (clip.start <= tick && (nearest == nullptr || clip.start > nearest->start))
-				nearest = &clip;
-
-		if (rack.patterns.empty())
-			return nullptr;
-
-		const auto found = nearest == nullptr ? rack.patterns.begin() : std::ranges::find(rack.patterns, nearest->pattern, &Pattern::id);
-		return found == rack.patterns.end() ? nullptr : &*found;
-	}
 }
 
 ClipId split_pattern_clip(Edit& edit, const Project& project, ClipId id, std::int64_t tick)
@@ -60,115 +45,74 @@ PatternEditor::PatternEditor(Project& project, EditHistory& edits, Selection& se
 {
 }
 
-Pattern PatternEditor::empty_pattern(const Track& rack) const
+void PatternEditor::add_clip(PatternId id, std::int64_t tick)
 {
-	Pattern pattern;
-	pattern.name = free_name(rack);
-	pattern.length = ticks_per_bar(project.tempo.signature);
-	return pattern;
-}
+	const auto* pattern = project.find_pattern(id);
 
-void PatternEditor::add_clip(TrackId rack_id, std::int64_t tick)
-{
-	const auto* rack = project.find_track(rack_id);
-
-	if (rack == nullptr || rack->kind != TrackKind::drum_rack)
-		return;
-
-	if (const auto* pattern = pattern_before(*rack, tick))
-		add_clip(rack_id, pattern->id, tick);
-	else
-		add_clip_of_new_pattern(rack_id, tick);
-}
-
-void PatternEditor::add_clip(TrackId rack_id, PatternId pattern_id, std::int64_t tick)
-{
-	const auto* rack = project.find_track(rack_id);
-	const auto* pattern = project.find_pattern(pattern_id);
-
-	if (rack == nullptr || pattern == nullptr)
+	if (pattern == nullptr)
 		return;
 
 	auto edit = edits.begin("Add Pattern Clip");
-	place_clip(edit, *rack, *pattern, tick);
+	const auto added = edit.add_pattern_clip(project.find_track_of(id)->id, {{}, id, tick, 0, pattern->length});
+	edit.commit();
+	selection.select_only(added);
 }
 
-void PatternEditor::add_clip_of_new_pattern(TrackId rack_id, std::int64_t tick)
+PatternId PatternEditor::add_pattern(TrackId rack_id, PatternId copied)
 {
 	const auto* rack = project.find_track(rack_id);
 
 	if (rack == nullptr || rack->kind != TrackKind::drum_rack)
-		return;
+		return {};
 
-	auto edit = edits.begin("New Pattern");
-	const auto id = edit.add_pattern(rack_id, empty_pattern(*rack), rack->patterns.size());
-	place_clip(edit, *project.find_track(rack_id), *project.find_pattern(id), tick);
+	Pattern pattern;
+	pattern.length = ticks_per_bar(project.tempo.signature);
+
+	if (const auto found = std::ranges::find(rack->patterns, copied, &Pattern::id); found != rack->patterns.end())
+		pattern = *found;
+
+	pattern.name = free_name(*rack);
+
+	auto edit = edits.begin("Add Pattern");
+	const auto added = edit.add_pattern(rack_id, pattern, rack->patterns.size());
+	put_in_selected_clips(edit, added);
+	return added;
 }
 
-void PatternEditor::place_clip(Edit& edit, const Track& rack, const Pattern& pattern, std::int64_t tick)
+void PatternEditor::use_pattern(PatternId id)
 {
-	const auto bar = ticks_per_bar(project.tempo.signature);
-	auto start = tick / bar * bar;
-	auto end = std::numeric_limits<std::int64_t>::max();
-
-	for (const auto& clip : rack.pattern_clips) {
-		if (clip.end() <= tick)
-			start = std::max(start, clip.end());
-
-		if (clip.start > tick)
-			end = std::min(end, clip.start);
-	}
-
-	PatternClip clip;
-	clip.pattern = pattern.id;
-	clip.start = start;
-	clip.length = std::min(pattern.length, end - start);
-	selection.select_only(edit.add_pattern_clip(rack.id, clip));
-}
-
-void PatternEditor::use_pattern(ClipId id, PatternId pattern)
-{
-	const auto* clip = project.find_pattern_clip(id);
-
-	if (clip == nullptr || clip->pattern == pattern || project.find_pattern(pattern) == nullptr || project.find_track_of(pattern) != project.find_track_of(clip->pattern))
+	if (project.find_pattern(id) == nullptr)
 		return;
 
 	auto edit = edits.begin("Change Pattern");
-	edit.set(id, &PatternClip::offset, wrapped(clip->offset, project.find_pattern(pattern)->length));
-	edit.set(id, &PatternClip::pattern, pattern);
+	put_in_selected_clips(edit, id);
 }
 
-void PatternEditor::switch_to_added(const juce::String& action_name, ClipId id, Pattern pattern)
+std::vector<ClipId> PatternEditor::selected_clips(TrackId rack) const
 {
-	const auto* clip = project.find_pattern_clip(id);
+	std::vector<ClipId> clips;
 
-	if (clip == nullptr)
-		return;
+	for (const auto& clip : project.find_track(rack)->pattern_clips)
+		if (selection.contains(clip.id))
+			clips.push_back(clip.id);
 
-	const auto offset = wrapped(clip->offset, pattern.length);
-	const auto* rack = project.find_track_of(clip->pattern);
-	auto edit = edits.begin(action_name);
-	const auto added = edit.add_pattern(rack->id, std::move(pattern), rack->patterns.size());
-	edit.set(id, &PatternClip::offset, offset);
-	edit.set(id, &PatternClip::pattern, added);
+	return clips;
 }
 
-void PatternEditor::use_new_pattern(ClipId id)
+void PatternEditor::put_in_selected_clips(Edit& edit, PatternId id)
 {
-	if (const auto* clip = project.find_pattern_clip(id))
-		switch_to_added("New Pattern", id, empty_pattern(*project.find_track_of(clip->pattern)));
-}
+	for (const auto clip_id : selected_clips(project.find_track_of(id)->id)) {
+		const auto clip = *project.find_pattern_clip(clip_id);
 
-void PatternEditor::use_copy_of_pattern(ClipId id)
-{
-	const auto* clip = project.find_pattern_clip(id);
+		if (clip.pattern == id)
+			continue;
 
-	if (clip == nullptr)
-		return;
-
-	auto copy = *project.find_pattern(clip->pattern);
-	copy.name = free_name(*project.find_track_of(clip->pattern));
-	switch_to_added("Copy Pattern", id, std::move(copy));
+		const auto pattern_length = project.find_pattern(id)->length;
+		const auto offset = wrapped(clip.offset, pattern_length);
+		edit.set(clip_id, &PatternClip::pattern, id);
+		edit.set(clip_id, &PatternClip::offset, offset);
+		edit.set(clip_id, &PatternClip::length, std::min(clip.length, pattern_length - offset));
+	}
 }
 
 void PatternEditor::set_clip_start(ClipId id, std::int64_t tick)
@@ -178,7 +122,8 @@ void PatternEditor::set_clip_start(ClipId id, std::int64_t tick)
 	if (clip == nullptr)
 		return;
 
-	const auto start = std::max<std::int64_t>(0, std::min(tick, clip->end() - MIN_CLIP_LENGTH));
+	const auto earliest = std::max<std::int64_t>(0, clip->start - clip->offset);
+	const auto start = std::max(earliest, std::min(tick, clip->end() - MIN_CLIP_LENGTH));
 	const auto moved = start - clip->start;
 
 	if (moved == 0)
@@ -199,7 +144,8 @@ void PatternEditor::set_clip_end(ClipId id, std::int64_t tick)
 	if (clip == nullptr)
 		return;
 
-	const auto length = std::max(MIN_CLIP_LENGTH, tick - clip->start);
+	const auto longest = project.find_pattern(clip->pattern)->length - clip->offset;
+	const auto length = std::min(longest, std::max(MIN_CLIP_LENGTH, tick - clip->start));
 
 	if (length != clip->length)
 		edits.begin("Pattern Clip Length", "pattern-end:" + juce::String(id.value)).set(id, &PatternClip::length, length);

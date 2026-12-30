@@ -63,7 +63,6 @@ struct TimelineLayout
 	juce::Rectangle<float> pattern_clip_area(size_t track_index, std::int64_t start, std::int64_t length) const;
 	juce::Rectangle<float> lane_clip_area(size_t track_index, int lane, std::int64_t start, std::int64_t length) const;
 	std::optional<ClipUnder> clip_at(juce::Point<int> position) const;
-	std::optional<TrackId> rack_at(int y) const;
 	std::optional<ClipUnder> lane_clip_at(juce::Point<int> position) const;
 	std::optional<LaneUnder> lane_at(int y) const;
 	int track_index_at(int y) const;

@@ -183,17 +183,6 @@ std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) cons
 	return std::nullopt;
 }
 
-std::optional<TrackId> TimelineLayout::rack_at(int y) const
-{
-	const auto index = track_index_at(y);
-	const auto& tracks = context.project.tracks;
-
-	if (index < 0 || index >= (int) tracks.size() || tracks[(size_t) index].kind != TrackKind::drum_rack || y >= track_top((size_t) index) + TimelineViewport::TRACK_HEIGHT)
-		return std::nullopt;
-
-	return tracks[(size_t) index].id;
-}
-
 std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position) const
 {
 	const auto lane = lane_at(position.y);

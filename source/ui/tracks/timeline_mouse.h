@@ -57,7 +57,6 @@ public:
 private:
 	ClipZone zone_at(juce::Point<int> position, const ClipUnder& clip) const;
 	void select_track_at(const juce::MouseEvent& event);
-	bool open_pattern_menu(const juce::MouseEvent& event);
 	std::int64_t start_of(ClipId clip) const;
 	bool start_comp(const juce::MouseEvent& event);
 	void finish_comp(const juce::MouseEvent& event);

@@ -4,7 +4,6 @@
 #include "core/media/project_folders.h"
 #include "core/project/automation.h"
 #include "core/project/takes.h"
-#include "ui/drum_rack/pattern_clip_painter.h"
 #include "ui/theme.h"
 #include "ui/tracks/clip_painter.h"
 
@@ -78,6 +77,44 @@ void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
 
 	for (const auto& path : files)
 		import_audio_file(context, juce::File(path), place);
+}
+
+PatternId TimelineView::pattern_dropped_on_its_rack(const SourceDetails& details) const
+{
+	const PatternId pattern{(int) details.description};
+	const auto* rack = context.project.find_track_of(pattern);
+	const auto row = layout.track_index_at(details.localPosition.y);
+	return rack != nullptr && row == context.project.index_of(rack->id) ? pattern : PatternId{};
+}
+
+bool TimelineView::isInterestedInDragSource(const SourceDetails& details)
+{
+	return details.description.isInt() && !context.recorder.is_recording();
+}
+
+void TimelineView::itemDragMove(const SourceDetails& details)
+{
+	if (pattern_dropped_on_its_rack(details).is_valid())
+		drop_place = import_place_at(details.localPosition.x, details.localPosition.y);
+	else
+		drop_place.reset();
+
+	repaint();
+}
+
+void TimelineView::itemDragExit(const SourceDetails&)
+{
+	drop_place.reset();
+	repaint();
+}
+
+void TimelineView::itemDropped(const SourceDetails& details)
+{
+	drop_place.reset();
+	repaint();
+
+	if (const auto pattern = pattern_dropped_on_its_rack(details); pattern.is_valid())
+		context.patterns.add_clip(pattern, layout.tick_at(details.localPosition.x, juce::ModifierKeys::currentModifiers));
 }
 
 void TimelineView::paint(juce::Graphics& graphics)
@@ -207,19 +244,32 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 
 void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
 {
+	const auto rate = layout.sample_rate();
+
+	if (rate <= 0.0)
+		return;
+
 	const auto& tracks = context.project.tracks;
 	const auto& gesture = mouse.gesture();
-	const auto moved_ticks = gesture && gesture->zone == ClipZone::body ? samples_to_ticks(gesture->move.delta, context.project.tempo, layout.sample_rate()) : 0;
+	const auto moved_ticks = gesture && gesture->zone == ClipZone::body ? samples_to_ticks(gesture->move.delta, context.project.tempo, rate) : 0;
 
 	for (size_t index = 0; index < tracks.size(); ++index)
 		for (const auto& clip : tracks[index].pattern_clips) {
 			const auto selected = context.selection.contains(clip.id);
-			auto shown = clip;
-			shown.start += selected ? moved_ticks : 0;
-			const auto area = layout.pattern_clip_area(index, shown.start, shown.length);
+			const auto area = layout.pattern_clip_area(index, clip.start + (selected ? moved_ticks : 0), clip.length);
 
-			if (area.getRight() >= 0.0f && area.getX() <= (float) getWidth())
-				paint_pattern_clip(graphics, area, tracks[index], shown, selected);
+			if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
+				continue;
+
+			ClipAppearance shown;
+			shown.name = context.project.find_pattern(clip.pattern)->name;
+			shown.colour = juce::Colour(tracks[index].colour);
+			shown.peaks = &waveforms.get(tracks[index], clip, rate);
+			shown.length = ticks_to_samples(clip.length, context.project.tempo, rate);
+			shown.timeline_rate = rate;
+			shown.selected = selected;
+			shown.has_fades = false;
+			paint_clip(graphics, area, shown);
 		}
 }
 
@@ -279,19 +329,6 @@ void TimelineView::mouseUp(const juce::MouseEvent& event)
 	mouse.up(event);
 	setMouseCursor(mouse.cursor_at(event.getPosition()));
 	repaint();
-}
-
-void TimelineView::mouseDoubleClick(const juce::MouseEvent& event)
-{
-	const auto rack = layout.rack_at(event.y);
-
-	if (!rack || event.mods.isPopupMenu())
-		return;
-
-	if (!layout.clip_at(event.getPosition()))
-		context.patterns.add_clip(*rack, layout.tick_at(event.x, juce::ModifierKeys::commandModifier));
-	else if (on_open_rack)
-		on_open_rack(*rack);
 }
 
 void TimelineView::mouseMove(const juce::MouseEvent& event)

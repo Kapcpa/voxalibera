@@ -17,10 +17,6 @@ TrackListView::TrackListView(AppContext& context, TimelineViewport& viewport) : 
 	addAndMakeVisible(timeline);
 	addAndMakeVisible(header_column);
 	header_column.addAndMakeVisible(buses_row);
-	timeline.on_open_rack = [this](TrackId id) {
-		if (on_edit)
-			on_edit(id);
-	};
 	buses_row.onClick = [this] { this->context.toggle_buses(); };
 }
 

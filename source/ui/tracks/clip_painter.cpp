@@ -139,8 +139,10 @@ FadeHandles fade_handles(juce::Rectangle<float> bounds, std::int64_t length, std
 	return {bounds.getX() + (float) fade_in * pixels_per_sample, bounds.getRight() - (float) fade_out * pixels_per_sample, bounds.getY() + CLIP_HEADER_HEIGHT};
 }
 
-juce::Rectangle<float> paint_clip_background(juce::Graphics& graphics, juce::Rectangle<float> bounds, juce::Colour colour)
+void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const ClipAppearance& clip)
 {
+	const auto colour = clip.recording ? theme::RECORD : clip.colour;
+
 	graphics.setColour(colour.withAlpha(FILL_ALPHA));
 	graphics.fillRoundedRectangle(bounds, CORNER_RADIUS);
 
@@ -150,29 +152,12 @@ juce::Rectangle<float> paint_clip_background(juce::Graphics& graphics, juce::Rec
 	header.addRoundedRectangle(name_area.getX(), name_area.getY(), name_area.getWidth(), name_area.getHeight(), CORNER_RADIUS, CORNER_RADIUS, true, true, false, false);
 	graphics.setColour(colour.withAlpha(HEADER_ALPHA));
 	graphics.fillPath(header);
-	return content;
-}
-
-void paint_clip_frame(juce::Graphics& graphics, juce::Rectangle<float> bounds, const juce::String& name, juce::Colour colour, bool selected)
-{
-	graphics.setColour(selected ? theme::TEXT : colour);
-	graphics.drawRoundedRectangle(bounds, CORNER_RADIUS, selected ? SELECTED_BORDER : NORMAL_BORDER);
-	graphics.setColour(theme::TEXT);
-	graphics.setFont(juce::FontOptions(NAME_FONT_SIZE));
-	graphics.drawText(name, bounds.withHeight(CLIP_HEADER_HEIGHT).withTrimmedLeft(NAME_PADDING), juce::Justification::centredLeft);
-}
-
-void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const ClipAppearance& clip)
-{
-	const auto colour = clip.recording ? theme::RECORD : clip.colour;
-
-	const auto content = paint_clip_background(graphics, bounds, colour);
 
 	auto waveform = clip;
 	waveform.colour = colour;
 	paint_waveform(graphics, content, waveform);
 
-	if (!clip.recording && clip.length > 0) {
+	if (clip.has_fades && !clip.recording && clip.length > 0) {
 		const auto handles = fade_handles(bounds, clip.length, clip.fade_in, clip.fade_out);
 		paint_fade(graphics, content, bounds.getX(), handles.fade_in_x);
 		paint_fade(graphics, content, bounds.getRight(), handles.fade_out_x);
@@ -183,8 +168,14 @@ void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const C
 		}
 	}
 
-	paint_clip_frame(graphics, bounds, clip.name, colour, clip.selected);
+	graphics.setColour(theme::TEXT);
+	graphics.setFont(juce::FontOptions(NAME_FONT_SIZE));
+
+	graphics.drawText(clip.name, name_area.withTrimmedLeft(NAME_PADDING), juce::Justification::centredLeft);
 
 	if (std::abs(clip.gain_db) >= SHOWN_GAIN_DB)
-		graphics.drawText((clip.gain_db > 0.0f ? "+" : "") + juce::String(clip.gain_db, 1) + " dB", bounds.withHeight(CLIP_HEADER_HEIGHT).withTrimmedRight(NAME_PADDING), juce::Justification::centredRight);
+		graphics.drawText((clip.gain_db > 0.0f ? "+" : "") + juce::String(clip.gain_db, 1) + " dB", name_area.withTrimmedRight(NAME_PADDING), juce::Justification::centredRight);
+
+	graphics.setColour(clip.selected ? theme::TEXT : colour);
+	graphics.drawRoundedRectangle(bounds, CORNER_RADIUS, clip.selected ? SELECTED_BORDER : NORMAL_BORDER);
 }

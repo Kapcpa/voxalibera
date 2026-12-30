@@ -202,8 +202,9 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Drum rack panel
 
-- In the same place as the effect chain, opening one closes the other: View > Drum Rack, `D`, a double click on a rack in the tracks area, or creating a rack. It shows the rack of the selected track or sound, otherwise the last one shown.
-- Pattern clips on the timeline: double click empty space adds one of the pattern before it, double click a clip opens the panel, dragging an edge repeats or shortens the pattern, right click chooses, copies or adds a pattern. The rest works like audio clips, except that they stay on their rack.
+- In the same place as the effect chain, opening one closes the other: View > Drum Rack, `D`, or creating a rack. It shows the rack of the selected track or sound, otherwise the last one shown.
+- The buttons A, B, C in the panel are the rack's patterns. A click shows a pattern and puts it in the selected clips, `+` adds a copy of the shown one, dragging a button onto the rack's row adds a clip, like dropping a file.
+- Pattern clips look and work like audio clips: no gestures of their own, an edge only trims, `Ctrl+D` repeats. They have no gain or fades and stay on their rack.
 - Dropped files become sounds; one file dropped on a sound's name replaces its sample. Dropping on the rack's row in the tracks area works too. Files are copied into the project like any import.
 
 ### Devices

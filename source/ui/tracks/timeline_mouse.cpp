@@ -1,6 +1,5 @@
 #include "ui/tracks/timeline_mouse.h"
 
-#include "ui/drum_rack/pattern_menu.h"
 #include "ui/tracks/clip_painter.h"
 
 #include <cmath>
@@ -8,7 +7,6 @@
 namespace
 {
 	constexpr float HANDLE_SIZE = 8.0f;
-	constexpr float MAX_HANDLE_SHARE = 0.25f;
 	constexpr float GAIN_DB_PER_PIXEL = 0.2f;
 }
 
@@ -22,7 +20,7 @@ ClipZone TimelineMouse::zone_at(juce::Point<int> position, const ClipUnder& clip
 	const auto* model_clip = context.project.find_clip(clip.id);
 	const auto to_trim_left = std::abs(point.x - clip.area.getX());
 	const auto to_trim_right = std::abs(point.x - clip.area.getRight());
-	const auto near_edge = std::min(to_trim_left, to_trim_right) < std::min(HANDLE_SIZE, clip.area.getWidth() * MAX_HANDLE_SHARE);
+	const auto near_edge = std::min(to_trim_left, to_trim_right) < HANDLE_SIZE;
 	const auto nearest_edge = to_trim_left <= to_trim_right ? ClipZone::trim_left : ClipZone::trim_right;
 
 	if (model_clip == nullptr)
@@ -68,7 +66,7 @@ juce::MouseCursor TimelineMouse::cursor_at(juce::Point<int> position) const
 
 void TimelineMouse::down(const juce::MouseEvent& event)
 {
-	if (start_comp(event) || open_pattern_menu(event))
+	if (start_comp(event))
 		return;
 
 	const auto clip = layout.clip_at(event.getPosition());
@@ -102,24 +100,6 @@ std::int64_t TimelineMouse::start_of(ClipId id) const
 		return ticks_to_samples(pattern_clip->start, context.project.tempo, layout.sample_rate());
 
 	return context.project.find_clip(id)->start;
-}
-
-bool TimelineMouse::open_pattern_menu(const juce::MouseEvent& event)
-{
-	const auto rack = layout.rack_at(event.y);
-
-	if (!event.mods.isPopupMenu() || !rack)
-		return false;
-
-	if (const auto clip = layout.clip_at(event.getPosition())) {
-		context.selection.select_only(clip->id);
-		show_pattern_clip_menu(context, clip->id);
-	} else {
-		context.selection.select_only(*rack);
-		show_new_pattern_clip_menu(context, *rack, layout.tick_at(event.x, juce::ModifierKeys::commandModifier));
-	}
-
-	return true;
 }
 
 bool TimelineMouse::start_comp(const juce::MouseEvent& event)
