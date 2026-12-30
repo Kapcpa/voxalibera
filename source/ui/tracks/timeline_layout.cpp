@@ -12,14 +12,9 @@ namespace
 	constexpr double MIN_GRID_LINE_SPACING = 6.0;
 }
 
-int header_height(const Project& project, const Track& track)
+int track_height(const Track& track)
 {
-	return track.id == MASTER_TRACK || project.is_bus(track.id) ? TimelineViewport::BUS_HEIGHT : TimelineViewport::TRACK_HEIGHT;
-}
-
-int track_height(const Project& project, const Track& track)
-{
-	return header_height(project, track) + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0) + automation_height(track);
+	return TimelineViewport::TRACK_HEIGHT + (shows_lanes(track) ? lane_count(track) * TimelineViewport::LANE_HEIGHT : 0) + automation_height(track);
 }
 
 int automation_height(const Track& track)
@@ -49,10 +44,10 @@ std::vector<const Track*> shown_tracks(const Project& project)
 
 int rows_height(const Project& project)
 {
-	auto height = project.shows_buses ? TimelineViewport::BUS_GAP : 0;
+	auto height = TimelineViewport::BUSES_ROW_HEIGHT;
 
 	for (const auto* track : shown_tracks(project))
-		height += track_height(project, *track);
+		height += track_height(*track);
 
 	return height;
 }
@@ -122,22 +117,21 @@ std::int64_t TimelineLayout::sample_at(int x, const juce::ModifierKeys& modifier
 
 int TimelineLayout::track_top(size_t track_index) const
 {
-	const auto& project = context.project;
-	const auto tracks = shown_tracks(project);
+	const auto tracks = shown_tracks(context.project);
 	auto top = -viewport.scroll_y;
 
 	for (size_t index = 0; index < std::min(track_index, tracks.size()); ++index)
-		top += track_height(project, *tracks[index]);
+		top += track_height(*tracks[index]);
 
-	if (project.shows_buses && track_index >= project.tracks.size())
-		top += TimelineViewport::BUS_GAP;
+	if (track_index >= context.project.tracks.size())
+		top += TimelineViewport::BUSES_ROW_HEIGHT;
 
 	return top + (int) (track_index - std::min(track_index, tracks.size())) * TimelineViewport::TRACK_HEIGHT;
 }
 
 int TimelineLayout::tracks_bottom() const
 {
-	return track_top(context.project.tracks.size()) - (context.project.shows_buses ? TimelineViewport::BUS_GAP : 0);
+	return track_top(context.project.tracks.size()) - TimelineViewport::BUSES_ROW_HEIGHT;
 }
 
 int TimelineLayout::lane_top(size_t track_index, int lane) const
@@ -148,7 +142,7 @@ int TimelineLayout::lane_top(size_t track_index, int lane) const
 int TimelineLayout::automation_top(size_t track_index, size_t lane) const
 {
 	const auto& track = *shown_tracks(context.project)[track_index];
-	return track_top(track_index) + track_height(context.project, track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
+	return track_top(track_index) + track_height(track) - automation_height(track) + (int) lane * TimelineViewport::AUTOMATION_HEIGHT;
 }
 
 juce::Rectangle<float> TimelineLayout::clip_area(size_t track_index, std::int64_t start, std::int64_t length) const
@@ -216,7 +210,7 @@ int TimelineLayout::track_index_at(int y) const
 		return -1;
 
 	for (size_t index = 0; index < tracks.size(); ++index)
-		if (y < track_top(index) + track_height(context.project, *tracks[index]))
+		if (y < track_top(index) + track_height(*tracks[index]))
 			return (int) index;
 
 	return (int) tracks.size() + (y - track_top(tracks.size())) / TimelineViewport::TRACK_HEIGHT;

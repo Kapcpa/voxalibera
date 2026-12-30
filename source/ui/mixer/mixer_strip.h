@@ -40,6 +40,7 @@ private:
 	TrackId id;
 	juce::Colour colour;
 	bool selected = false;
+	bool automated = false;
 	std::optional<juce::Colour> output_colour;
 	juce::Rectangle<int> name_plate;
 	juce::Label name;

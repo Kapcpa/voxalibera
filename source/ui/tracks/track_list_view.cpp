@@ -8,12 +8,16 @@
 namespace
 {
 	constexpr float REORDER_LINE_HEIGHT = 2.0f;
+	constexpr int BUS_DIVIDER_HEIGHT = 2;
+	constexpr int BUSES_ROW_MARGIN = 4;
 }
 
 TrackListView::TrackListView(AppContext& context, TimelineViewport& viewport) : context(context), viewport(viewport), layout{context, viewport}, timeline(context, viewport)
 {
 	addAndMakeVisible(timeline);
 	addAndMakeVisible(header_column);
+	header_column.addAndMakeVisible(buses_row);
+	buses_row.onClick = [this] { this->context.toggle_buses(); };
 }
 
 void TrackListView::sync()
@@ -21,6 +25,7 @@ void TrackListView::sync()
 	sync_headers();
 	sync_automation();
 	sync_add_rows();
+	buses_row.show(context.project);
 }
 
 void TrackListView::layout_rows()
@@ -39,7 +44,7 @@ void TrackListView::reveal(TrackId id)
 		return;
 
 	const auto top = layout.track_top((size_t) (found - tracks.begin()));
-	const auto below_view = top + track_height(context.project, **found) - getHeight();
+	const auto below_view = top + track_height(**found) - getHeight();
 
 	viewport.scroll_y += std::min(top, std::max(0, below_view));
 	++viewport.revision;
@@ -48,11 +53,6 @@ void TrackListView::reveal(TrackId id)
 void TrackListView::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::PANEL_BACKGROUND);
-
-	if (context.project.shows_buses) {
-		graphics.setColour(theme::BUS_BACKGROUND);
-		graphics.fillRect(getLocalBounds().withTop(layout.tracks_bottom()));
-	}
 
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawVerticalLine(TrackHeader::WIDTH, 0.0f, (float) getHeight());
@@ -174,10 +174,11 @@ void TrackListView::layout_automation(size_t track_index)
 void TrackListView::layout_headers()
 {
 	const auto tracks = shown_tracks(context.project);
+	buses_row.setBounds(juce::Rectangle<int>(0, layout.tracks_bottom(), header_column.getWidth(), TimelineViewport::BUSES_ROW_HEIGHT).reduced(AutomationLaneHeader::PADDING, BUSES_ROW_MARGIN));
 
 	for (size_t position = 0; position < tracks.size(); ++position) {
 		const auto& track = *tracks[position];
-		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(context.project, track) - automation_height(track));
+		headers[track.id]->setBounds(0, layout.track_top(position), header_column.getWidth(), track_height(track) - automation_height(track));
 		layout_automation(position);
 	}
 }
@@ -193,7 +194,7 @@ size_t TrackListView::gap_at(int y) const
 	if ((size_t) index >= tracks.size())
 		return tracks.size();
 
-	const auto below_middle = y - layout.track_top((size_t) index) > track_height(context.project, tracks[(size_t) index]) / 2;
+	const auto below_middle = y - layout.track_top((size_t) index) > track_height(tracks[(size_t) index]) / 2;
 	return (size_t) index + (below_middle ? 1 : 0);
 }
 
@@ -222,6 +223,11 @@ void TrackListView::drop_track(TrackId id, int y)
 
 void TrackListView::paintOverChildren(juce::Graphics& graphics)
 {
+	if (context.project.shows_buses) {
+		graphics.setColour(theme::BUS_DIVIDER);
+		graphics.fillRect(0, layout.tracks_bottom() - BUS_DIVIDER_HEIGHT / 2, getWidth(), BUS_DIVIDER_HEIGHT);
+	}
+
 	if (!reorder_gap)
 		return;
 

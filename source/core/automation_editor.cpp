@@ -63,10 +63,14 @@ void AutomationEditor::add_lane(TrackId id, const ParameterAddress& address)
 {
 	const auto* track = project.find_track(id);
 
-	if (track == nullptr || std::ranges::find(track->automation_lanes, address) != track->automation_lanes.end())
+	if (track == nullptr)
 		return;
 
-	auto lanes = track->automation_lanes;
+	auto lanes = all_automation_lanes(*track);
+
+	if (std::ranges::find(lanes, address) != lanes.end())
+		return;
+
 	lanes.push_back(address);
 	edits.begin("Add Automation Lane").set(id, &Track::automation_lanes, lanes);
 }
@@ -75,30 +79,36 @@ void AutomationEditor::change_lane(TrackId id, const ParameterAddress& from, con
 {
 	const auto* track = project.find_track(id);
 
-	if (track == nullptr || std::ranges::find(track->automation_lanes, to) != track->automation_lanes.end())
+	if (track == nullptr)
 		return;
 
-	auto lanes = track->automation_lanes;
+	auto lanes = all_automation_lanes(*track);
 	const auto changed = std::ranges::find(lanes, from);
 
-	if (changed == lanes.end())
+	if (changed == lanes.end() || std::ranges::find(lanes, to) != lanes.end())
 		return;
 
-	*changed = to;
+	if (automation_of(project, from).is_empty())
+		*changed = to;
+	else
+		lanes.insert(changed + 1, to);
+
 	edits.begin("Change Automation Lane").set(id, &Track::automation_lanes, lanes);
 }
 
-void AutomationEditor::hide_lane(TrackId id, const ParameterAddress& address)
+void AutomationEditor::remove_lane(TrackId id, const ParameterAddress& address)
 {
 	const auto* track = project.find_track(id);
 
 	if (track == nullptr)
 		return;
 
-	auto lanes = track->automation_lanes;
+	auto lanes = all_automation_lanes(*track);
 
 	if (std::erase(lanes, address) == 0)
 		return;
 
-	edits.begin("Hide Automation Lane").set(id, &Track::automation_lanes, lanes);
+	auto edit = edits.begin("Delete Automation");
+	edit.set_automation(address, {});
+	edit.set(id, &Track::automation_lanes, lanes);
 }

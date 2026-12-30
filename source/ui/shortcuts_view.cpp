@@ -45,7 +45,6 @@ namespace
 		{"Automation lanes",
 		 {
 			 {"Chevron in track header", "Show or hide the lanes"},
-			 {"Buses, above the track headers", "Show or hide the buses and the master"},
 			 {"Right-click a mixer strip", "Show its lanes"},
 			 {"Click", "Add a point"},
 			 {"Drag a point", "Move it, snapped to the grid"},

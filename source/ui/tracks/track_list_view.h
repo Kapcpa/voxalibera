@@ -4,6 +4,7 @@
 #include "ui/tracks/automation_add_row.h"
 #include "ui/tracks/automation_lane.h"
 #include "ui/tracks/automation_lane_header.h"
+#include "ui/tracks/buses_row.h"
 #include "ui/tracks/timeline_view.h"
 #include "ui/tracks/track_header.h"
 
@@ -56,6 +57,7 @@ private:
 	TimelineLayout layout;
 	TimelineView timeline;
 	juce::Component header_column;
+	BusesRow buses_row;
 	std::map<TrackId, std::unique_ptr<TrackHeader>> headers;
 	std::vector<LaneViews> automation_lanes;
 	std::map<TrackId, std::unique_ptr<AutomationAddRow>> automation_add_rows;

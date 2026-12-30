@@ -21,14 +21,14 @@ namespace
 	constexpr int REORDER_THRESHOLD = 4;
 	constexpr int KEEP_COMP_WIDTH = 78;
 	constexpr int VOLUME_TEXT_WIDTH = 54;
-	constexpr int BUS_VOLUME_WIDTH = 64;
 	constexpr float NAME_FONT_SIZE = 14.0f;
 	constexpr float DETAILS_FONT_SIZE = 12.0f;
 	constexpr double MIN_VOLUME_DB = -60.0;
 	constexpr double MAX_VOLUME_DB = 6.0;
 	constexpr double VOLUME_STEP_DB = 0.1;
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
-
+	constexpr auto BUS_DETAILS = "Bus";
+	constexpr auto MASTER_DETAILS = "Main output";
 }
 
 TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id(id)
@@ -72,15 +72,17 @@ TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id
 	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
 		addAndMakeVisible(child);
 
-	if (!is_track()) {
-		volume.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
-		volume.setPopupDisplayEnabled(true, true, nullptr);
-	}
-
-	details.setVisible(is_track());
 	arm_button.setVisible(is_track());
 	mute_button.setVisible(!is_master());
 	solo_button.setVisible(!is_master());
+}
+
+juce::String TrackHeader::describe_details(const Track& track) const
+{
+	if (is_master())
+		return MASTER_DETAILS;
+
+	return is_track() ? describe_channels(track.channels) + " · " + describe_input(track.input, track.channels) : juce::String(BUS_DETAILS);
 }
 
 bool TrackHeader::is_track() const
@@ -111,7 +113,7 @@ void TrackHeader::show(const Track& track, bool is_selected)
 	if (!name.isBeingEdited())
 		name.setText(track.name, juce::dontSendNotification);
 
-	details.setText(describe_channels(track.channels) + " · " + describe_input(track.input, track.channels), juce::dontSendNotification);
+	details.setText(describe_details(track), juce::dontSendNotification);
 	automated = !automated_parameters(track).empty();
 	expanded = track.expanded;
 	takes_count.setText(juce::String(lane_count(track)) + " takes", juce::dontSendNotification);
@@ -141,8 +143,7 @@ void TrackHeader::follow_automation()
 
 void TrackHeader::paint(juce::Graphics& graphics)
 {
-	graphics.fillAll(selected ? theme::WIDGET_BACKGROUND : is_track() ? theme::PANEL_BACKGROUND
-																	  : theme::BUS_BACKGROUND);
+	graphics.fillAll(selected ? theme::WIDGET_BACKGROUND : theme::PANEL_BACKGROUND);
 	graphics.setColour(colour);
 	graphics.fillRect(getLocalBounds().removeFromLeft(COLOUR_STRIP_WIDTH));
 	graphics.setColour(theme::PANEL_BORDER);
@@ -156,28 +157,8 @@ juce::Rectangle<int> TrackHeader::expander_area() const
 	return getLocalBounds().withTrimmedLeft(COLOUR_STRIP_WIDTH).removeFromBottom(EXPANDER_HEIGHT);
 }
 
-void TrackHeader::layout_bus()
-{
-	auto area = getLocalBounds().withTrimmedLeft(COLOUR_STRIP_WIDTH).reduced(PADDING, PADDING / 2).removeFromTop(ROW_HEIGHT);
-	auto toggles = area.removeFromRight(PLUGINS_BUTTON_WIDTH + 2 * (TOGGLE_SIZE + TOGGLE_GAP));
-
-	solo_button.setBounds(toggles.removeFromRight(TOGGLE_SIZE));
-	toggles.removeFromRight(TOGGLE_GAP);
-	mute_button.setBounds(toggles.removeFromRight(TOGGLE_SIZE));
-	toggles.removeFromRight(TOGGLE_GAP);
-	plugins_button.setBounds(toggles);
-	area.removeFromRight(TOGGLE_GAP);
-	volume.setBounds(area.removeFromRight(BUS_VOLUME_WIDTH));
-	name.setBounds(area);
-}
-
 void TrackHeader::resized()
 {
-	if (!is_track()) {
-		layout_bus();
-		return;
-	}
-
 	auto area = getLocalBounds().withTrimmedLeft(COLOUR_STRIP_WIDTH).reduced(PADDING, PADDING / 2);
 
 	auto top = area.removeFromTop(ROW_HEIGHT);

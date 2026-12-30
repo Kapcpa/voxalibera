@@ -72,6 +72,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		 }},
 		{command::TOGGLE_MIXER, [this] { toggle_mixer(); }},
 		{command::TOGGLE_PLUGIN_CHAIN, [this] { toggle_plugin_chain(); }},
+		{command::TOGGLE_BUSES, [this] { this->context.toggle_buses(); }},
 		{command::PLAY_STOP, [this] { this->context.toggle_playback(); }},
 		{command::RETURN_TO_START, [this] {
 			 if (!main_view.plugin_chain.activate_selection())
@@ -283,6 +284,9 @@ void MainWindow::describe_dynamic_command(juce::CommandID id, juce::ApplicationC
 
 	if (id == command::TOGGLE_PLUGIN_CHAIN)
 		info.setTicked(main_view.is_plugin_chain_visible());
+
+	if (id == command::TOGGLE_BUSES)
+		info.setTicked(context.project.shows_buses);
 
 	if (id == command::TOGGLE_LOOP)
 		info.setTicked(context.project.loop.enabled);

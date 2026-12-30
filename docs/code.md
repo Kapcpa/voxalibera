@@ -126,7 +126,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 
 - `main_view` - the main window's zones: transport bar, tracks area, mixer.
 - `mixer/mixer_view` - the master strip on the left, then one strip per track and per bus, scrolling sideways.
-- `mixer/mixer_strip` - pan, values, fader with meter, FX, mute, solo and a colour name plate; the master keeps the same sections so all faders line up, and has its own FX button.
+- `mixer/mixer_strip` - pan, values, fader with meter, FX, mute, solo and a colour name plate; the master keeps the same sections so all faders line up, and has its own FX button; a dot marks automation.
 - `shortcuts_view` - the Keyboard Shortcuts dialog: the commands with keys, and the mouse gestures.
 - `export_dialog` - the Export Mix dialog: file, format, range (whole song or the loop range), length, progress.
 - `transport_bar` - play, stop, record, position (or the count-in beats), tempo, time signature, metronome, count-in, and a warning when clips don't match the device's sample rate.
@@ -136,13 +136,13 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `parts/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
 - `parts/chevron` - the arrow that expands and collapses things.
 - `parts/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
-- `tracks/track_area_view` - the ruler, the Buses toggle and the list of tracks; scrolling, zoom, following the playhead.
+- `tracks/track_area_view` - the ruler, the + Track button and the list of tracks; scrolling, zoom, following the playhead.
 - `tracks/track_list_view` - headers and timeline of the tracks, and of the buses and the master when shown, with their automation lanes; the drop line while a track is dragged to a new place.
-- `tracks/buses_button` - the toggle that shows the buses and the master; a dot marks hidden automation.
 - `tracks/track_header` - the name of a track, bus or the master, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
 - `tracks/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
 - `tracks/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
-- `tracks/automation_lane_header` - what the lane automates, its value now, and a button to hide it.
+- `tracks/automation_lane_header` - what the lane automates, its value now, and a button to delete it.
+- `tracks/buses_row` - the button under the last track that shows the buses and the master; its chevron is lit when it hides automation.
 - `tracks/automation_add_row` - the Add automation button under the lanes of an expanded track.
 - `tracks/automation_menu` - the menu of everything that can be automated on a track.
 - `tracks/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.

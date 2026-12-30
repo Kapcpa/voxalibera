@@ -4,14 +4,15 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-class BusesButton : public juce::TextButton
+class BusesRow : public juce::TextButton
 {
 public:
-	BusesButton();
+	BusesRow();
 
 	void show(const Project& project);
 	void paintButton(juce::Graphics& graphics, bool is_hovered, bool is_down) override;
 
 private:
+	bool expanded = false;
 	bool hides_automation = false;
 };

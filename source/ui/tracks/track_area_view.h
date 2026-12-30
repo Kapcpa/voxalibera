@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/app_context.h"
-#include "ui/tracks/buses_button.h"
 #include "ui/tracks/ruler_view.h"
 #include "ui/tracks/track_list_view.h"
 
@@ -34,7 +33,6 @@ private:
 	RulerView ruler;
 	TrackListView tracks;
 	juce::TextButton add_track_button{"+ Track"};
-	BusesButton buses_button;
 	int shown_project_revision = -1;
 	int shown_selection_revision = -1;
 	int shown_viewport_revision = -1;

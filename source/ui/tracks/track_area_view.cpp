@@ -12,7 +12,6 @@ namespace
 	constexpr double FOLLOW_RIGHT_EDGE = 0.9;
 	constexpr double FOLLOW_LEFT_MARGIN = 0.1;
 	constexpr int ADD_BUTTON_MARGIN = 4;
-	constexpr int BUSES_BUTTON_WIDTH = 72;
 }
 
 TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(context, viewport), tracks(context, viewport)
@@ -22,7 +21,6 @@ TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(cont
 		if (on_add_track)
 			on_add_track();
 	};
-	buses_button.onClick = [this] { this->context.toggle_buses(); };
 
 	tracks.on_show_plugins = [this](TrackId id) {
 		if (on_show_plugins)
@@ -35,7 +33,6 @@ TrackAreaView::TrackAreaView(AppContext& context) : context(context), ruler(cont
 
 	addAndMakeVisible(ruler);
 	addAndMakeVisible(add_track_button);
-	addAndMakeVisible(buses_button);
 	addAndMakeVisible(tracks);
 }
 
@@ -52,7 +49,6 @@ void TrackAreaView::show_changes()
 
 	if (structure_changed) {
 		tracks.sync();
-		buses_button.show(context.project);
 		++viewport.revision;
 	}
 
@@ -157,10 +153,7 @@ void TrackAreaView::resized()
 	auto area = getLocalBounds();
 	auto top = area.removeFromTop(RulerView::HEIGHT);
 
-	auto buttons = top.removeFromLeft(TrackHeader::WIDTH).reduced(ADD_BUTTON_MARGIN);
-	buses_button.setBounds(buttons.removeFromRight(BUSES_BUTTON_WIDTH));
-	buttons.removeFromRight(ADD_BUTTON_MARGIN);
-	add_track_button.setBounds(buttons);
+	add_track_button.setBounds(top.removeFromLeft(TrackHeader::WIDTH).reduced(ADD_BUTTON_MARGIN));
 	ruler.setBounds(top);
 
 	tracks.setBounds(area);

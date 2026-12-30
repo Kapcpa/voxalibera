@@ -12,11 +12,10 @@ struct TimelineViewport
 	static constexpr double MIN_PIXELS_PER_BEAT = 2.0;
 	static constexpr double MAX_PIXELS_PER_BEAT = 400.0;
 	static constexpr int TRACK_HEIGHT = 64;
-	static constexpr int BUS_HEIGHT = 40;
-	static constexpr int BUS_GAP = 20;
 	static constexpr int LANE_HEIGHT = 36;
 	static constexpr int AUTOMATION_HEIGHT = 64;
 	static constexpr int ADD_AUTOMATION_HEIGHT = 32;
+	static constexpr int BUSES_ROW_HEIGHT = 32;
 
 	double beat_to_x(double beat) const { return (beat - first_beat) * pixels_per_beat; }
 	double x_to_beat(double x) const { return first_beat + x / pixels_per_beat; }
@@ -41,8 +40,7 @@ struct LaneUnder
 	int lane = 0;
 };
 
-int header_height(const Project& project, const Track& track);
-int track_height(const Project& project, const Track& track);
+int track_height(const Track& track);
 int automation_height(const Track& track);
 std::vector<const Track*> shown_tracks(const Project& project);
 int rows_height(const Project& project);

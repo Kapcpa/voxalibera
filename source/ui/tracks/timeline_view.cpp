@@ -96,24 +96,18 @@ void TimelineView::paint_lanes(juce::Graphics& graphics)
 {
 	const auto tracks = shown_tracks(context.project);
 
-	if (context.project.shows_buses) {
-		graphics.setColour(theme::BUS_BACKGROUND);
-		graphics.fillRect(getLocalBounds().withTop(layout.tracks_bottom()));
-	}
-
 	for (size_t position = 0; position < tracks.size(); ++position) {
 		const auto& track = *tracks[position];
 		const auto top = layout.track_top(position);
-		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(context.project, track));
-		const auto header = header_height(context.project, track);
+		const auto row = juce::Rectangle<int>(0, top, getWidth(), track_height(track));
 
 		if (context.selection.contains(track.id)) {
 			graphics.setColour(theme::LANE_SELECTED);
-			graphics.fillRect(row.withHeight(header));
+			graphics.fillRect(row.withHeight(TimelineViewport::TRACK_HEIGHT));
 		}
 
 		graphics.setColour(theme::TAKE_LANES);
-		graphics.fillRect(row.withTrimmedTop(header));
+		graphics.fillRect(row.withTrimmedTop(TimelineViewport::TRACK_HEIGHT));
 		graphics.setColour(theme::GRID_BEAT);
 
 		if (shows_lanes(track))
