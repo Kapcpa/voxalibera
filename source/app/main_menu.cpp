@@ -42,6 +42,7 @@ namespace
 
 	constexpr juce::CommandID SEPARATOR = 0;
 	constexpr juce::CommandID RECENT_MENU = -1;
+	constexpr juce::CommandID GRID_MENU = -2;
 	constexpr int FIRST_RECENT_ITEM = 10000;
 
 	juce::String describe_recent(const juce::File& file)
@@ -58,13 +59,15 @@ namespace
 		std::vector<juce::CommandID> items;
 	};
 
+	const std::vector<juce::CommandID> GRID_ITEMS{command::TOGGLE_SNAP, command::ADAPTIVE_GRID, command::TRIPLET_GRID, SEPARATOR, command::FINER_GRID, command::COARSER_GRID};
+
 	const std::vector<Menu> MENUS{
 		{"File", {command::NEW_PROJECT, command::OPEN_PROJECT, RECENT_MENU, SEPARATOR, command::SAVE_PROJECT, command::SAVE_PROJECT_AS, SEPARATOR, command::IMPORT_FILE, command::EXPORT_MIX, SEPARATOR, command::CLEAN_UP_PROJECT, SEPARATOR, command::QUIT}},
-		{"Edit", {command::UNDO, command::REDO, SEPARATOR, command::CUT, command::COPY, command::PASTE, command::DUPLICATE, command::DELETE_SELECTION, command::DESELECT, SEPARATOR, command::SPLIT, SEPARATOR, command::TOGGLE_SNAP, command::ADAPTIVE_GRID, command::TRIPLET_GRID, command::FINER_GRID, command::COARSER_GRID}},
-		{"View", {command::TOGGLE_MIXER, command::TOGGLE_PLUGIN_CHAIN, command::TOGGLE_BUSES}},
+		{"Edit", {command::UNDO, command::REDO, SEPARATOR, command::CUT, command::COPY, command::PASTE, command::DUPLICATE, command::DELETE_SELECTION, SEPARATOR, command::SPLIT, command::DESELECT, SEPARATOR, GRID_MENU}},
+		{"Track", {command::NEW_TRACK, SEPARATOR, command::ARM_TRACKS, command::EXPAND_TRACKS, SEPARATOR, command::MOVE_TRACKS_UP, command::MOVE_TRACKS_DOWN, SEPARATOR, command::TRACK_SETTINGS}},
+		{"Mix", {command::MUTE_TRACKS, command::SOLO_TRACKS, command::BYPASS_TRACK_PLUGINS, SEPARATOR, command::GROUP_INTO_BUS, command::SEND_TO_NEW_BUS, command::NEW_BUS}},
 		{"Transport", {command::PLAY_STOP, command::RECORD, command::RETURN_TO_START, SEPARATOR, command::TOGGLE_LOOP, command::TOGGLE_METRONOME, command::TOGGLE_COUNT_IN}},
-		{"Track", {command::NEW_TRACK, command::TRACK_SETTINGS, command::MOVE_TRACKS_UP, command::MOVE_TRACKS_DOWN, SEPARATOR, command::ARM_TRACKS, command::MUTE_TRACKS, command::SOLO_TRACKS, command::BYPASS_TRACK_PLUGINS, SEPARATOR, command::EXPAND_TRACKS}},
-		{"Bus", {command::GROUP_INTO_BUS, command::SEND_TO_NEW_BUS, SEPARATOR, command::NEW_BUS}},
+		{"View", {command::TOGGLE_MIXER, command::TOGGLE_PLUGIN_CHAIN, command::TOGGLE_BUSES}},
 		{"Settings", {command::AUDIO_SETTINGS, command::INTERFACE_SETTINGS, command::PLUGIN_SETTINGS}},
 		{"Help", {command::KEYBOARD_SHORTCUTS, SEPARATOR, command::ABOUT}},
 	};
@@ -107,13 +110,20 @@ juce::StringArray MainMenu::getMenuBarNames()
 
 juce::PopupMenu MainMenu::getMenuForIndex(int menu_index, const juce::String&)
 {
+	return build_menu(MENUS[(size_t) menu_index].items);
+}
+
+juce::PopupMenu MainMenu::build_menu(const std::vector<juce::CommandID>& items)
+{
 	juce::PopupMenu popup;
 
-	for (const auto item : MENUS[(size_t) menu_index].items) {
+	for (const auto item : items) {
 		if (item == SEPARATOR)
 			popup.addSeparator();
 		else if (item == RECENT_MENU)
 			popup.addItem(recent_menu());
+		else if (item == GRID_MENU)
+			popup.addSubMenu("Grid", build_menu(GRID_ITEMS));
 		else
 			popup.addItem(command_item(item));
 	}

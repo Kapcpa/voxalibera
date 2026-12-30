@@ -17,7 +17,7 @@ namespace
 
 AutomationLaneHeader::AutomationLaneHeader(AppContext& context, TrackId track, const ParameterAddress& address) : context(context), track(track), address(address)
 {
-	parameter_button.setTooltip("Choose what this lane automates");
+	parameter_button.setTooltip("Choose what to automate here");
 	parameter_button.onClick = [this] {
 		show_automation_menu(this->context, this->track, parameter_button, [&automation = this->context.automation, id = this->track, from = this->address](const ParameterAddress& to) { automation.change_lane(id, from, to); });
 	};
