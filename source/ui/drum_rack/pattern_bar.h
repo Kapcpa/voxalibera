@@ -8,17 +8,6 @@
 #include <map>
 #include <memory>
 
-class PatternButton : public juce::TextButton
-{
-public:
-	explicit PatternButton(PatternId id);
-
-	void mouseDrag(const juce::MouseEvent& event) override;
-
-private:
-	PatternId id;
-};
-
 class PatternBar : public juce::Component
 {
 public:
@@ -29,9 +18,11 @@ public:
 
 	std::function<void(PatternId)> on_choose;
 	std::function<void()> on_add;
+	std::function<void()> on_add_to_track;
 
 private:
-	std::map<PatternId, std::unique_ptr<PatternButton>> buttons;
+	std::map<PatternId, std::unique_ptr<juce::TextButton>> buttons;
 	std::vector<PatternId> order;
 	juce::TextButton add_button{"+"};
+	juce::TextButton track_button{"Add to Track"};
 };

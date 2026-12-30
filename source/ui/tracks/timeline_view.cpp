@@ -79,44 +79,6 @@ void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
 		import_audio_file(context, juce::File(path), place);
 }
 
-PatternId TimelineView::pattern_dropped_on_its_rack(const SourceDetails& details) const
-{
-	const PatternId pattern{(int) details.description};
-	const auto* rack = context.project.find_track_of(pattern);
-	const auto row = layout.track_index_at(details.localPosition.y);
-	return rack != nullptr && row == context.project.index_of(rack->id) ? pattern : PatternId{};
-}
-
-bool TimelineView::isInterestedInDragSource(const SourceDetails& details)
-{
-	return details.description.isInt() && !context.recorder.is_recording();
-}
-
-void TimelineView::itemDragMove(const SourceDetails& details)
-{
-	if (pattern_dropped_on_its_rack(details).is_valid())
-		drop_place = import_place_at(details.localPosition.x, details.localPosition.y);
-	else
-		drop_place.reset();
-
-	repaint();
-}
-
-void TimelineView::itemDragExit(const SourceDetails&)
-{
-	drop_place.reset();
-	repaint();
-}
-
-void TimelineView::itemDropped(const SourceDetails& details)
-{
-	drop_place.reset();
-	repaint();
-
-	if (const auto pattern = pattern_dropped_on_its_rack(details); pattern.is_valid())
-		context.patterns.add_clip(pattern, layout.tick_at(details.localPosition.x, juce::ModifierKeys::currentModifiers));
-}
-
 void TimelineView::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::WINDOW_BACKGROUND);

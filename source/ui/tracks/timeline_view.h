@@ -10,7 +10,7 @@
 
 #include <optional>
 
-class TimelineView : public juce::Component, public juce::FileDragAndDropTarget, public juce::DragAndDropTarget
+class TimelineView : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
 	TimelineView(AppContext& context, const TimelineViewport& viewport);
@@ -26,16 +26,10 @@ public:
 	void fileDragExit(const juce::StringArray& files) override;
 	void filesDropped(const juce::StringArray& files, int x, int y) override;
 
-	bool isInterestedInDragSource(const SourceDetails& details) override;
-	void itemDragMove(const SourceDetails& details) override;
-	void itemDragExit(const SourceDetails& details) override;
-	void itemDropped(const SourceDetails& details) override;
-
 	double playhead_beat() const;
 
 private:
 	ImportPlace import_place_at(int x, int y) const;
-	PatternId pattern_dropped_on_its_rack(const SourceDetails& details) const;
 	void paint_clips(juce::Graphics& graphics);
 	void paint_pattern_clips(juce::Graphics& graphics);
 	void paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area);

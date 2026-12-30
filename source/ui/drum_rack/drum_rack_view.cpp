@@ -27,13 +27,13 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), controls(con
 	add_button.onClick = [this] { choose_files(); };
 	pattern_bar.on_choose = [this](PatternId id) {
 		shown_pattern = id;
-		this->context.patterns.use_pattern(id);
 		refresh();
 	};
 	pattern_bar.on_add = [this] {
 		shown_pattern = this->context.patterns.add_pattern(shown_rack, shown_pattern);
 		refresh();
 	};
+	pattern_bar.on_add_to_track = [this] { add_to_track(); };
 	viewport.setViewedComponent(&list, false);
 	viewport.setScrollBarsShown(true, false);
 
@@ -72,25 +72,44 @@ const Track* DrumRackView::find_rack() const
 
 const Pattern* DrumRackView::find_pattern(const Track& rack) const
 {
-	const auto& project = std::as_const(context.project);
+	const auto shown = std::ranges::find(rack.patterns, shown_pattern, &Pattern::id);
 
-	for (const auto id : context.selection.clips)
-		if (const auto* clip = project.find_pattern_clip(id); clip != nullptr && project.find_track_of(clip->pattern) == &rack)
-			return project.find_pattern(clip->pattern);
-
-	if (const auto shown = std::ranges::find(rack.patterns, shown_pattern, &Pattern::id); shown != rack.patterns.end())
+	if (shown != rack.patterns.end())
 		return &*shown;
 
 	return rack.patterns.empty() ? nullptr : &rack.patterns.front();
 }
 
-const Track* DrumRackView::selected_sound() const
+const Track* DrumRackView::find_sound(const Track& rack) const
 {
-	if (context.selection.tracks.empty())
-		return nullptr;
+	const auto selected = std::ranges::find_if(rack.sounds, [this](const Track& sound) { return context.selection.contains(sound.id); });
 
-	const auto id = context.selection.tracks.front();
-	return context.project.find_rack_of(id) == nullptr ? nullptr : std::as_const(context.project).find_track(id);
+	if (selected != rack.sounds.end())
+		return &*selected;
+
+	const auto shown = std::ranges::find(rack.sounds, shown_sound, &Track::id);
+
+	if (shown != rack.sounds.end())
+		return &*shown;
+
+	return rack.sounds.empty() ? nullptr : &rack.sounds.front();
+}
+
+void DrumRackView::follow_selected_clip()
+{
+	if (context.selection.clips.empty())
+		return;
+
+	if (const auto* clip = std::as_const(context.project).find_pattern_clip(context.selection.clips.front()))
+		shown_pattern = clip->pattern;
+}
+
+void DrumRackView::add_to_track()
+{
+	const auto rate = context.engine.sample_rate.load();
+
+	if (!context.recorder.is_recording())
+		context.patterns.add_to_track(shown_pattern, samples_to_ticks(context.engine.transport.position(), context.project.tempo, rate));
 }
 
 void DrumRackView::update()
@@ -101,6 +120,9 @@ void DrumRackView::update()
 	}
 
 	if (context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision) {
+		if (context.selection.revision != shown_selection_revision)
+			follow_selected_clip();
+
 		shown_project_revision = context.project.revision;
 		shown_selection_revision = context.selection.revision;
 		refresh();
@@ -114,7 +136,9 @@ void DrumRackView::refresh()
 	title.setText(rack != nullptr ? rack->name : juce::String(), juce::dontSendNotification);
 	viewport.setVisible(rack != nullptr);
 	pattern_bar.setVisible(rack != nullptr);
-	controls.show(selected_sound());
+	const auto* sound = rack != nullptr ? find_sound(*rack) : nullptr;
+	shown_sound = sound != nullptr ? sound->id : TrackId{};
+	controls.show(sound);
 
 	if (rack != nullptr) {
 		const auto* pattern = find_pattern(*rack);
@@ -125,7 +149,7 @@ void DrumRackView::refresh()
 		rows.clear();
 	}
 
-	layout_rows();
+	resized();
 	repaint();
 }
 
@@ -263,7 +287,9 @@ void DrumRackView::paint(juce::Graphics& graphics)
 void DrumRackView::resized()
 {
 	auto area = getLocalBounds().withTrimmedTop(1);
-	controls.setBounds(area.removeFromRight(SoundControls::WIDTH));
+
+	if (controls.isVisible())
+		controls.setBounds(area.removeFromRight(SoundControls::WIDTH));
 
 	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
 	title.setBounds(header.removeFromLeft(SoundRow::NAME_WIDTH - HEADER_PADDING));

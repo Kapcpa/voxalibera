@@ -437,38 +437,36 @@ TEST_CASE("pattern clips move, copy and get deleted together with audio clips")
 	CHECK(beat.project.find_pattern_clip(beat.clip)->start == 3840);
 }
 
-TEST_CASE("choosing or adding a pattern changes the selected clips")
+TEST_CASE("a new pattern is a copy that leaves clips and the original alone")
 {
 	Beat beat;
-	const auto unused = beat.patterns.add_pattern(beat.rack, beat.verse);
-	CHECK(beat.project.find_pattern(unused)->name == "B");
-	CHECK(beat.project.find_pattern(unused)->notes == beat.project.find_pattern(beat.verse)->notes);
-	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
-
 	beat.selection.select_only(beat.clip);
 	const auto copy = beat.patterns.add_pattern(beat.rack, beat.verse);
-	CHECK(beat.project.find_pattern(copy)->name == "C");
-	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == copy);
+	CHECK(beat.project.find_pattern(copy)->name == "B");
+	CHECK(beat.project.find_pattern(copy)->notes == beat.project.find_pattern(beat.verse)->notes);
+	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
 
 	beat.edits.begin("Clear").set(copy, &Pattern::notes, std::vector<Note>{});
 	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 2);
-
-	beat.patterns.use_pattern(beat.verse);
-	CHECK(beat.project.find_pattern_clip(beat.clip)->pattern == beat.verse);
 }
 
-TEST_CASE("a dropped pattern becomes a clip as long as the pattern")
+TEST_CASE("adding a pattern to the track again puts it after the last one")
 {
 	Beat beat;
-	beat.patterns.add_clip(beat.verse, 5 * 3840 + 960);
+	const auto added_start = [&](std::int64_t tick) {
+		beat.patterns.add_to_track(beat.verse, tick);
+		const auto* added = beat.project.find_pattern_clip(beat.selection.clips.front());
+		CHECK(added->length == 3840);
+		return added->start;
+	};
 
-	const auto* added = beat.project.find_pattern_clip(beat.selection.clips.front());
-	CHECK(added->start == 5 * 3840 + 960);
-	CHECK(added->offset == 0);
-	CHECK(added->length == 3840);
+	CHECK(added_start(100) == 0);
+	CHECK(added_start(100) == 3840 + 7680);
+	CHECK(added_start(100) == 3840 + 7680 + 3840);
+	CHECK(added_start(20 * 3840 + 5) == 20 * 3840);
 
 	beat.edits.undo();
-	CHECK(beat.drum_track().pattern_clips.size() == 1);
+	CHECK(beat.drum_track().pattern_clips.size() == 4);
 }
 
 TEST_CASE("the waveform of a pattern clip shows the hits it plays")

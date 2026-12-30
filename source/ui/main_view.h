@@ -11,7 +11,7 @@
 
 #include <functional>
 
-class MainView : public juce::Component, public juce::DragAndDropContainer
+class MainView : public juce::Component
 {
 public:
 	explicit MainView(AppContext& context);

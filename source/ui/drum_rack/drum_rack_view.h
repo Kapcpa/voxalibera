@@ -29,8 +29,10 @@ public:
 
 private:
 	const Track* find_rack() const;
-	const Track* selected_sound() const;
+	const Track* find_sound(const Track& rack) const;
 	const Pattern* find_pattern(const Track& rack) const;
+	void follow_selected_clip();
+	void add_to_track();
 	void refresh();
 	void sync_rows(const Track& rack);
 	void layout_rows();
@@ -43,6 +45,7 @@ private:
 	AppContext& context;
 	TrackId shown_rack;
 	PatternId shown_pattern;
+	TrackId shown_sound;
 	juce::Label title;
 	PatternBar pattern_bar;
 	juce::TextButton add_button{"+ Add sounds"};
