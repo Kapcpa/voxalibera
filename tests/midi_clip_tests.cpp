@@ -252,6 +252,24 @@ TEST_CASE("a clip's notes become events at the device's rate")
 	CHECK(events[1].velocity == 64);
 }
 
+TEST_CASE("a clip's velocity shifts all its notes and keeps their own")
+{
+	Song song;
+	song.clips.set_velocity_offset(song.clip, -40);
+	auto events = song.events();
+	CHECK(events[0].velocity == 87);
+	CHECK(events[1].velocity == 24);
+	CHECK(song.midi_clips()[0].notes[1] == note(BEAT, 2 * BEAT, E4, 0.5f));
+	CHECK(read_project(write_project(song.project, "test"))->project.tracks.front().midi_clips[0].velocity_offset == -40);
+
+	song.clips.set_velocity_offset(song.clip, -500);
+	events = song.events();
+	CHECK(events[0].velocity == 1);
+
+	song.edits.undo();
+	CHECK(song.midi_clips()[0].velocity_offset == 0);
+}
+
 TEST_CASE("trimming hides notes and gives them back")
 {
 	Song song;

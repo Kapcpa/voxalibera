@@ -25,6 +25,7 @@ struct ClipAppearance
 	std::int64_t fade_in = 0;
 	std::int64_t fade_out = 0;
 	std::optional<ClipNotes> notes{};
+	int velocity_offset = 0;
 };
 
 struct FadeHandles

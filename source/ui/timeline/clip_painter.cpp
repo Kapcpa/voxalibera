@@ -206,6 +206,9 @@ void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const C
 	if (std::abs(clip.gain_db) >= SHOWN_GAIN_DB)
 		graphics.drawText((clip.gain_db > 0.0f ? "+" : "") + juce::String(clip.gain_db, 1) + " dB", name_area.withTrimmedRight(NAME_PADDING), juce::Justification::centredRight);
 
+	if (clip.velocity_offset != 0)
+		graphics.drawText((clip.velocity_offset > 0 ? "+" : "") + juce::String(clip.velocity_offset) + " vel", name_area.withTrimmedRight(NAME_PADDING), juce::Justification::centredRight);
+
 	graphics.setColour(clip.selected ? theme::TEXT : colour);
 	graphics.drawRoundedRectangle(bounds, CORNER_RADIUS, clip.selected ? SELECTED_BORDER : NORMAL_BORDER);
 }

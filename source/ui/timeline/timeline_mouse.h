@@ -25,6 +25,7 @@ struct ClipGesture
 	double grab_beat = 0.0;
 	int grab_track = 0;
 	float gain_db = 0.0f;
+	int velocity_offset = 0;
 	ClipMove move;
 };
 

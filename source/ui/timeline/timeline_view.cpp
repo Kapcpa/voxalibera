@@ -254,6 +254,7 @@ void TimelineView::paint_midi_clips(juce::Graphics& graphics)
 			shown.length = clip.length;
 			shown.notes = clip_notes(clip);
 			shown.selected = selected;
+			shown.velocity_offset = clip.velocity_offset;
 			paint_clip(graphics, area, shown);
 		}
 }
