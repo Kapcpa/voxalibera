@@ -8,6 +8,7 @@ namespace
 {
 	constexpr float HANDLE_SIZE = 8.0f;
 	constexpr float GAIN_DB_PER_PIXEL = 0.2f;
+	constexpr float VELOCITY_PER_PIXEL = 0.5f;
 }
 
 TimelineMouse::TimelineMouse(AppContext& context, const TimelineLayout& layout) : context(context), layout(layout)
@@ -23,6 +24,11 @@ ClipZone TimelineMouse::zone_at(juce::Point<int> position, const ClipUnder& clip
 	const auto near_edge = std::min(to_trim_left, to_trim_right) < HANDLE_SIZE;
 	const auto nearest_edge = to_trim_left <= to_trim_right ? ClipZone::trim_left : ClipZone::trim_right;
 
+	const auto in_header = point.y < clip.area.getY() + CLIP_HEADER_HEIGHT;
+
+	if (model_clip == nullptr && in_header && context.project.find_midi_clip(clip.id) != nullptr)
+		return ClipZone::gain;
+
 	if (model_clip == nullptr)
 		return near_edge ? nearest_edge : ClipZone::body;
 
@@ -33,7 +39,7 @@ ClipZone TimelineMouse::zone_at(juce::Point<int> position, const ClipUnder& clip
 	if (std::min(to_fade_in, to_fade_out) < HANDLE_SIZE)
 		return to_fade_in <= to_fade_out ? ClipZone::fade_in : ClipZone::fade_out;
 
-	if (point.y < clip.area.getY() + CLIP_HEADER_HEIGHT)
+	if (in_header)
 		return ClipZone::gain;
 
 	if (near_edge)
@@ -91,7 +97,8 @@ void TimelineMouse::down(const juce::MouseEvent& event)
 		context.selection.select_only(clip->id);
 
 	const auto* model_clip = context.project.find_clip(clip->id);
-	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, start_of(clip->id), layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip != nullptr ? model_clip->gain_db : 0.0f, {}};
+	const auto* midi_clip = context.project.find_midi_clip(clip->id);
+	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, start_of(clip->id), layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip != nullptr ? model_clip->gain_db : 0.0f, midi_clip != nullptr ? midi_clip->velocity_offset : 0, {}};
 }
 
 std::int64_t TimelineMouse::start_of(ClipId id) const
@@ -201,6 +208,11 @@ void TimelineMouse::drag_move(const juce::MouseEvent& event)
 
 void TimelineMouse::drag_gain(const juce::MouseEvent& event)
 {
+	if (context.project.find_midi_clip(current->anchor) != nullptr) {
+		context.clips.set_velocity_offset(current->anchor, current->velocity_offset - juce::roundToInt((float) event.getDistanceFromDragStartY() * VELOCITY_PER_PIXEL));
+		return;
+	}
+
 	const auto new_gain_db = current->gain_db - event.getDistanceFromDragStartY() * GAIN_DB_PER_PIXEL;
 
 	context.clips.set_gain(current->anchor, new_gain_db);

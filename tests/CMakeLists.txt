@@ -12,6 +12,7 @@ target_sources(voxalibera_tests PRIVATE
     ${VOXALIBERA_TEST_SOURCES}
     ${VOXALIBERA_EFFECT_SOURCES}
     ${PROJECT_SOURCE_DIR}/source/core/audio/drum_events.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/audio/midi_take.cpp
     ${PROJECT_SOURCE_DIR}/source/core/audio/mix_export.cpp
     ${PROJECT_SOURCE_DIR}/source/core/audio/note_events.cpp
     ${PROJECT_SOURCE_DIR}/source/core/automation/automation_editor.cpp

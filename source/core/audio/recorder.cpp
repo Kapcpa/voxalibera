@@ -13,7 +13,7 @@ namespace
 	constexpr double FLUSH_SECONDS = 2.0;
 }
 
-Recorder::Recorder(AudioEngine& engine, Project& project, EditHistory& edits, Selection& selection, PeakStore& peak_store, juce::TimeSliceThread& disk_thread) : engine(engine), project(project), edits(edits), selection(selection), peak_store(peak_store), disk_thread(disk_thread)
+Recorder::Recorder(AudioEngine& engine, MidiDevices& midi, Project& project, EditHistory& edits, Selection& selection, PeakStore& peak_store, juce::TimeSliceThread& disk_thread) : engine(engine), midi(midi), project(project), edits(edits), selection(selection), peak_store(peak_store), disk_thread(disk_thread)
 {
 }
 
@@ -31,10 +31,28 @@ RecordedRange Recorder::live_range() const
 {
 	const auto start = start_sample();
 
-	if (start == RecordingSession::NOT_STARTED || session->takes.empty())
+	if (start == RecordingSession::NOT_STARTED)
 		return {};
 
-	return current_pass(start, session->takes.front()->written.load(std::memory_order_acquire), engine.transport.loop());
+	return current_pass(start, session->recorded.load(std::memory_order_acquire), engine.transport.loop());
+}
+
+MidiTakeRange Recorder::midi_range() const
+{
+	return {start_sample(), session->recorded.load(std::memory_order_acquire), midi_latency(), engine.transport.loop()};
+}
+
+std::vector<LiveMidiClip> Recorder::live_midi_clips() const
+{
+	if (start_sample() == RecordingSession::NOT_STARTED || midi_range().heard() <= 0)
+		return {};
+
+	std::vector<LiveMidiClip> clips;
+
+	for (const auto& [track, take] : live_midi)
+		clips.push_back({track, take.clip(midi_range(), project.tempo, engine.sample_rate.load())});
+
+	return clips;
 }
 
 std::vector<TrackId> Recorder::tracks_to_record()
@@ -43,7 +61,7 @@ std::vector<TrackId> Recorder::tracks_to_record()
 		std::vector<TrackId> ids;
 
 		for (const auto& track : project.tracks)
-			if (track.armed && track.input.is_connected())
+			if (track.armed && (track.kind == TrackKind::instrument ? track.midi_input.kind != TrackMidiInput::Kind::none : track.input.is_connected()))
 				ids.push_back(track.id);
 
 		return ids;
@@ -55,7 +73,7 @@ std::vector<TrackId> Recorder::tracks_to_record()
 	auto edit = edits.begin("Arm Track");
 
 	for (const auto id : selection.tracks)
-		if (project.is_audio_track(id))
+		if (project.has_input(id))
 			edit.set(id, &Track::armed, true);
 
 	edit.commit();
@@ -86,6 +104,13 @@ std::unique_ptr<RecordingSession> Recorder::create_session(const std::vector<Tra
 
 	for (const auto id : tracks) {
 		const auto& track = *project.find_track(id);
+
+		if (track.kind == TrackKind::instrument) {
+			live_midi.push_back({id, {}});
+			new_session->midi_takes.emplace_back(std::make_unique<MidiRecordingTake>())->source = midi.source_for(track.midi_input);
+			continue;
+		}
+
 		const auto file = next_take_file(project.folder, track.name);
 		auto take = std::make_unique<RecordingTake>();
 		take->first_input = track.input.first_channel;
@@ -126,6 +151,7 @@ void Recorder::start()
 
 	if (new_session == nullptr) {
 		live.clear();
+		live_midi.clear();
 		return;
 	}
 
@@ -156,6 +182,7 @@ void Recorder::stop()
 void Recorder::update()
 {
 	collect_peaks();
+	collect_notes();
 
 	if (state == State::finishing && (!engine.transport.is_recording() || !engine.running.load()))
 		finish();
@@ -179,31 +206,68 @@ void Recorder::collect_peaks()
 	}
 }
 
+void Recorder::collect_notes()
+{
+	if (session == nullptr)
+		return;
+
+	RecordedMidiEvent event;
+
+	for (size_t position = 0; position < live_midi.size(); ++position)
+		while (session->midi_takes[position]->events.pop(event))
+			live_midi[position].take.add(event);
+}
+
 std::int64_t Recorder::device_latency() const
 {
 	auto* device = engine.device_manager.getCurrentAudioDevice();
 	return device != nullptr ? device->getInputLatencyInSamples() + device->getOutputLatencyInSamples() : 0;
 }
 
+std::int64_t Recorder::midi_latency() const
+{
+	auto* device = engine.device_manager.getCurrentAudioDevice();
+	return device != nullptr ? device->getOutputLatencyInSamples() + device->getCurrentBufferSizeSamples() : 0;
+}
+
 void Recorder::finish()
 {
 	collect_peaks();
+	collect_notes();
 
-	if (const auto start = start_sample(); start != RecordingSession::NOT_STARTED)
-		add_recorded_clips(start);
+	if (const auto start = start_sample(); start != RecordingSession::NOT_STARTED) {
+		auto edit = edits.begin("Record");
+		add_recorded_audio(edit, start);
+		add_recorded_midi(edit);
+	}
 
 	engine.recording.publish(nullptr);
 	session = nullptr;
 	live.clear();
+	live_midi.clear();
 	state = State::idle;
 }
 
-void Recorder::add_recorded_clips(std::int64_t start)
+void Recorder::add_recorded_midi(Edit& edit)
+{
+	const auto range = midi_range();
+
+	for (size_t position = 0; position < live_midi.size(); ++position) {
+		if (const auto dropped = session->midi_takes[position]->dropped.load(); dropped > 0)
+			log_event("Recording dropped " + juce::String(dropped) + " MIDI events");
+
+		auto clip = live_midi[position].take.clip(range, project.tempo, engine.sample_rate.load());
+
+		if (range.heard() > 0 && !clip.notes.empty())
+			edit.add_midi_clip(live_midi[position].track, std::move(clip));
+	}
+}
+
+void Recorder::add_recorded_audio(Edit& edit, std::int64_t start)
 {
 	const auto latency = device_latency();
 	const auto device_rate = engine.sample_rate.load();
 	const auto timeline = timeline_rate(project, device_rate);
-	auto edit = edits.begin("Record");
 
 	for (size_t position = 0; position < live.size(); ++position) {
 		const auto& take = *session->takes[position];

@@ -43,15 +43,14 @@ ClipNotes clip_notes(const MidiClip& clip)
 	auto lowest = Note::MAX_PITCH;
 	auto highest = 0;
 
-	for (const auto& note : clip.notes)
-		if (clip.plays(note)) {
-			lowest = std::min(lowest, note.pitch);
-			highest = std::max(highest, note.pitch);
-		}
+	for (const auto& note : clip.notes) {
+		lowest = std::min(lowest, note.pitch);
+		highest = std::max(highest, note.pitch);
+	}
 
 	for (const auto& note : clip.notes)
 		if (clip.plays(note))
-			result.notes.push_back({note.position - clip.offset, clip.end_of(note) - note.position, highest - note.pitch, note.velocity});
+			result.notes.push_back({note.position - clip.offset, clip.end_of(note) - note.position, highest - note.pitch, (float) clip.velocity_of(note) / MidiClip::MAX_VELOCITY});
 
 	result.rows = std::max(0, highest - lowest + 1);
 	return result;

@@ -86,7 +86,7 @@ struct AppContext
 	PluginPool plugins{library};
 	PluginScanner scanner{library, settings};
 	ProjectSession session{engine, devices, project, edits, selection, clipboard, peaks, peak_builder, plugins, disk_thread};
-	Recorder recorder{engine, project, edits, selection, peaks, recording_thread};
+	Recorder recorder{engine, midi, project, edits, selection, peaks, recording_thread};
 	AudioFilePool files;
 	ReadAhead read_ahead{engine.transport};
 	EnginePublisher publisher{engine, project, files, plugins, midi, read_ahead};

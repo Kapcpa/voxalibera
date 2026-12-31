@@ -31,7 +31,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, `MidiClip`, the id types, the track colour palette, and the solo rules.
-- `project/clip_notes` - the notes of a pattern or MIDI clip for drawing it, a row per sound or pitch.
+- `project/clip_notes` - the notes of a pattern or MIDI clip for drawing it, a row per sound or pitch; trimmed notes count, so cutting a clip doesn't change its scale.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
@@ -55,7 +55,8 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/note_events` - the notes of MIDI clips in device samples.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
-- `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
+- `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them and the played notes into clips.
+- `audio/midi_take` - `MidiTake`: recorded MIDI events to a clip, placed where they were heard.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
 - `automation/automatable_parameters` - what can be automated on a track, with names, and values as text.
 - `plugins/plugin_library` - the format manager and the list of installed plugins with the blacklist (`~/.cache/voxalibera/plugins.xml`); search for the browser; `plugin_from(description)` turns a JUCE description into a `Plugin`.
@@ -110,7 +111,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
 - `lock_free` - `SnapshotExchange` swaps snapshots in atomically and frees old ones only after the audio thread is done; `LockFreeQueue` is a fixed-size single-producer single-consumer queue.
 - `time/transport` - play, stop, record (with an optional count-in), locate, loop; commands in through a queue, position out through atomics. Blocks end at the loop end.
-- `files/recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks; which passes of a looped take become takes.
+- `files/recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks and MIDI events; which passes of a looped take become takes.
 - `playback/metronome` - a sample-accurate synthesized click.
 - `time/musical_time` - samples to bars, beats and ticks and back; time signature parsing.
 - `time/musical_grid` - `Grid` (snap, adaptive or a fixed note value, triplets) and its math in ticks: step for a zoom level, snapping (restarts every bar, so odd meters work), lines to draw, names like `1/8T`.

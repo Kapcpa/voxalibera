@@ -32,6 +32,7 @@ public:
 	void set_fade_out(ClipId id, std::int64_t fade_out);
 	void set_trim_left(ClipId id, std::int64_t trim_left);
 	void set_trim_right(ClipId id, std::int64_t trim_right);
+	void set_velocity_offset(ClipId id, int offset);
 	void set_midi_start(ClipId id, std::int64_t tick);
 	void set_midi_end(ClipId id, std::int64_t tick);
 	void paste_clips(const Clipboard& clipboard, std::int64_t position, double device_rate);

@@ -40,7 +40,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputs, i
 void AudioEngine::render_segment(const EngineSnapshot* snapshot, RecordingSession* session, MixRenderer::Inputs inputs, float* const* outputs, int output_count, int offset, const Transport::Block& block)
 {
 	if (session != nullptr && block.recording)
-		session->write(inputs.channels, inputs.count, offset, block.length, block.start, block.record_from);
+		session->write(inputs.channels, inputs.count, offset, block.length, block.start, block.record_from, inputs.midi);
 
 	if (snapshot == nullptr) {
 		for (int channel = 0; channel < output_count; ++channel)

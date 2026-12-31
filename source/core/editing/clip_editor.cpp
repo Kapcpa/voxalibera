@@ -268,6 +268,11 @@ void ClipEditor::set_trim_right(ClipId id, std::int64_t trim_right)
 	edit.set(id, &Clip::fade_out, fade_out);
 }
 
+void ClipEditor::set_velocity_offset(ClipId id, int offset)
+{
+	edits.begin("Clip Velocity", "velocity:" + juce::String(id.value)).set(id, &MidiClip::velocity_offset, std::clamp(offset, -MidiClip::MAX_VELOCITY, MidiClip::MAX_VELOCITY));
+}
+
 void ClipEditor::set_midi_start(ClipId id, std::int64_t tick)
 {
 	const auto* clip = project.find_midi_clip(id);

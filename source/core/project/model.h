@@ -7,6 +7,7 @@
 #include <juce_core/juce_core.h>
 
 #include <array>
+#include <cmath>
 #include <compare>
 #include <cstdint>
 #include <map>
@@ -116,14 +117,17 @@ struct PatternClip
 struct MidiClip
 {
 	static constexpr std::int64_t MIN_LENGTH = TICKS_PER_BEAT / 8;
+	static constexpr int MAX_VELOCITY = 127;
 
 	ClipId id;
 	std::int64_t start = 0;
 	std::int64_t offset = 0;
 	std::int64_t length = 0;
 	std::vector<Note> notes;
+	int velocity_offset = 0;
 
 	std::int64_t end() const { return start + length; }
+	int velocity_of(const Note& note) const { return std::clamp((int) std::lround(note.velocity * MAX_VELOCITY) + velocity_offset, 1, MAX_VELOCITY); }
 	bool plays(const Note& note) const { return note.position >= offset && note.position < offset + length; }
 	std::int64_t end_of(const Note& note) const { return std::min(note.position + note.length, offset + length); }
 };
