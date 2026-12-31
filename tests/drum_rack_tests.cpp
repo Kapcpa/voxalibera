@@ -556,11 +556,11 @@ TEST_CASE("the playing step follows swing, offset and the shown pattern")
 {
 	Beat beat;
 	const auto& rack = beat.drum_track();
-	CHECK_FALSE(playing_step(rack, beat.verse, 0));
-	CHECK(playing_step(rack, beat.verse, 3840) == 960);
-	CHECK(playing_step(rack, beat.verse, 3840 + 2880) == 0);
-	CHECK(playing_step(rack, beat.verse, 3840 + 245) == 960);
-	CHECK(playing_step(rack, beat.verse, 3840 + 275) == 960 + STEP_TICKS);
+	CHECK_FALSE(playing_step(rack, beat.verse, {}, 0));
+	CHECK(playing_step(rack, beat.verse, {}, 3840) == 960);
+	CHECK(playing_step(rack, beat.verse, {}, 3840 + 2880) == 0);
+	CHECK(playing_step(rack, beat.verse, {}, 3840 + 245) == 960);
+	CHECK(playing_step(rack, beat.verse, {}, 3840 + 275) == 960 + STEP_TICKS);
 }
 
 TEST_CASE("a new sound doesn't take over the notes of a deleted one")
@@ -591,4 +591,48 @@ TEST_CASE("the loop goes to the selected clip, then the looped one, then the one
 	CHECK(beat.selection.clips.empty());
 	CHECK(beat.project.find_pattern_clip(second) == nullptr);
 	CHECK_FALSE(beat.patterns.loop_range(beat.verse, 0));
+}
+
+TEST_CASE("triplets and sixteenths mix in one pattern and swing leaves triplets alone")
+{
+	Beat beat;
+	beat.steps.set_grid(beat.verse, GridDivision::eighth, true);
+	const auto length = step_length(*beat.project.find_pattern(beat.verse), {});
+	CHECK(length == 320);
+
+	beat.steps.set_step({beat.verse, 36, 320}, true, length);
+	beat.steps.set_step({beat.verse, 36, 640}, true, length);
+	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 4);
+	CHECK(swung_position(320, 0.75f) == 320);
+	CHECK(swung_position(640, 0.75f) == 640);
+	CHECK(swung_position(240, 0.75f) == 360);
+
+	const auto loaded = read_project(write_project(beat.project, "test"));
+	REQUIRE(loaded);
+	CHECK(loaded->project.find_pattern(beat.verse)->triplets);
+	CHECK(loaded->project.find_pattern(beat.verse)->division == GridDivision::eighth);
+}
+
+TEST_CASE("a repeated step plays evenly inside its length")
+{
+	Beat beat;
+	beat.steps.set_swing(beat.verse, Pattern::NO_SWING);
+	beat.patterns.set_clip_start(beat.clip, 0);
+	beat.steps.set_repeats({beat.verse, 36, 0}, 3);
+	const auto events = drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE);
+	std::vector<std::int64_t> hits;
+
+	for (const auto& event : events)
+		if (event.is_hit)
+			hits.push_back(samples_to_ticks(event.position, {}, RATE));
+
+	const auto start = beat.project.find_pattern_clip(beat.clip)->start;
+	REQUIRE(hits.size() >= 3);
+	CHECK(hits[0] == start);
+	CHECK(hits[1] == start + 80);
+	CHECK(hits[2] == start + 160);
+
+	beat.steps.set_repeats({beat.verse, 36, 0}, 100);
+	CHECK(find_note(beat.project, {beat.verse, 36, 0})->repeats == Note::MAX_REPEATS);
+	CHECK(read_project(write_project(beat.project, "test"))->project.find_pattern(beat.verse)->notes == beat.project.find_pattern(beat.verse)->notes);
 }

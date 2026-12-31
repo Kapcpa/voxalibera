@@ -7,7 +7,8 @@
 
 constexpr std::int64_t STEP_TICKS = TICKS_PER_BEAT / 4;
 
-std::optional<std::int64_t> playing_step(const Track& rack, PatternId pattern, std::int64_t tick);
+std::int64_t step_length(const Pattern& pattern, const TimeSignature& signature);
+std::optional<std::int64_t> playing_step(const Track& rack, PatternId pattern, const TimeSignature& signature, std::int64_t tick);
 
 class StepEditor
 {
@@ -18,14 +19,18 @@ public:
 	StepEditor(Project& project, EditHistory& edits, Selection& selection);
 
 	void begin_stroke();
-	void set_step(const Step& step, bool on);
+	void set_step(const Step& step, bool on, std::int64_t length = STEP_TICKS);
+	void remove_steps(PatternId pattern, int pitch, std::int64_t start, std::int64_t end);
 	void set_velocity(const Step& step, float velocity);
+	void set_repeats(const Step& step, int repeats);
 	void set_selected(const juce::String& action_name, float Note::* field, float value);
 	void remove_selected();
 	void set_swing(PatternId pattern, float swing);
 	void set_length(PatternId pattern, std::int64_t length);
+	void set_grid(PatternId pattern, GridDivision division, bool triplets);
 
 private:
+	void change_note(const Step& step, const juce::String& action_name, const juce::String& merge_key, const std::function<void(Note&)>& change);
 	juce::String stroke_key(const juce::String& name) const;
 
 	Project& project;

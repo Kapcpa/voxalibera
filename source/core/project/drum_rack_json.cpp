@@ -18,6 +18,7 @@ namespace
 		object->setProperty("tune", note.tune);
 		object->setProperty("pan", note.pan);
 		object->setProperty("decay", note.decay);
+		object->setProperty("repeats", note.repeats);
 		return object.get();
 	}
 
@@ -31,6 +32,7 @@ namespace
 		note.tune = (float) read(json, "tune", 0.0);
 		note.pan = std::clamp((float) read(json, "pan", 0.0), -2.0f, 2.0f);
 		note.decay = std::clamp((float) read(json, "decay", 0.0), -1.0f, 1.0f);
+		note.repeats = std::clamp((int) read(json, "repeats", 1), 1, Note::MAX_REPEATS);
 		return note;
 	}
 }
@@ -42,6 +44,8 @@ juce::var write_pattern(const Pattern& pattern)
 	object->setProperty("name", pattern.name);
 	object->setProperty("length", (juce::int64) pattern.length);
 	object->setProperty("swing", pattern.swing);
+	object->setProperty("grid", grid_division_name(pattern.division));
+	object->setProperty("triplets", pattern.triplets);
 	object->setProperty("notes", write_list(pattern.notes, write_note));
 	return object.get();
 }
@@ -53,6 +57,8 @@ Pattern read_pattern(const juce::var& json)
 	pattern.name = read(json, "name", "").toString();
 	pattern.length = read_samples(json, "length");
 	pattern.swing = std::clamp((float) read(json, "swing", Pattern::NO_SWING), Pattern::NO_SWING, Pattern::MAX_SWING);
+	pattern.division = parse_grid_division(read(json, "grid", "").toString()).value_or(pattern.division);
+	pattern.triplets = (bool) read(json, "triplets", false);
 	pattern.notes = read_list(json, "notes", read_note);
 	std::erase_if(pattern.notes, [&](const Note& note) { return note.position < 0 || note.pitch < 0 || note.pitch > Note::MAX_PITCH; });
 	std::ranges::stable_sort(pattern.notes, {}, &Note::position);

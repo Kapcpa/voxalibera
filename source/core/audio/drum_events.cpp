@@ -6,6 +6,7 @@
 namespace
 {
 	constexpr std::int64_t SWING_PAIR_TICKS = TICKS_PER_BEAT / 2;
+	constexpr std::int64_t STRAIGHT_TICKS = SWING_PAIR_TICKS / 4;
 	constexpr double SEMITONES_PER_OCTAVE = 12.0;
 	constexpr double SHORTEST_DECAY_SECONDS = 0.02;
 	constexpr double LONGEST_DECAY_SECONDS = 10.0;
@@ -42,10 +43,20 @@ namespace
 
 std::int64_t swung_position(std::int64_t position, float swing)
 {
+	if (position % STRAIGHT_TICKS != 0)
+		return position;
+
 	const auto pair_start = position / SWING_PAIR_TICKS * SWING_PAIR_TICKS;
 	const auto inside = (double) (position - pair_start) / SWING_PAIR_TICKS;
 	const auto swung = inside < 0.5 ? inside * 2.0 * swing : swing + (inside - 0.5) * 2.0 * (1.0 - swing);
 	return pair_start + std::llround(swung * SWING_PAIR_TICKS);
+}
+
+std::int64_t repeat_position(const Note& note, int repeat, float swing)
+{
+	const auto start = swung_position(note.position, swing);
+	const auto end = swung_position(note.position + note.length, swing);
+	return start + (end - start) * repeat / note.repeats;
 }
 
 DrumEvent audition_of(const DrumSample& sample, double sample_rate, double file_rate)
@@ -77,7 +88,9 @@ std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const 
 		for (auto pass = clip.start - clip.offset; pass < clip.end(); pass += pattern->length)
 			for (const auto& note : pattern->notes)
 				if (const auto tick = pass + note.position; note.position < pattern->length && tick >= clip.start && tick < clip.end())
-					add_note(note, pass + swung_position(note.position, pattern->swing));
+					for (int repeat = 0; repeat < note.repeats; ++repeat)
+						if (const auto hit = pass + repeat_position(note, repeat, pattern->swing); repeat == 0 || hit < clip.end())
+							add_note(note, hit);
 	}
 
 	std::ranges::stable_sort(events, [](const DrumEvent& first, const DrumEvent& second) { return first.position != second.position ? first.position < second.position : first.is_hit < second.is_hit; });

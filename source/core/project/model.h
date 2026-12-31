@@ -59,6 +59,7 @@ struct DrumSample
 struct Note
 {
 	static constexpr int MAX_PITCH = 127;
+	static constexpr int MAX_REPEATS = 8;
 
 	std::int64_t position = 0;
 	std::int64_t length = 0;
@@ -67,6 +68,7 @@ struct Note
 	float tune = 0.0f;
 	float pan = 0.0f;
 	float decay = 0.0f;
+	int repeats = 1;
 
 	bool operator==(const Note&) const = default;
 };
@@ -80,6 +82,8 @@ struct Pattern
 	juce::String name;
 	std::int64_t length = 0;
 	float swing = NO_SWING;
+	GridDivision division = GridDivision::sixteenth;
+	bool triplets = false;
 	std::vector<Note> notes;
 };
 

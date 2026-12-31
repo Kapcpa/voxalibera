@@ -29,6 +29,7 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), pattern_bar(
 		shown_pattern = id;
 		refresh();
 	};
+	pattern_bar.on_mode_changed = [this] { refresh(); };
 	viewport.setViewedComponent(&list, false);
 	viewport.setScrollBarsShown(true, false);
 
@@ -107,7 +108,7 @@ void DrumRackView::show_playing_step()
 	std::optional<std::int64_t> step;
 
 	if (rack != nullptr && transport.is_playing())
-		step = playing_step(*rack, shown_pattern, samples_to_ticks(transport.position(), context.project.tempo, context.engine.sample_rate.load()));
+		step = playing_step(*rack, shown_pattern, context.project.tempo.signature, samples_to_ticks(transport.position(), context.project.tempo, context.engine.sample_rate.load()));
 
 	for (const auto& [id, row] : rows)
 		row->show_playing(step);
@@ -173,7 +174,7 @@ void DrumRackView::sync_rows(const Track& rack)
 			list.addAndMakeVisible(*row);
 		}
 
-		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), context.selection.contains(sound.id));
+		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), pattern_bar.step_mode(), context.selection.contains(sound.id));
 	}
 }
 
@@ -295,6 +296,7 @@ void DrumRackView::paint(juce::Graphics& graphics)
 void DrumRackView::resized()
 {
 	auto area = getLocalBounds().withTrimmedTop(1);
+	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
 
 	if (controls.isVisible() || step_controls.isVisible()) {
 		const auto side = area.removeFromRight(SoundControls::WIDTH);
@@ -302,7 +304,6 @@ void DrumRackView::resized()
 		step_controls.setBounds(side);
 	}
 
-	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
 	title.setBounds(header.removeFromLeft(SoundRow::NAME_WIDTH - HEADER_PADDING));
 	pattern_bar.setBounds(header);
 
