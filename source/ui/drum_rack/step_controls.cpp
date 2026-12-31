@@ -1,6 +1,6 @@
 #include "ui/drum_rack/step_controls.h"
 
-#include "core/plugins/automatable_parameters.h"
+#include "core/automation/automatable_parameters.h"
 #include "ui/theme.h"
 
 #include <algorithm>

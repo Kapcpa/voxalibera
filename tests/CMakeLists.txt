@@ -13,7 +13,7 @@ target_sources(voxalibera_tests PRIVATE
     ${VOXALIBERA_EFFECT_SOURCES}
     ${PROJECT_SOURCE_DIR}/source/core/audio/drum_events.cpp
     ${PROJECT_SOURCE_DIR}/source/core/audio/mix_export.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/automation_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/automation/automation_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/clipboard.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/drum_rack_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/kit_panning.cpp
@@ -23,28 +23,28 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/editors.cpp
     ${PROJECT_SOURCE_DIR}/source/core/media/sample_pool.cpp
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/project/automation.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/project/drum_rack_json.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/automation/automation.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/saving/drum_rack_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/project/project_file.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/saving/project_file.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/routing.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/takes.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/audio_file.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/automation.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/delay_line.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/drum_voices.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/levels.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/mix_renderer.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/musical_grid.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/musical_time.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/passthrough.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/files/audio_file.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/automation.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/delay_line.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/drum_voices.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/levels.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/mix_renderer.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/time/musical_grid.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/time/musical_time.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/passthrough.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_chain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_processor.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/ramped_gain.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/recording_session.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/resampler.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/transport.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/ramped_gain.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/files/recording_session.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/files/resampler.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/time/transport.cpp
     ${PROJECT_SOURCE_DIR}/source/platform/alsa_cards.cpp
     ${PROJECT_SOURCE_DIR}/source/platform/pipewire.cpp)
 target_include_directories(voxalibera_tests PRIVATE ${PROJECT_SOURCE_DIR}/source)

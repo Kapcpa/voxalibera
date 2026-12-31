@@ -1,6 +1,6 @@
 #include "core/media/playback_files.h"
 
-#include "engine/resampler.h"
+#include "engine/files/resampler.h"
 
 #include <algorithm>
 

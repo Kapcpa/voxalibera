@@ -5,9 +5,9 @@
 #include "core/drum_rack/pattern_editor.h"
 #include "core/drum_rack/step_editor.h"
 #include "core/editors.h"
-#include "core/project/project_file.h"
 #include "core/project/routing.h"
-#include "engine/mix_renderer.h"
+#include "core/saving/project_file.h"
+#include "engine/playback/mix_renderer.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

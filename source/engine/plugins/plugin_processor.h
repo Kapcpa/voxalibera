@@ -1,8 +1,8 @@
 #pragma once
 
-#include "engine/automation.h"
-#include "engine/musical_time.h"
-#include "engine/transport.h"
+#include "engine/playback/automation.h"
+#include "engine/time/musical_time.h"
+#include "engine/time/transport.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 

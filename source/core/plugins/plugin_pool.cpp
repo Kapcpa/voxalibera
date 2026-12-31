@@ -1,7 +1,7 @@
 #include "core/plugins/plugin_pool.h"
 
 #include "core/log.h"
-#include "engine/mix_renderer.h"
+#include "engine/playback/mix_renderer.h"
 #include "engine/plugins/builtin/builtin_plugins.h"
 #include "engine/plugins/hosted_plugin.h"
 

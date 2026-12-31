@@ -2,8 +2,8 @@
 
 #include "core/log.h"
 #include "core/media/project_folders.h"
-#include "engine/audio_file.h"
-#include "engine/recording_session.h"
+#include "engine/files/audio_file.h"
+#include "engine/files/recording_session.h"
 
 #include <cmath>
 

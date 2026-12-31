@@ -1,7 +1,7 @@
 #pragma once
 
-#include "engine/audio_file.h"
-#include "engine/transport.h"
+#include "engine/files/audio_file.h"
+#include "engine/time/transport.h"
 
 #include <juce_core/juce_core.h>
 

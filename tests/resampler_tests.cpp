@@ -1,4 +1,4 @@
-#include "engine/resampler.h"
+#include "engine/files/resampler.h"
 
 #include <catch2/catch_test_macros.hpp>
 

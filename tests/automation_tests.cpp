@@ -1,6 +1,6 @@
-#include "core/automation_editor.h"
+#include "core/automation/automation_editor.h"
 #include "core/project/edit_history.h"
-#include "engine/mix_renderer.h"
+#include "engine/playback/mix_renderer.h"
 #include "engine/plugins/builtin/limiter.h"
 #include "engine/plugins/plugin_chain.h"
 

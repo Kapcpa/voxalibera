@@ -50,14 +50,22 @@ source/
   main.cpp     starts the application
   app/         application lifecycle, windows, commands and menus, command-line tools
   ui/          views; read state every frame, call into core/engine on user input
-    tracks/ mixer/ settings/ plugins/   one folder per screen area
+    tracks/ timeline/ automation/ drum_rack/ mixer/ settings/ plugins/   one folder per screen area
     parts/                     pieces several screens reuse (meters, overlay, message dialog)
   core/        app state: AppContext, Settings, editors, selection, log
-    project/   the song document and its files: model, edits, .vxl format, session, recovery, cleanup
+    project/   the song document: model, edits, routing, takes
+    saving/    the .vxl format
+    session/   the open project's file: save, backups, recovery, cleanup, recent projects
+    automation/   what can be automated, its curves and editing them
+    drum_rack/ sounds, patterns and steps
     audio/     talks to the engine and the devices: device session, engine publisher, recorder
     media/     audio files and waveforms
     plugins/   effects: the list of installed plugins, the scanner, running instances
   engine/      audio processing; everything the audio thread touches
+    playback/  mixing, gains, automation, drums, metronome
+    time/      transport, musical time, grid
+    files/     reading and writing audio files, resampling
+    plugins/ dsp/   the effect chain, our own effects and their building blocks
   platform/    Linux specifics: ALSA cards and controls, PipeWire (device reservation, client properties), app folders, thread priority
 tests/
 ```
@@ -109,7 +117,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Project files
 
-- `core/project/project_file` writes a `Project` as JSON (`.vxl`, kebab-case keys, a `format` number). Reading never refuses a file it can parse: broken tracks or clips are skipped and reported. A newer `format` opens read-only (Save becomes Save As).
+- `core/saving/project_file` writes a `Project` as JSON (`.vxl`, kebab-case keys, a `format` number). Reading never refuses a file it can parse: broken tracks or clips are skipped and reported. A newer `format` opens read-only (Save becomes Save As).
 - A new field in the model needs a line in `write_*` and `read_*` there, with a default for older files. Bump `PROJECT_FORMAT` only when old versions would misread the file.
 - `ProjectSession` owns the file: open replaces the whole `Project` (history and selection cleared, tracks disarmed), save writes with `replaceWithText` and keeps the last 10 copies in `backups/`. Unsaved changes are `project.revision != saved_revision`.
 - The first Save As moves the temporary recordings folder into the project; Save As of a saved project copies its `audio/`. "Don't Save" on a never-saved project deletes its temporary folder, and the question says so.
@@ -121,7 +129,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 ### Engine snapshots and transport
 
 - `EnginePublisher` notices a new revision once per frame, builds an `EngineSnapshot` (a read-only copy of what the audio thread needs) and publishes it through `SnapshotExchange`: an atomic pointer swap. Replaced snapshots are freed on the message thread once the audio thread has finished a block that started after the swap, never on the audio thread.
-- `Transport` takes play/stop/locate from the UI through a `LockFreeQueue` and publishes its state and position through atomics. Positions inside the engine are in samples; `engine/musical_time` converts to bars, beats and ticks.
+- `Transport` takes play/stop/locate from the UI through a `LockFreeQueue` and publishes its state and position through atomics. Positions inside the engine are in samples; `engine/time/musical_time` converts to bars, beats and ticks.
 - Loop: the loop range is the time selection, as in Reaper. Dragging on the ruler or on an empty part of the tracks selects it. A click on the ruler clears it and moves the playhead there; a click on an empty part of the tracks only selects the track, so deselecting never moves the playhead, and its edges can be dragged in the ruler. After selecting, the playhead goes to the range start, so playback always enters the loop. It only loops while Loop (L) is on. `Project::loop` is in ticks, so it stays on the bars when the tempo changes. `AppContext::sync_loop` sends it to the transport in device samples, never while recording. `advance` ends a block at the loop end, so the callback renders in segments. It wraps only when the playhead crosses the loop end from before it. Tracks with plugin latency read ahead past the loop end, so their reading wraps first (`MixRenderer::render_track`), and `ReadAhead` wraps as well.
 
 ### Recording
@@ -154,7 +162,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Automation
 
-- An `AutomationCurve` (`engine/automation`) is a list of points sorted by position, each with a value and a bend for the way to the next one; two points at one position make a jump. In the model positions are in ticks, like the loop, so they stay on the bars when the tempo changes; the publisher converts them to device samples.
+- An `AutomationCurve` (`engine/playback/automation`) is a list of points sorted by position, each with a value and a bend for the way to the next one; two points at one position make a jump. In the model positions are in ticks, like the loop, so they stay on the bars when the tempo changes; the publisher converts them to device samples.
 - Curves live with what they automate: `Track::volume_automation` and `pan_automation`, `Send::automation`, `Plugin::automation` by parameter key. Moving or deleting an effect or a send takes its automation along, also through undo. `ParameterAddress` names any of them; read with `automation_of`, change with `edit.set_automation(address, curve)`.
 - Volume and sends are in dB, pan from -1 to 1, effect parameters from 0 to 1 along the knob. Changing the range or `centre` of a released parameter would move saved automation. Parameter keys are `BuiltinParameterInfo::key`, or JUCE's parameter ID for VST3 and LV2.
 - A curve with points replaces the fader or knob. `BuiltinParameter::value()` is what plays now, `chosen_value()` what the user set and what gets saved. Hosted plugins have only one value, so theirs stays where automation left it.

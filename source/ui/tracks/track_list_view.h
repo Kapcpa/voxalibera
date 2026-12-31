@@ -1,11 +1,11 @@
 #pragma once
 
 #include "core/app_context.h"
-#include "ui/tracks/automation_add_row.h"
-#include "ui/tracks/automation_lane.h"
-#include "ui/tracks/automation_lane_header.h"
+#include "ui/automation/automation_add_row.h"
+#include "ui/automation/automation_lane.h"
+#include "ui/automation/automation_lane_header.h"
+#include "ui/timeline/timeline_view.h"
 #include "ui/tracks/buses_row.h"
-#include "ui/tracks/timeline_view.h"
 #include "ui/tracks/track_header.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

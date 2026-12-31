@@ -1,6 +1,6 @@
 #include "core/app_context.h"
 
-#include "core/plugins/automatable_parameters.h"
+#include "core/automation/automatable_parameters.h"
 
 namespace
 {

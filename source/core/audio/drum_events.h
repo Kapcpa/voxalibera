@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/project/model.h"
-#include "engine/drum_voices.h"
+#include "engine/playback/drum_voices.h"
 
 #include <vector>
 

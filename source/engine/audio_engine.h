@@ -1,13 +1,13 @@
 #pragma once
 
 #include "engine/engine_snapshot.h"
-#include "engine/levels.h"
+#include "engine/files/recording_session.h"
 #include "engine/lock_free.h"
-#include "engine/metronome.h"
-#include "engine/mix_renderer.h"
-#include "engine/passthrough.h"
-#include "engine/recording_session.h"
-#include "engine/transport.h"
+#include "engine/playback/levels.h"
+#include "engine/playback/metronome.h"
+#include "engine/playback/mix_renderer.h"
+#include "engine/playback/passthrough.h"
+#include "engine/time/transport.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
