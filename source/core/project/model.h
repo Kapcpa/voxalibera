@@ -113,6 +113,21 @@ struct PatternClip
 	std::int64_t end() const { return start + length; }
 };
 
+struct MidiClip
+{
+	static constexpr std::int64_t MIN_LENGTH = TICKS_PER_BEAT / 8;
+
+	ClipId id;
+	std::int64_t start = 0;
+	std::int64_t offset = 0;
+	std::int64_t length = 0;
+	std::vector<Note> notes;
+
+	std::int64_t end() const { return start + length; }
+	bool plays(const Note& note) const { return note.position >= offset && note.position < offset + length; }
+	std::int64_t end_of(const Note& note) const { return std::min(note.position + note.length, offset + length); }
+};
+
 struct TrackColour
 {
 	const char* name;
@@ -250,6 +265,7 @@ struct Track
 	std::vector<Track> sounds;
 	std::vector<Pattern> patterns;
 	std::vector<PatternClip> pattern_clips;
+	std::vector<MidiClip> midi_clips;
 };
 
 Track master_track();
@@ -294,7 +310,9 @@ struct Project
 	const Track* find_track_of(PatternId id) const;
 	PatternClip* find_pattern_clip(ClipId id);
 	const PatternClip* find_pattern_clip(ClipId id) const;
-	bool has_clip(ClipId id) const { return find_clip(id) != nullptr || find_pattern_clip(id) != nullptr; }
+	MidiClip* find_midi_clip(ClipId id);
+	const MidiClip* find_midi_clip(ClipId id) const;
+	bool has_clip(ClipId id) const { return find_clip(id) != nullptr || find_pattern_clip(id) != nullptr || find_midi_clip(id) != nullptr; }
 	std::vector<Track*> chain_owners();
 	std::vector<const Track*> chain_owners() const;
 	TrackId allocate_track_id();

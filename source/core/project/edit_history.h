@@ -105,12 +105,25 @@ public:
 		record({[id, field, value](Project& target) { target.find_pattern_clip(id)->*field = value; }, [id, field, old_value](Project& target) { target.find_pattern_clip(id)->*field = old_value; }});
 	}
 
+	template <typename Value>
+	void set(ClipId id, Value MidiClip::* field, Value value)
+	{
+		const auto* clip = current_project().find_midi_clip(id);
+
+		if (clip == nullptr)
+			return;
+
+		const auto old_value = clip->*field;
+		record({[id, field, value](Project& target) { target.find_midi_clip(id)->*field = value; }, [id, field, old_value](Project& target) { target.find_midi_clip(id)->*field = old_value; }});
+	}
+
 	TrackId add_track(Track track, size_t position);
 	TrackId add_bus(Track bus);
 	TrackId add_sound(TrackId rack, Track sound, size_t position);
 	void remove_track(TrackId id);
 	void move_track(TrackId id, size_t position);
 	ClipId add_clip(TrackId track_id, Clip clip);
+	ClipId add_midi_clip(TrackId track_id, MidiClip clip);
 	void remove_clip(ClipId id);
 	void move_clip(ClipId id, TrackId target);
 	PatternId add_pattern(TrackId rack, Pattern pattern, size_t position);
@@ -127,6 +140,8 @@ public:
 private:
 	Project& current_project();
 	TrackId insert_track(TrackList list, Track track, size_t position);
+	template <typename AnyClip>
+	void erase_clip(TrackId track_id, std::vector<AnyClip> Track::* list, AnyClip clip);
 	void record(Operation operation);
 
 	EditHistory* history;

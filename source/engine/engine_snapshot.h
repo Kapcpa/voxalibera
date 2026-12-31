@@ -8,6 +8,7 @@
 #include "engine/playback/held_keys.h"
 #include "engine/playback/levels.h"
 #include "engine/playback/midi_queue.h"
+#include "engine/playback/played_notes.h"
 #include "engine/playback/ramped_gain.h"
 #include "engine/plugins/plugin_chain.h"
 #include "engine/time/musical_time.h"
@@ -44,9 +45,10 @@ struct RoutePlayback
 	std::shared_ptr<RampedGain> ramp = std::make_shared<RampedGain>();
 };
 
-struct LiveKeys
+struct TrackKeys
 {
 	HeldKeys held;
+	PlayedNotes played;
 	int source = NO_MIDI_SOURCE;
 	const PluginChain* chain = nullptr;
 };
@@ -58,10 +60,11 @@ struct TrackPlayback
 	int first_input = 0;
 	bool monitors_input = false;
 	int midi_source = NO_MIDI_SOURCE;
-	std::shared_ptr<LiveKeys> live_keys = std::make_shared<LiveKeys>();
+	std::shared_ptr<TrackKeys> keys = std::make_shared<TrackKeys>();
 	bool audible = true;
 	StereoGains gains;
 	std::vector<ClipPlayback> clips;
+	std::vector<NoteEvent> notes;
 	std::vector<DrumEvent> drum_events;
 	std::shared_ptr<DrumVoices> drum_voices;
 	DrumEvent audition;

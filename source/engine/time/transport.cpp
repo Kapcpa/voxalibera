@@ -40,11 +40,13 @@ void Transport::apply_pending_commands()
 	while (commands.pop(command)) {
 		switch (command.action) {
 			case Action::play:
+				audio_starts |= !audio_playing;
 				audio_playing = true;
 				break;
 			case Action::record:
 				audio_record_from = audio_position;
 				audio_position -= audio_playing ? 0 : command.sample;
+				audio_starts |= !audio_playing;
 				audio_playing = true;
 				audio_recording = true;
 				break;
@@ -55,6 +57,7 @@ void Transport::apply_pending_commands()
 			case Action::locate:
 				audio_position = command.sample;
 				audio_jumped = true;
+				audio_starts = true;
 				break;
 			case Action::set_loop:
 				audio_loop = command.loop;
@@ -78,7 +81,7 @@ Transport::Block Transport::advance(int max_samples)
 	const auto loop = effective_loop();
 	const auto wraps = audio_playing && loop.is_active() && audio_position < loop.end && audio_position + max_samples >= loop.end;
 	const auto length = wraps ? (int) (loop.end - audio_position) : max_samples;
-	const Block block{audio_playing, audio_recording, audio_position, audio_record_from, length, loop, std::exchange(audio_jumped, false)};
+	const Block block{audio_playing, audio_recording, audio_position, audio_record_from, length, loop, std::exchange(audio_jumped, false), std::exchange(audio_starts, false) && audio_playing};
 
 	if (audio_playing)
 		audio_position += length;

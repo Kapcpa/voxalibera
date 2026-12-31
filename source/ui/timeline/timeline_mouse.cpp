@@ -99,6 +99,9 @@ std::int64_t TimelineMouse::start_of(ClipId id) const
 	if (const auto* pattern_clip = context.project.find_pattern_clip(id))
 		return ticks_to_samples(pattern_clip->start, context.project.tempo, layout.sample_rate());
 
+	if (const auto* midi_clip = context.project.find_midi_clip(id))
+		return ticks_to_samples(midi_clip->start, context.project.tempo, layout.sample_rate());
+
 	return context.project.find_clip(id)->start;
 }
 
@@ -224,7 +227,9 @@ void TimelineMouse::drag_trim_left(const juce::MouseEvent& event)
 	const auto* model_clip = context.project.find_clip(current->anchor);
 
 	if (model_clip == nullptr) {
-		context.patterns.set_clip_start(current->anchor, layout.tick_at(event.x, event.mods));
+		const auto tick = layout.tick_at(event.x, event.mods);
+		context.patterns.set_clip_start(current->anchor, tick);
+		context.clips.set_midi_start(current->anchor, tick);
 		return;
 	}
 
@@ -238,7 +243,9 @@ void TimelineMouse::drag_trim_right(const juce::MouseEvent& event)
 	const auto* model_clip = context.project.find_clip(current->anchor);
 
 	if (model_clip == nullptr) {
-		context.patterns.set_clip_end(current->anchor, layout.tick_at(event.x, event.mods));
+		const auto tick = layout.tick_at(event.x, event.mods);
+		context.patterns.set_clip_end(current->anchor, tick);
+		context.clips.set_midi_end(current->anchor, tick);
 		return;
 	}
 

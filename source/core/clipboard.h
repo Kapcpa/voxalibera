@@ -17,8 +17,23 @@ struct CopiedPatternClip
 	PatternClip clip;
 };
 
-std::vector<CopiedClip> copies_of(const Selection& selection, const Project& project);
-std::vector<CopiedPatternClip> pattern_copies_of(const Selection& selection, const Project& project);
+struct CopiedMidiClip
+{
+	TrackId track;
+	MidiClip clip;
+};
+
+struct CopiedClips
+{
+	bool is_empty() const { return count() == 0; }
+	size_t count() const { return clips.size() + pattern_clips.size() + midi_clips.size(); }
+
+	std::vector<CopiedClip> clips;
+	std::vector<CopiedPatternClip> pattern_clips;
+	std::vector<CopiedMidiClip> midi_clips;
+};
+
+CopiedClips copies_of(const Selection& selection, const Project& project);
 
 struct CopiedSpan
 {
@@ -26,14 +41,12 @@ struct CopiedSpan
 	std::int64_t end = 0;
 };
 
-CopiedSpan span_of(const std::vector<CopiedClip>& clips, const std::vector<CopiedPatternClip>& pattern_clips, const Tempo& tempo, double rate);
+CopiedSpan span_of(const CopiedClips& copies, const Tempo& tempo, double rate);
 
 struct Clipboard
 {
 	void copy(const Selection& selection, const Project& project, double device_rate);
-	bool is_empty() const { return clips.empty() && pattern_clips.empty(); }
 	void clear();
 
-	std::vector<CopiedClip> clips;
-	std::vector<CopiedPatternClip> pattern_clips;
+	CopiedClips copies;
 };

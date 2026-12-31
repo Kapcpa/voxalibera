@@ -13,12 +13,13 @@ target_sources(voxalibera_tests PRIVATE
     ${VOXALIBERA_EFFECT_SOURCES}
     ${PROJECT_SOURCE_DIR}/source/core/audio/drum_events.cpp
     ${PROJECT_SOURCE_DIR}/source/core/audio/mix_export.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/audio/note_events.cpp
     ${PROJECT_SOURCE_DIR}/source/core/automation/automation_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/clipboard.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/drum_rack_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/kit_panning.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/pattern_editor.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/drum_rack/clip_notes.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/project/clip_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/step_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/chain_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/clip_editor.cpp
@@ -28,9 +29,11 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
     ${PROJECT_SOURCE_DIR}/source/core/automation/parameter_automation.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/drum_rack_json.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/project/clip_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/automation_json.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/saving/midi_clip_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/project_file.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/track_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/routing.cpp
@@ -48,6 +51,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/playback/passthrough.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_chain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_processor.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/played_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/ramped_gain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/files/recording_session.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/files/resampler.cpp

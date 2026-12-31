@@ -5,6 +5,12 @@
 namespace
 {
 	constexpr std::uint32_t MASTER_COLOUR = 0xff6c7078;
+
+	template <typename Clips>
+	bool has_id(const Clips& clips, ClipId id)
+	{
+		return std::ranges::any_of(clips, [id](const auto& clip) { return clip.id == id; });
+	}
 }
 
 Track master_track()
@@ -154,9 +160,8 @@ const Clip* Project::find_clip(ClipId id) const
 Track* Project::find_track_of(ClipId id)
 {
 	for (auto& track : tracks)
-		for (const auto& clip : track.clips)
-			if (clip.id == id)
-				return &track;
+		if (has_id(track.clips, id) || has_id(track.midi_clips, id))
+			return &track;
 
 	return nullptr;
 }
@@ -164,9 +169,8 @@ Track* Project::find_track_of(ClipId id)
 const Track* Project::find_track_of(ClipId id) const
 {
 	for (const auto& track : tracks)
-		for (const auto& clip : track.clips)
-			if (clip.id == id)
-				return &track;
+		if (has_id(track.clips, id) || has_id(track.midi_clips, id))
+			return &track;
 
 	return nullptr;
 }
@@ -295,6 +299,26 @@ const PatternClip* Project::find_pattern_clip(ClipId id) const
 	return nullptr;
 }
 
+MidiClip* Project::find_midi_clip(ClipId id)
+{
+	for (auto& track : tracks)
+		for (auto& clip : track.midi_clips)
+			if (clip.id == id)
+				return &clip;
+
+	return nullptr;
+}
+
+const MidiClip* Project::find_midi_clip(ClipId id) const
+{
+	for (const auto& track : tracks)
+		for (const auto& clip : track.midi_clips)
+			if (clip.id == id)
+				return &clip;
+
+	return nullptr;
+}
+
 ClipId Project::allocate_clip_id()
 {
 	return ClipId{next_id++};
@@ -336,6 +360,10 @@ std::int64_t project_end(const Project& project, double device_rate)
 
 	for (const auto& track : project.tracks)
 		for (const auto& clip : track.pattern_clips)
+			end = std::max(end, ticks_to_samples(clip.end(), project.tempo, timeline_rate(project, device_rate)));
+
+	for (const auto& track : project.tracks)
+		for (const auto& clip : track.midi_clips)
 			end = std::max(end, ticks_to_samples(clip.end(), project.tempo, timeline_rate(project, device_rate)));
 
 	return end;

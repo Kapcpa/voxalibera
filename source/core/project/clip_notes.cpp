@@ -1,4 +1,4 @@
-#include "core/drum_rack/clip_notes.h"
+#include "core/project/clip_notes.h"
 
 #include "core/audio/drum_events.h"
 
@@ -34,5 +34,25 @@ ClipNotes clip_notes(const Track& rack, const PatternClip& clip)
 		++result.rows;
 	}
 
+	return result;
+}
+
+ClipNotes clip_notes(const MidiClip& clip)
+{
+	ClipNotes result;
+	auto lowest = Note::MAX_PITCH;
+	auto highest = 0;
+
+	for (const auto& note : clip.notes)
+		if (clip.plays(note)) {
+			lowest = std::min(lowest, note.pitch);
+			highest = std::max(highest, note.pitch);
+		}
+
+	for (const auto& note : clip.notes)
+		if (clip.plays(note))
+			result.notes.push_back({note.position - clip.offset, clip.end_of(note) - note.position, highest - note.pitch, note.velocity});
+
+	result.rows = std::max(0, highest - lowest + 1);
 	return result;
 }

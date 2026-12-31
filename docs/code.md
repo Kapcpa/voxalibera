@@ -25,18 +25,20 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `editing/track_editor` - `TrackEditor`: add, change settings, delete, rename, reorder, colour, volume, pan, arm, mute, solo.
 - `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
 - `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects, choose a track's instrument.
-- `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, comp takes, keep the comp.
+- `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, for audio and MIDI clips, comp takes, keep the comp.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
-- `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, the id types, the track colour palette, and the solo rules.
+- `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, `MidiClip`, the id types, the track colour palette, and the solo rules.
+- `project/clip_notes` - the notes of a pattern or MIDI clip for drawing it, a row per sound or pitch.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
 - `saving/track_json` - tracks, buses and the master with their clips, effects and sends to JSON and back; `saving/automation_json` does curves and shown lanes.
 - `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
+- `saving/midi_clip_json` - MIDI clips and their notes to JSON and back.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `session/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
 - `session/project_recovery` - the `.lock` file that tells a crash from a clean exit, autosave written on the disk thread, finding crashed projects and leftover unsaved sessions, rebuilding a project from bare takes.
@@ -49,9 +51,9 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `drum_rack/kit_panning` - starting pans for a kit: which piece a name means, how bright and how high a sample is, where each sound goes.
 - `drum_rack/pattern_editor` - `PatternEditor`: adds patterns, puts them on the track or in the selected clips, trims pattern clips. Moving, copying, splitting and deleting is in `ClipEditor`, together with audio clips.
 - `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, repeats and their velocities, offset, settings of the selected steps, the pattern's swing, length and grid; `step_cells` lays out the cells of a row, `playing_position` is where the playhead is in a pattern.
-- `drum_rack/clip_notes` - the notes of a pattern clip for drawing it, a row per sound the pattern uses.
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
+- `audio/note_events` - the notes of MIDI clips in device samples.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
@@ -71,7 +73,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 `edit.add_track(track, position)` / `edit.remove_track(id)` / `edit.move_track(id, position)` - adds, removes or moves a track.
 `edit.add_bus(bus)` - adds a bus; `remove_track` removes it.
 `edit.add_sound(rack, sound, position)` / `edit.add_pattern(rack, pattern, position)` / `edit.remove_pattern(id)` / `edit.add_pattern_clip(rack, clip)` / `edit.remove_pattern_clip(id)` - parts of a drum rack; `remove_track` removes a sound, removing a pattern removes its clips.
-`edit.add_clip(track, clip)` / `edit.remove_clip(id)` / `edit.move_clip(id, track)` - adds, removes or moves a clip to another track.
+`edit.add_clip(track, clip)` / `edit.add_midi_clip(track, clip)` / `edit.remove_clip(id)` / `edit.move_clip(id, track)` - adds, removes or moves a clip to another track.
 `edit.add_plugin(track, plugin, position)` / `edit.remove_plugin(id)` / `edit.move_plugin(id, track, position)` - adds, removes or moves an effect, within a chain or to another track.
 `edit.set_instrument(track, plugin)` - gives an instrument track its instrument; `remove_plugin` takes it away.
 `context.library.search(text, role)` - effects or instruments for the browser, ready to pass to `context.chains.add` / `insert` / `set_instrument`.
@@ -100,6 +102,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
 - `playback/midi_queue` - `MidiQueue`: MIDI messages from the input threads to the audio thread, placed in the block by arrival time.
 - `playback/held_keys` - `HeldKeys`: which keys are down, and the events that let them go.
+- `playback/played_notes` - `PlayedNotes`: note ons and offs for a block from the notes of clips.
 - `playback/ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
 - `playback/automation_curve` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
 - `files/resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
