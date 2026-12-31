@@ -1,8 +1,8 @@
 #include "core/audio/engine_publisher.h"
 
 #include "core/audio/drum_events.h"
+#include "core/automation/automation.h"
 #include "core/log.h"
-#include "core/project/automation.h"
 
 #include <algorithm>
 #include <cmath>

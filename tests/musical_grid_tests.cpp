@@ -1,4 +1,4 @@
-#include "engine/musical_grid.h"
+#include "engine/time/musical_grid.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>

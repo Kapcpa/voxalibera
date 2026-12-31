@@ -17,26 +17,26 @@ Starting the program, windows, commands and menus.
 
 ## core/
 
-Application state. `project/` is the song document and its files, `audio/` talks to the engine and the devices, `media/` handles audio files and waveforms, `plugins/` effects.
+Application state. `project/` is the song document, `saving/` its file format, `session/` the open file, `automation/` curves and their editing, `drum_rack/` sounds and patterns, `audio/` talks to the engine and the devices, `media/` handles audio files and waveforms, `plugins/` effects.
 
 - `app_context` - `AppContext`, the one shared object: settings, engine, devices, project, edits, selection, recorder, project session.
 - `clipboard` - copied clips with their tracks, starts relative to the earliest one (a clip on a track with takes brings every take under it); cleared when the project is replaced.
 - `editors` - `TrackEditor` (add, change settings, delete, rename, reorder, colour, volume, arm, mute, solo, add/insert/move/remove/bypass plugins) and `ClipEditor` (move the selection in time and across tracks, split at the playhead, paste at the playhead, duplicate after the selection, delete, comp takes, keep the comp).
-- `automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
+- `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, the id types, the track colour palette, and the solo rules.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
-- `project/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
-- `project/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
-- `project/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `project/project_json` has the helpers it shares with `project_file`.
+- `automation/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
+- `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
+- `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
-- `project/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
-- `project/project_recovery` - the `.lock` file that tells a crash from a clean exit, autosave written on the disk thread, finding crashed projects and leftover unsaved sessions, rebuilding a project from bare takes.
-- `project/project_cleanup` - takes no clip uses, deleting them with their waveform caches, and when to hint about them (`~/.local/state/voxalibera/cleanup-hints.json`).
-- `project/recent_projects` - the last opened projects, in `~/.local/state/voxalibera/recent.json`.
+- `session/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
+- `session/project_recovery` - the `.lock` file that tells a crash from a clean exit, autosave written on the disk thread, finding crashed projects and leftover unsaved sessions, rebuilding a project from bare takes.
+- `session/project_cleanup` - takes no clip uses, deleting them with their waveform caches, and when to hint about them (`~/.local/state/voxalibera/cleanup-hints.json`).
+- `session/recent_projects` - the last opened projects, in `~/.local/state/voxalibera/recent.json`.
 - `audio/device_session` - opening devices, borrowing them from PipeWire, PipeWire properties for JACK, re-applying saved interface settings (input source, hardware monitor).
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay, choke group and starting pans. Name, volume, pan, delete go through `TrackEditor` like on any track.
@@ -49,7 +49,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
-- `plugins/automatable_parameters` - what can be automated on a track, with names, and values as text.
+- `automation/automatable_parameters` - what can be automated on a track, with names, and values as text.
 - `plugins/plugin_library` - the format manager and the list of installed plugins with the blacklist (`~/.cache/voxalibera/plugins.xml`); search for the browser; `plugin_from(description)` turns a JUCE description into a `Plugin`.
 - `plugins/plugin_scanner` - finds and scans plugins on a background thread through a child process (`--scan-plugins`), blacklists the ones that crash or hang, reports progress and failures; also the child's side (`run_plugin_scan`).
 - `media/project_folders` - where takes go and how they're named; the temporary folders of unsaved projects.
@@ -86,21 +86,21 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 
 - `audio_engine` - `AudioEngine`: the audio callback; owns the device manager, transport, metronome, meters and snapshots.
 - `engine_snapshot` - `EngineSnapshot`: the read-only copy of the project the audio thread plays from (tracks, clips, gains, the master's effect chain).
-- `mix_renderer` - plays clips and monitored inputs through each track's gain and pan into the master, runs the master's effects before its fader, fills the meters. Clips are read ahead by their track's plugin latency plus the master's, so the mix stays on time.
-- `delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
-- `drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
-- `ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
-- `automation` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
-- `resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
-- `audio_file` - a memory-mapped WAV file the audio thread can read from without system calls.
-- `levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
+- `playback/mix_renderer` - plays clips and monitored inputs through each track's gain and pan into the master, runs the master's effects before its fader, fills the meters. Clips are read ahead by their track's plugin latency plus the master's, so the mix stays on time.
+- `playback/delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
+- `playback/drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
+- `playback/ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
+- `playback/automation` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
+- `files/resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
+- `files/audio_file` - a memory-mapped WAV file the audio thread can read from without system calls.
+- `playback/levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
 - `lock_free` - `SnapshotExchange` swaps snapshots in atomically and frees old ones only after the audio thread is done; `LockFreeQueue` is a fixed-size single-producer single-consumer queue.
-- `transport` - play, stop, record (with an optional count-in), locate, loop; commands in through a queue, position out through atomics. Blocks end at the loop end.
-- `recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks; which passes of a looped take become takes.
-- `metronome` - a sample-accurate synthesized click.
-- `musical_time` - samples to bars, beats and ticks and back; time signature parsing.
-- `musical_grid` - `Grid` (snap, adaptive or a fixed note value, triplets) and its math in ticks: step for a zoom level, snapping (restarts every bar, so odd meters work), lines to draw, names like `1/8T`.
-- `passthrough` - the test monitor: input straight to output, bypassing tracks.
+- `time/transport` - play, stop, record (with an optional count-in), locate, loop; commands in through a queue, position out through atomics. Blocks end at the loop end.
+- `files/recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks; which passes of a looped take become takes.
+- `playback/metronome` - a sample-accurate synthesized click.
+- `time/musical_time` - samples to bars, beats and ticks and back; time signature parsing.
+- `time/musical_grid` - `Grid` (snap, adaptive or a fixed note value, triplets) and its math in ticks: step for a zoom level, snapping (restarts every bar, so odd meters work), lines to draw, names like `1/8T`.
+- `playback/passthrough` - the test monitor: input straight to output, bypassing tracks.
 - `plugins/plugin_processor` - `PluginProcessor`, what the engine needs from any effect: prepare, process (with a `PluginPlayhead`), state, latency, tail, its editor, and a change counter (`mark_changed()`) for unsaved changes.
 - `plugins/plugin_chain` - `PluginChain`: a track's effects in order with their bypass flags, immutable once built; sleeps while the input is silent and the tails have ended.
 - `plugins/builtin/builtin_plugins` - the list of our own effects (format `builtin`) and `create_builtin_plugin(identifier)`.
@@ -158,14 +158,14 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `tracks/track_area_view` - the ruler, the + Track button and the list of tracks; scrolling, zoom, following the playhead.
 - `tracks/track_list_view` - headers and timeline of the tracks, and of the buses and the master when shown, with their automation lanes; the drop line while a track is dragged to a new place.
 - `tracks/track_header` - the name of a track, bus or the master, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
-- `tracks/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
-- `tracks/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
-- `tracks/automation_lane_header` - what the lane automates, its value now, and a button to delete it.
+- `timeline/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
+- `automation/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
+- `automation/automation_lane_header` - what the lane automates, its value now, and a button to delete it.
 - `tracks/buses_row` - the button under the last track that shows the buses and the master; its chevron is lit when it hides automation.
-- `tracks/automation_add_row` - the Add automation button under the lanes of an expanded track.
-- `tracks/automation_menu` - the menu of everything that can be automated on a track.
-- `tracks/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
-- `tracks/clip_painter` - draws a clip with its waveform (one band per channel) or its notes.
+- `automation/automation_add_row` - the Add automation button under the lanes of an expanded track.
+- `automation/automation_menu` - the menu of everything that can be automated on a track.
+- `timeline/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
+- `timeline/clip_painter` - draws a clip with its waveform (one band per channel) or its notes.
 - `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
 - `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio track or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.

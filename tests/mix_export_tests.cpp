@@ -1,5 +1,5 @@
 #include "core/audio/mix_export.h"
-#include "engine/mix_renderer.h"
+#include "engine/playback/mix_renderer.h"
 #include "engine/plugins/builtin/delay.h"
 #include "engine/plugins/plugin_chain.h"
 

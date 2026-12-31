@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
-#include "ui/tracks/ruler_view.h"
+#include "ui/timeline/ruler_view.h"
 #include "ui/tracks/track_list_view.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

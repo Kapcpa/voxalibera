@@ -147,10 +147,10 @@ JSON with `kebab-case` keys, stable key order and pretty printing, so diffs show
 ## Code layout
 
 ```
-core/project/      model structs (Project, Track, Clip, Insert...) and the commands that change them
-core/project_file  reading and writing the JSON, migrations, validation
-core/media/        the audio file pool: naming, importing, missing-file handling, recovery of takes
-core/recovery      lock file, autosave, backups
+core/project/   the model (Project, Track, Clip, Plugin...) and the edits that change it
+core/saving/    reading and writing the JSON, validation
+core/session/   open, save, backups, lock file, autosave, recovery, cleanup
+core/media/     naming, importing, opening audio files, waveforms
 ```
 
 ## Later

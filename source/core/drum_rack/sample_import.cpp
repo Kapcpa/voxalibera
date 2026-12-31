@@ -2,7 +2,7 @@
 
 #include "core/app_context.h"
 #include "core/media/audio_import.h"
-#include "engine/audio_file.h"
+#include "engine/files/audio_file.h"
 
 namespace
 {

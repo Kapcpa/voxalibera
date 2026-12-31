@@ -1,14 +1,14 @@
 #pragma once
 
-#include "engine/audio_file.h"
-#include "engine/automation.h"
-#include "engine/delay_line.h"
-#include "engine/drum_voices.h"
-#include "engine/levels.h"
-#include "engine/musical_time.h"
+#include "engine/files/audio_file.h"
+#include "engine/files/resampler.h"
+#include "engine/playback/automation.h"
+#include "engine/playback/delay_line.h"
+#include "engine/playback/drum_voices.h"
+#include "engine/playback/levels.h"
+#include "engine/playback/ramped_gain.h"
 #include "engine/plugins/plugin_chain.h"
-#include "engine/ramped_gain.h"
-#include "engine/resampler.h"
+#include "engine/time/musical_time.h"
 
 #include <cstdint>
 #include <memory>

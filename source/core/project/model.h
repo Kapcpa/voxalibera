@@ -1,7 +1,7 @@
 #pragma once
 
-#include "engine/automation.h"
-#include "engine/musical_grid.h"
+#include "engine/playback/automation.h"
+#include "engine/time/musical_grid.h"
 
 #include <algorithm>
 #include <juce_core/juce_core.h>

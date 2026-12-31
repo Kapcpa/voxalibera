@@ -1,5 +1,5 @@
-#include "engine/levels.h"
-#include "engine/mix_renderer.h"
+#include "engine/playback/levels.h"
+#include "engine/playback/mix_renderer.h"
 #include "engine/plugins/plugin_chain.h"
 
 #include <catch2/catch_test_macros.hpp>

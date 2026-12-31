@@ -1,6 +1,6 @@
 #include "ui/tracks/buses_row.h"
 
-#include "core/project/automation.h"
+#include "core/automation/automation.h"
 #include "ui/parts/chevron.h"
 #include "ui/theme.h"
 

@@ -1,10 +1,10 @@
 #include "ui/tracks/track_header.h"
 
-#include "core/project/automation.h"
+#include "core/automation/automation.h"
 #include "core/project/takes.h"
 #include "ui/parts/chevron.h"
 #include "ui/theme.h"
-#include "ui/tracks/timeline_layout.h"
+#include "ui/timeline/timeline_layout.h"
 
 #include <cmath>
 

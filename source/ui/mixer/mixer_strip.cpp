@@ -1,8 +1,8 @@
 #include "ui/mixer/mixer_strip.h"
 
-#include "core/plugins/automatable_parameters.h"
-#include "core/project/automation.h"
-#include "engine/levels.h"
+#include "core/automation/automatable_parameters.h"
+#include "core/automation/automation.h"
+#include "engine/playback/levels.h"
 #include "ui/theme.h"
 
 #include <cmath>

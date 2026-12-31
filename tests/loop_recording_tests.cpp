@@ -1,4 +1,4 @@
-#include "engine/recording_session.h"
+#include "engine/files/recording_session.h"
 
 #include <catch2/catch_test_macros.hpp>
 

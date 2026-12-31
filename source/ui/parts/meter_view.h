@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/levels.h"
+#include "engine/playback/levels.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

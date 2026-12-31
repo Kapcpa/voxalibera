@@ -1,6 +1,6 @@
 #include "core/audio/mix_export.h"
 
-#include "engine/mix_renderer.h"
+#include "engine/playback/mix_renderer.h"
 
 namespace
 {

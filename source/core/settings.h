@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/passthrough.h"
+#include "engine/playback/passthrough.h"
 
 #include <juce_core/juce_core.h>
 

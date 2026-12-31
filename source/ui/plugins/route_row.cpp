@@ -1,7 +1,7 @@
 #include "ui/plugins/route_row.h"
 
-#include "core/project/automation.h"
-#include "engine/levels.h"
+#include "core/automation/automation.h"
+#include "engine/playback/levels.h"
 #include "ui/theme.h"
 
 #include <cmath>

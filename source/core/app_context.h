@@ -4,7 +4,7 @@
 #include "core/audio/engine_publisher.h"
 #include "core/audio/mix_export.h"
 #include "core/audio/recorder.h"
-#include "core/automation_editor.h"
+#include "core/automation/automation_editor.h"
 #include "core/clipboard.h"
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
@@ -18,8 +18,8 @@
 #include "core/plugins/plugin_scanner.h"
 #include "core/project/edit_history.h"
 #include "core/project/model.h"
-#include "core/project/project_session.h"
 #include "core/selection.h"
+#include "core/session/project_session.h"
 #include "core/settings.h"
 #include "engine/audio_engine.h"
 
