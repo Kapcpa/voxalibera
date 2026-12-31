@@ -41,6 +41,7 @@ void TrackAreaView::update()
 	follow_playhead();
 	show_changes();
 	tracks.show_automated_values();
+	tracks.show_midi_activity();
 }
 
 void TrackAreaView::show_changes()

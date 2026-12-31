@@ -28,6 +28,7 @@ public:
 		std::int64_t record_from = 0;
 		int length = 0;
 		Loop loop{};
+		bool jumped = false;
 
 		bool is_counting_in() const { return recording && start < record_from; }
 		bool wraps_ahead() const { return playing && loop.is_active() && start < loop.end; }
@@ -82,5 +83,6 @@ private:
 	bool audio_recording = false;
 	std::int64_t audio_position = 0;
 	std::int64_t audio_record_from = 0;
+	bool audio_jumped = false;
 	Loop audio_loop;
 };

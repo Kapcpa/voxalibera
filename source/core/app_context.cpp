@@ -21,7 +21,7 @@ namespace
 	}
 }
 
-AppContext::AppContext() : settings(Settings::load()), devices(engine, settings)
+AppContext::AppContext() : settings(Settings::load()), devices(engine, settings), midi(engine.midi, settings)
 {
 	engine.passthrough.monitoring = settings.test_monitor;
 	engine.passthrough.routing = settings.input_routing;
@@ -41,6 +41,7 @@ void AppContext::update()
 {
 	const auto now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
 	devices.update(now);
+	midi.update();
 	xrun_watch.update(engine.device_manager.getCurrentAudioDevice(), now);
 	recorder.update();
 	peak_builder.deliver_to(peaks);

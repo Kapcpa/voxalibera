@@ -53,6 +53,7 @@ namespace command
 	constexpr juce::CommandID AUDIO_SETTINGS = 30;
 	constexpr juce::CommandID INTERFACE_SETTINGS = 31;
 	constexpr juce::CommandID PLUGIN_SETTINGS = 32;
+	constexpr juce::CommandID MIDI_SETTINGS = 33;
 	constexpr juce::CommandID ABOUT = 40;
 	constexpr juce::CommandID KEYBOARD_SHORTCUTS = 41;
 }

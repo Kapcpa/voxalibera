@@ -39,7 +39,9 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/playback/automation_curve.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/delay_line.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/drum_voices.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/held_keys.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/levels.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/midi_queue.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/mix_renderer.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/time/musical_grid.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/time/musical_time.cpp
@@ -51,6 +53,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/files/resampler.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/time/transport.cpp
     ${PROJECT_SOURCE_DIR}/source/platform/alsa_cards.cpp
+    ${PROJECT_SOURCE_DIR}/source/platform/alsa_midi.cpp
     ${PROJECT_SOURCE_DIR}/source/platform/pipewire.cpp)
 target_include_directories(voxalibera_tests PRIVATE ${PROJECT_SOURCE_DIR}/source)
 target_compile_definitions(voxalibera_tests PRIVATE ${VOXALIBERA_DEFINITIONS})

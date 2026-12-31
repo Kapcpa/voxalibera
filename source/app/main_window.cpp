@@ -104,6 +104,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::MOVE_TRACKS_DOWN, [this] { this->context.tracks.move_selected(1); }},
 		{command::AUDIO_SETTINGS, [this] { show_settings(SettingsView::AUDIO_PAGE); }},
 		{command::INTERFACE_SETTINGS, [this] { show_settings(SettingsView::INTERFACE_PAGE); }},
+		{command::MIDI_SETTINGS, [this] { show_settings(SettingsView::MIDI_PAGE); }},
 		{command::PLUGIN_SETTINGS, [this] { show_settings(SettingsView::PLUGIN_PAGE); }},
 		{command::DESELECT, [this] { this->context.selection.deselect_clips(); }},
 		{command::KEYBOARD_SHORTCUTS, [this] { show_shortcuts(); }},
@@ -138,7 +139,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	main_view.plugin_chain.on_browse_instruments = [this](TrackId track) { show_instrument_browser(track); };
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
-		if (this->context.project.is_audio_track(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
+		if (this->context.project.has_input(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
 			show_track_settings(track);
 	};
 	main_view.drum_rack.on_unreadable_files = [this](const juce::StringArray& files) {

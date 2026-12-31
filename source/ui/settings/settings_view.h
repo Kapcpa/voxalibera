@@ -3,6 +3,7 @@
 #include "core/app_context.h"
 #include "ui/settings/audio_page.h"
 #include "ui/settings/interface_page.h"
+#include "ui/settings/midi_page.h"
 #include "ui/settings/plugin_page.h"
 #include "ui/settings/settings_widgets.h"
 
@@ -15,7 +16,8 @@ class SettingsView : public juce::Component
 public:
 	static constexpr int AUDIO_PAGE = 0;
 	static constexpr int INTERFACE_PAGE = 1;
-	static constexpr int PLUGIN_PAGE = 2;
+	static constexpr int MIDI_PAGE = 2;
+	static constexpr int PLUGIN_PAGE = 3;
 
 	explicit SettingsView(AppContext& context);
 
@@ -28,11 +30,13 @@ public:
 private:
 	AudioPage audio_page;
 	InterfacePage interface_page;
+	MidiPage midi_page;
 	PluginPage plugin_page;
 	SidebarButton audio_button{"Audio"};
 	SidebarButton interface_button{"Interface"};
+	SidebarButton midi_button{"MIDI"};
 	SidebarButton plugin_button{"Plugins"};
-	std::array<SettingsPage*, 3> pages{&audio_page, &interface_page, &plugin_page};
-	std::array<SidebarButton*, 3> buttons{&audio_button, &interface_button, &plugin_button};
+	std::array<SettingsPage*, 4> pages{&audio_page, &interface_page, &midi_page, &plugin_page};
+	std::array<SidebarButton*, 4> buttons{&audio_button, &interface_button, &midi_button, &plugin_button};
 	int current_page = AUDIO_PAGE;
 };

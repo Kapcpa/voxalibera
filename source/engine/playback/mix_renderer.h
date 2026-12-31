@@ -8,6 +8,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <array>
+#include <span>
 
 class MixRenderer
 {
@@ -21,7 +22,10 @@ public:
 	{
 		const float* const* channels = nullptr;
 		int count = 0;
+		std::span<const MidiInputEvent> midi{};
 	};
+
+	MixRenderer();
 
 	void render(const EngineSnapshot& snapshot, Inputs inputs, float* const* outputs, int output_count, int sample_count, Transport::Block block, int buffer_offset = 0);
 
@@ -31,12 +35,13 @@ public:
 
 private:
 	static void cut_drums(const EngineSnapshot& snapshot);
+	void collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count);
 	void strike_auditions(const EngineSnapshot& snapshot);
 	void render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block);
 	void render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
 	void add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination);
 	void render_bus(const BusPlayback& bus, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
-	void process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
+	void process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot, const juce::MidiBuffer* events = nullptr);
 	void apply_fader(const TrackPlayback& track, int sample_count, Transport::Block block, int latency);
 	void add_to_routes(const TrackPlayback& track, bool pre_fader, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
 	void add_to_route(const RoutePlayback& route, int sample_count, Transport::Block block, int latency, const EngineSnapshot& snapshot);
@@ -51,6 +56,8 @@ private:
 	void apply_fades(const ClipPlayback& clip, std::int64_t from, int count, int destination);
 
 	bool was_playing = false;
+	bool releases_keys = false;
+	juce::MidiBuffer notes;
 	juce::AudioBuffer<float> track_buffer{2, CHUNK_SAMPLES};
 	juce::AudioBuffer<float> clip_buffer{2, CHUNK_SAMPLES};
 	juce::AudioBuffer<float> route_buffer{2, CHUNK_SAMPLES};

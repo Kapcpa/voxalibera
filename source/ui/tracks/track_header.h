@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/widgets/activity_dot.h"
 #include "ui/widgets/plugins_button.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -16,6 +17,7 @@ public:
 
 	void show(const Track& track, bool selected);
 	void follow_automation();
+	void show_midi_activity();
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -32,7 +34,6 @@ public:
 private:
 	bool is_master() const { return id == MASTER_TRACK; }
 	bool is_track() const;
-	bool is_audio_track() const { return context.project.is_audio_track(id); }
 	juce::String describe_details(const Track& track) const;
 	void set_volume(float volume_db);
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
@@ -50,6 +51,7 @@ private:
 	bool reordering = false;
 	juce::Label name;
 	juce::Label details;
+	ActivityDot midi_activity;
 	PluginsButton plugins_button;
 	juce::TextButton arm_button{"R"};
 	juce::TextButton mute_button{"M"};

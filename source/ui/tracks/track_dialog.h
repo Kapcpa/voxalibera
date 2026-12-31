@@ -28,8 +28,9 @@ private:
 		juce::Component* field = nullptr;
 	};
 
-	void show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input);
+	void show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input, const TrackMidiInput& track_midi_input = {});
 	void list_inputs(TrackInput preferred);
+	void list_midi_inputs(const TrackMidiInput& preferred);
 	void confirm();
 	TrackKind chosen_kind() const;
 	juce::String default_name(TrackKind kind) const;
@@ -38,6 +39,7 @@ private:
 	std::int64_t playhead_tick() const;
 	TrackChannels chosen_channels() const;
 	TrackInput chosen_input() const;
+	TrackMidiInput chosen_midi_input() const;
 
 	AppContext& context;
 	TrackId editing;
@@ -45,8 +47,10 @@ private:
 	juce::ComboBox type;
 	juce::ComboBox channels;
 	juce::ComboBox input;
+	juce::ComboBox midi_input;
 	juce::TextButton cancel_button{"Cancel"};
 	juce::TextButton confirm_button;
 	std::vector<TrackInput> choices;
+	std::vector<TrackMidiInput> midi_choices;
 	std::array<Row, 4> rows;
 };

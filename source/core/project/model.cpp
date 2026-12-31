@@ -68,6 +68,20 @@ juce::String describe_input(const TrackInput& input, TrackChannels channels)
 	return channels == TrackChannels::stereo ? "In " + juce::String(first) + "+" + juce::String(first + 1) : "In " + juce::String(first);
 }
 
+juce::String describe_midi_input(const TrackMidiInput& input)
+{
+	switch (input.kind) {
+		case TrackMidiInput::Kind::all:
+			return "All MIDI inputs";
+		case TrackMidiInput::Kind::device:
+			return input.device;
+		case TrackMidiInput::Kind::none:
+			break;
+	}
+
+	return "No MIDI input";
+}
+
 Track* Project::find_track(TrackId id)
 {
 	for (auto* track : chain_owners())
@@ -99,6 +113,12 @@ bool Project::is_audio_track(TrackId id) const
 {
 	const auto index = index_of(id);
 	return index != NOT_FOUND && tracks[(size_t) index].kind == TrackKind::audio;
+}
+
+bool Project::is_instrument_track(TrackId id) const
+{
+	const auto index = index_of(id);
+	return index != NOT_FOUND && tracks[(size_t) index].kind == TrackKind::instrument;
 }
 
 bool Project::is_bus(TrackId id) const

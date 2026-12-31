@@ -28,7 +28,7 @@ namespace
 	}
 }
 
-EnginePublisher::EnginePublisher(AudioEngine& engine, const Project& project, AudioFilePool& files, PluginPool& plugins, ReadAhead& read_ahead) : engine(engine), project(project), files(files), plugins(plugins), read_ahead(read_ahead)
+EnginePublisher::EnginePublisher(AudioEngine& engine, const Project& project, AudioFilePool& files, PluginPool& plugins, MidiDevices& midi, ReadAhead& read_ahead) : engine(engine), project(project), files(files), plugins(plugins), midi(midi), read_ahead(read_ahead)
 {
 }
 
@@ -184,9 +184,10 @@ void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const st
 	};
 
 	const auto connect = [&](const Track& track, TrackPlayback& playback) {
-		playback.latency_after = playback.monitors_input ? latencies.through(track.output) : latencies.after(track);
+		playback.latency_after = playback.plays_live() ? latencies.through(track.output) : latencies.after(track);
 		playback.routes.clear();
 		playback.ramp = used.track_ramps[track.id] = kept_or_new(state.track_ramps, track.id);
+		playback.live_keys = used.live_keys[track.id] = kept_or_new(state.live_keys, track.id);
 
 		const auto add_route = [&](TrackId target, bool is_send, float level_db, bool pre_fader, const AutomationCurve& automation) {
 			const MixState::RouteKey key{track.id, target, is_send};
@@ -258,6 +259,7 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 	playback.channels = channel_count(track.channels);
 	playback.first_input = track.input.first_channel;
 	playback.monitors_input = track.armed && track.input.is_connected();
+	playback.midi_source = track.armed && track.kind == TrackKind::instrument ? midi.source_for(track.midi_input) : NO_MIDI_SOURCE;
 
 	playback.volume = automation_in_samples(curve_of_positions(ParameterAddress::Kind::volume, track.volume_automation), rate);
 	playback.pan = automation_in_samples(track.pan_automation, rate);

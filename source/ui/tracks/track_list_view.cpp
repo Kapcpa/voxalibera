@@ -74,6 +74,12 @@ void TrackListView::show_automated_values()
 		views.header->show_value();
 }
 
+void TrackListView::show_midi_activity()
+{
+	for (auto& [id, header] : headers)
+		header->show_midi_activity();
+}
+
 void TrackListView::sync_headers()
 {
 	const auto shown_rows = shown_tracks(context.project);

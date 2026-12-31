@@ -4,8 +4,6 @@ namespace
 {
 	constexpr float SILENCE = 1.0e-5f;
 	constexpr int AUTOMATION_SAMPLES = 256;
-	constexpr int PITCHES = 128;
-	constexpr int LONGEST_MESSAGE = 3;
 }
 
 PluginChain::PluginChain(std::vector<Slot> slots) : chain(std::move(slots)), remaining_tail(total_tail())
@@ -85,15 +83,6 @@ void PluginChain::process_slot(const Slot& slot, juce::AudioBuffer<float>& buffe
 
 void PluginChain::follow_keys(const juce::MidiBuffer& events)
 {
-	for (const auto& event : events) {
-		if (event.numBytes > LONGEST_MESSAGE)
-			continue;
-
-		const auto message = event.getMessage();
-
-		if (message.isNoteOnOrOff())
-			keys_down.set((size_t) ((message.getChannel() - 1) * PITCHES + message.getNoteNumber()), message.isNoteOn());
-		else if (message.isAllNotesOff() || message.isAllSoundOff())
-			keys_down.reset();
-	}
+	for (const auto& event : events)
+		keys_down.follow({event.data, (size_t) event.numBytes});
 }

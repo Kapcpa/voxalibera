@@ -5,7 +5,9 @@
 #include "engine/playback/automation_curve.h"
 #include "engine/playback/delay_line.h"
 #include "engine/playback/drum_voices.h"
+#include "engine/playback/held_keys.h"
 #include "engine/playback/levels.h"
+#include "engine/playback/midi_queue.h"
 #include "engine/playback/ramped_gain.h"
 #include "engine/plugins/plugin_chain.h"
 #include "engine/time/musical_time.h"
@@ -42,12 +44,21 @@ struct RoutePlayback
 	std::shared_ptr<RampedGain> ramp = std::make_shared<RampedGain>();
 };
 
+struct LiveKeys
+{
+	HeldKeys held;
+	int source = NO_MIDI_SOURCE;
+	const PluginChain* chain = nullptr;
+};
+
 struct TrackPlayback
 {
 	int meter = NO_METER;
 	int channels = 1;
 	int first_input = 0;
 	bool monitors_input = false;
+	int midi_source = NO_MIDI_SOURCE;
+	std::shared_ptr<LiveKeys> live_keys = std::make_shared<LiveKeys>();
 	bool audible = true;
 	StereoGains gains;
 	std::vector<ClipPlayback> clips;
@@ -63,6 +74,7 @@ struct TrackPlayback
 	ChainAutomation effects;
 	std::shared_ptr<StereoRampedGain> ramp = std::make_shared<StereoRampedGain>();
 
+	bool plays_live() const { return monitors_input || midi_source != NO_MIDI_SOURCE; }
 	int total_latency() const { return latency_after + (plugins != nullptr ? plugins->total_latency() : 0); }
 };
 

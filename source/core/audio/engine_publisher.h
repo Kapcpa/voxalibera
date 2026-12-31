@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/audio/midi_devices.h"
 #include "core/media/audio_file_pool.h"
 #include "core/media/read_ahead.h"
 #include "core/media/sample_pool.h"
@@ -23,6 +24,7 @@ struct MixState
 	std::map<RouteKey, std::shared_ptr<DelayLine>> delays;
 	std::map<RouteKey, std::shared_ptr<RampedGain>> route_ramps;
 	std::map<TrackId, std::shared_ptr<StereoRampedGain>> track_ramps;
+	std::map<TrackId, std::shared_ptr<LiveKeys>> live_keys;
 	std::map<TrackId, std::shared_ptr<DrumVoices>> drum_voices;
 	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
 };
@@ -36,7 +38,7 @@ struct SnapshotProblems
 class EnginePublisher
 {
 public:
-	EnginePublisher(AudioEngine& engine, const Project& project, AudioFilePool& files, PluginPool& plugins, ReadAhead& read_ahead);
+	EnginePublisher(AudioEngine& engine, const Project& project, AudioFilePool& files, PluginPool& plugins, MidiDevices& midi, ReadAhead& read_ahead);
 
 	void update(double now);
 	std::unique_ptr<EngineSnapshot> build_snapshot(double rate, const ChainForTrack& chain_for, int resampler_taps, MixState& state, SnapshotProblems& problems);
@@ -61,6 +63,7 @@ private:
 	const Project& project;
 	AudioFilePool& files;
 	PluginPool& plugins;
+	MidiDevices& midi;
 	ReadAhead& read_ahead;
 	SamplePool samples;
 	std::map<int, std::shared_ptr<const PitchKernels>> drum_kernels;

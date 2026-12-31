@@ -36,3 +36,18 @@ std::vector<TrackInput> input_choices(juce::AudioDeviceManager& devices, TrackCh
 	choices.push_back({TrackInput::NONE});
 	return choices;
 }
+
+std::vector<TrackMidiInput> midi_input_choices(const MidiDevices& devices, const TrackMidiInput& current)
+{
+	std::vector<TrackMidiInput> choices{{TrackMidiInput::Kind::all, {}}};
+
+	for (const auto& device : devices.connected())
+		if (device.enabled)
+			choices.push_back({TrackMidiInput::Kind::device, device.name});
+
+	if (current.kind == TrackMidiInput::Kind::device && std::ranges::find(choices, current) == choices.end())
+		choices.push_back(current);
+
+	choices.push_back({TrackMidiInput::Kind::none, {}});
+	return choices;
+}

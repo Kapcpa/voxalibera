@@ -43,6 +43,16 @@ namespace
 	{
 		menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target).withMinimumWidth(target.getWidth()));
 	}
+
+	void show_midi_input_menu(AppContext& context, const Track& track, juce::Component& target)
+	{
+		juce::PopupMenu menu;
+
+		for (const auto& input : midi_input_choices(context.midi, track.midi_input))
+			menu.addItem(describe_midi_input(input), true, input == track.midi_input, [&context, id = track.id, input] { context.tracks.set_midi_input(id, input); });
+
+		show(menu, target);
+	}
 }
 
 std::vector<RouteEntry> routes_into(const Project& project, const Track& track)
@@ -59,6 +69,13 @@ std::vector<RouteEntry> routes_into(const Project& project, const Track& track)
 		RouteEntry input;
 		input.can_choose = true;
 		input.text = describe_input(track.input, track.channels) + juce::String::fromUTF8(" \xc2\xb7 ") + describe_channels(track.channels);
+		return {input};
+	}
+
+	if (track.kind == TrackKind::instrument) {
+		RouteEntry input;
+		input.can_choose = true;
+		input.text = describe_midi_input(track.midi_input);
 		return {input};
 	}
 
@@ -107,6 +124,11 @@ void show_input_menu(AppContext& context, TrackId id, juce::Component& target)
 
 	if (track == nullptr || context.recorder.is_recording())
 		return;
+
+	if (track->kind == TrackKind::instrument) {
+		show_midi_input_menu(context, *track, target);
+		return;
+	}
 
 	const auto change = [&context, id](TrackChannels channels, TrackInput input) {
 		const auto* changed = context.project.find_track(id);

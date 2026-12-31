@@ -209,3 +209,19 @@ TEST_CASE("an instrument track survives writing and reading back")
 	CHECK(track.instrument->identifier == "synth");
 	CHECK(loaded->project.next_id > synth.value);
 }
+
+TEST_CASE("an instrument track is armed and keeps its MIDI input")
+{
+	Song song;
+	song.selection.select_only(song.keys);
+	song.tracks.toggle_selected(&Track::armed, "Arm Track");
+	CHECK(song.project.find_track(song.keys)->armed);
+
+	for (const auto& input : {TrackMidiInput{}, TrackMidiInput{TrackMidiInput::Kind::none, {}}, TrackMidiInput{TrackMidiInput::Kind::device, "Keystation 49"}}) {
+		song.tracks.change_settings(song.keys, {"Piano", TrackChannels::mono, {}, TrackKind::instrument, input});
+		const auto* track = song.project.find_track(song.keys);
+		CHECK(track->channels == TrackChannels::stereo);
+		CHECK_FALSE(track->input.is_connected());
+		CHECK(read_project(write_project(song.project, "test"))->project.tracks.front().midi_input == input);
+	}
+}
