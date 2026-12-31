@@ -2,11 +2,15 @@
 
 #include "engine/playback/mix_renderer.h"
 
+#include <algorithm>
+
 namespace
 {
 	constexpr int CHANNELS = 2;
 	constexpr int STOP_TIMEOUT_MILLISECONDS = 5000;
 	constexpr float SILENCE = 1.0e-5f;
+	constexpr float RINGING = 2.5e-4f;
+	constexpr double LONGEST_RING_SECONDS = 30.0;
 	constexpr auto WRITE_PROBLEM = "Couldn't write the file. Is the disk full?";
 	constexpr float LEAST_SIGNIFICANT_BIT_16 = 1.0f / 32768.0f;
 
@@ -81,15 +85,19 @@ ExportResult MixExport::render()
 	const auto end = clips_end + job.tail;
 	const auto first = job.start - job.pre_roll;
 	const auto total = (double) (end - first);
+	const auto has_notes = std::ranges::any_of(job.snapshot->tracks, [](const TrackPlayback& track) { return !track.notes.empty(); });
+	const auto latest_end = has_notes ? end + (std::int64_t) (LONGEST_RING_SECONDS * job.sample_rate) : end;
 	auto peak = 0.0f;
+	auto still_rings = false;
 	std::int64_t unwritten_silence = 0;
 
-	for (auto position = first; position < end;) {
+	for (auto position = first; position < end || (still_rings && position < latest_end);) {
 		if (threadShouldExit())
 			return {ExportResult::Outcome::cancelled, job.file, 0.0f, false, {}};
 
 		const auto playing = position < clips_end;
-		const auto chunk_end = std::min(position + MixRenderer::CHUNK_SAMPLES, playing ? clips_end : end);
+		const auto chunk_end = std::min(position + MixRenderer::CHUNK_SAMPLES, playing ? clips_end : position < end ? end
+																													: latest_end);
 		const auto count = (int) (chunk_end - position);
 		renderer->render(*job.snapshot, {}, mix.getArrayOfWritePointers(), CHANNELS, count, {.playing = playing, .start = position});
 
@@ -102,6 +110,7 @@ ExportResult MixExport::render()
 			continue;
 
 		const auto block_peak = mix.getMagnitude(skip, audible);
+		still_rings = block_peak >= RINGING;
 
 		if (!playing && block_peak < SILENCE) {
 			unwritten_silence += audible;
@@ -121,7 +130,7 @@ ExportResult MixExport::render()
 		if (!writer->writeFromAudioSampleBuffer(mix, skip, audible))
 			return failure(WRITE_PROBLEM);
 
-		rendered.store((double) (position - first) / total, std::memory_order_relaxed);
+		rendered.store(std::min(1.0, (double) (position - first) / total), std::memory_order_relaxed);
 	}
 
 	writer.reset();

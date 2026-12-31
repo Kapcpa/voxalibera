@@ -54,7 +54,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/note_events` - the notes of MIDI clips in device samples.
-- `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
+- `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, instruments ringing out, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them and the played notes into clips.
 - `audio/midi_take` - `MidiTake`: recorded MIDI events to a clip, placed where they were heard.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.

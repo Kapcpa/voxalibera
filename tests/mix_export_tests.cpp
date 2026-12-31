@@ -1,6 +1,7 @@
 #include "core/audio/mix_export.h"
 #include "engine/playback/mix_renderer.h"
 #include "engine/plugins/builtin/delay.h"
+#include "engine/plugins/builtin/synth.h"
 #include "engine/plugins/plugin_chain.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -67,6 +68,22 @@ namespace
 		size_t next = 0;
 	};
 
+	ExportResult run_export(ExportJob job)
+	{
+		const auto target = job.file;
+		MixExport exporter;
+		exporter.start(std::move(job));
+
+		for (int step = 0; step < WAIT_STEPS; ++step) {
+			if (auto result = exporter.take_result())
+				return *result;
+
+			juce::Thread::sleep(WAIT_STEP_MILLISECONDS);
+		}
+
+		return {ExportResult::Outcome::failed, target, 0.0f, false, "timed out"};
+	}
+
 	ExportResult export_ramp(const juce::File& source, const juce::File& target, int bit_depth, std::shared_ptr<PluginProcessor> effect = std::make_shared<DelayProcessor>(), int pre_roll = PLUGIN_LATENCY)
 	{
 		TrackPlayback track;
@@ -84,18 +101,7 @@ namespace
 		job.length = CLIP_START + FILE_LENGTH;
 		job.pre_roll = pre_roll;
 		job.tail = track.plugins->total_tail() - pre_roll;
-
-		MixExport exporter;
-		exporter.start(std::move(job));
-
-		for (int step = 0; step < WAIT_STEPS; ++step) {
-			if (auto result = exporter.take_result())
-				return *result;
-
-			juce::Thread::sleep(WAIT_STEP_MILLISECONDS);
-		}
-
-		return {ExportResult::Outcome::failed, target, 0.0f, false, "timed out"};
+		return run_export(std::move(job));
 	}
 
 	juce::AudioBuffer<float> read_wav(const juce::File& file)
@@ -159,5 +165,39 @@ TEST_CASE("an export keeps the gaps between echoes and drops the silence after t
 	CHECK(mix.getMagnitude(QUARTER_NOTE / 2, QUARTER_NOTE / 4) < 1.0e-5f);
 
 	source.deleteFile();
+	target.deleteFile();
+}
+
+TEST_CASE("an export waits for an instrument to ring out, longer than its reported tail")
+{
+	const auto synth = std::make_shared<Synth>();
+	synth->prepare({SAMPLE_RATE, MixRenderer::CHUNK_SAMPLES});
+	synth->set_parameter(*synth->parameters()[(size_t) synth->parameter_index("release")], 500.0f);
+
+	TrackPlayback track;
+	track.channels = 2;
+	track.gains = {1.0f, 1.0f};
+	track.notes = {{1000, 24000, 69, 127}};
+	track.plugins = std::make_shared<PluginChain>(std::vector<PluginChain::Slot>{{synth, false, 1, true}});
+
+	ExportJob job;
+	job.snapshot = std::make_unique<EngineSnapshot>();
+	job.snapshot->tracks.push_back(track);
+	job.file = temporary_wav("voxalibera-export-notes");
+	job.sample_rate = SAMPLE_RATE;
+	job.bit_depth = export_format::FLOAT_32_BIT;
+	job.length = 24000;
+	job.tail = 100;
+	const auto target = job.file;
+	const auto result = run_export(std::move(job));
+	const auto mix = read_wav(target);
+
+	REQUIRE(result.outcome == ExportResult::Outcome::finished);
+	CHECK(mix.getMagnitude(0, 1000) < 1.0e-5f);
+	CHECK(mix.getMagnitude(1000, 23000) > 0.05f);
+	CHECK(mix.getNumSamples() > 24000 + 4800);
+	CHECK(mix.getNumSamples() < 24000 + 5 * 48000);
+	CHECK(mix.getMagnitude(mix.getNumSamples() - 100, 100) < 1.0e-3f);
+
 	target.deleteFile();
 }
