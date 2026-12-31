@@ -48,8 +48,6 @@ public:
 private:
 	void timerCallback() override;
 	bool is_allowed_now(juce::CommandID id) const;
-	bool is_available(juce::CommandID id) const;
-	void describe_dynamic_command(juce::CommandID id, juce::ApplicationCommandInfo& info) const;
 	void show_new_track_dialog();
 	void show_track_settings(TrackId track);
 	void show_plugin_browser(TrackId track, size_t position);

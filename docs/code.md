@@ -9,6 +9,7 @@ Starting the program, windows, commands and menus.
 - `application` - the JUCE application: creates the log, theme, `AppContext` and the main window; `--list-devices` prints every audio device JUCE can see; `--scan-plugins` is the plugin scanner's child process.
 - `main_window` - the main window; owns commands, the 30 Hz frame loop and the modal overlay. `WindowContent` lays out the menu bar, the main view and the overlay inside it.
 - `commands` - every command id with its name, menu and default shortcut.
+- `command_state` - which commands are available now, and their changing names and ticks.
 - `main_menu` - builds the menu bar from the command table, plus File > Open Recent; `describe_shortcut` turns key presses into readable text (`Ctrl+S`, `Space`).
 - `project_dialogs` - New, Open, Save and Save As with their file choosers, the Save / Don't Save / Cancel question, crash and unsaved-session recovery at startup, and Clean Up Project.
 
@@ -34,6 +35,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
+- `saving/track_json` - tracks, buses and the master with their clips, effects and sends to JSON and back; `saving/automation_json` does curves and shown lanes.
 - `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `session/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.

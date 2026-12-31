@@ -90,7 +90,7 @@ All colours live in `ui/theme.h`; `ThemeLookAndFeel` applies them to every JUCE 
 
 Keyboard shortcuts always win in the main window: only a text field being typed into may hold keyboard focus there. `MainWindow` takes focus away from any other control (sliders, lists, buttons) each frame, so arrow keys, Space and Enter never get captured by whatever was clicked last. Dialogs in the overlay keep their own focus.
 
-Every user action is a command: an id in `app/commands.h`, one line in the definitions table (name, menu category, default key), and a handler in `MainWindow`'s `actions` map. Menus, keyboard shortcuts and later a command palette and scripts all go through JUCE's `ApplicationCommandManager`. Help > Keyboard Shortcuts lists every command with a key from the same table, plus the mouse gestures written out in `ui/shortcuts_view.cpp`; a new gesture needs a line there. A command without a handler shows up greyed out, so planned features can sit in the menus before they exist.
+Every user action is a command: an id in `app/commands.h`, one line in the definitions table (name, menu category, default key), a handler in `MainWindow`'s `actions` map, and its place in `main_menu`. `command_state` says when it's available, if not always. Menus, keyboard shortcuts and later a command palette and scripts all go through JUCE's `ApplicationCommandManager`. Help > Keyboard Shortcuts lists every command with a key from the same table, plus the mouse gestures written out in `ui/shortcuts_view.cpp`; a new gesture needs a line there. A command without a handler shows up greyed out, so planned features can sit in the menus before they exist.
 
 ### Real-time rules
 
