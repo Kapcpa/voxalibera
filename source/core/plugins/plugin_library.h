@@ -7,6 +7,12 @@
 #include <memory>
 #include <vector>
 
+enum class PluginRole
+{
+	effect,
+	instrument
+};
+
 class PluginLibrary
 {
 public:
@@ -16,7 +22,7 @@ public:
 	void save() const;
 	juce::StringArray default_folders() const;
 
-	std::vector<Plugin> search(const juce::String& text) const;
+	std::vector<Plugin> search(const juce::String& text, PluginRole role) const;
 	std::unique_ptr<juce::PluginDescription> find(const Plugin& plugin) const;
 
 	juce::AudioPluginFormatManager formats;

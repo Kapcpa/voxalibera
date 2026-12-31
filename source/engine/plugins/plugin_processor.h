@@ -51,6 +51,7 @@ public:
 	virtual float chosen_position(int) const { return 0.0f; }
 	virtual int parameter_index(const juce::String&) const { return NO_PARAMETER; }
 	virtual void follow_automation(std::span<const ParameterCurve>, std::int64_t) {}
+	virtual void receive(const juce::MidiBuffer&, int, int) {}
 	virtual void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead) = 0;
 
 	virtual juce::MemoryBlock get_state() const { return {}; }

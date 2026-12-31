@@ -24,6 +24,7 @@ namespace
 	constexpr float SEND_WIRE_WIDTH = 1.5f;
 	constexpr int SLOT_WIDTH = 130;
 	constexpr int GAP_WIDTH = 44;
+	constexpr int ADD_BUTTON_HEIGHT = 26;
 	constexpr float WIRE_WIDTH = 2.0f;
 	constexpr float ARROW_SIZE = 6.0f;
 	constexpr float PLUS_RADIUS = 9.0f;
@@ -38,6 +39,9 @@ PluginChainRow::PluginChainRow(AppContext& context) : context(context), sources(
 	targets.on_choose = [this](juce::Component& target) { show_output_menu(this->context, track_id, target); };
 	targets.on_add = [this](juce::Component& target) { show_add_send_menu(this->context, track_id, target); };
 
+	add_instrument_button.onClick = [this] { on_browse_instruments(); };
+	addChildComponent(add_instrument_button);
+
 	for (auto* column : {&sources, &targets}) {
 		column->on_scroll = [this] { repaint(); };
 		addAndMakeVisible(column);
@@ -46,7 +50,9 @@ PluginChainRow::PluginChainRow(AppContext& context) : context(context), sources(
 
 void PluginChainRow::show(const Track& track)
 {
-	const auto same_plugins = track.id == track_id && track.plugins.size() == slots.size() && std::equal(track.plugins.begin(), track.plugins.end(), slots.begin(), [](const Plugin& plugin, const auto& slot) { return plugin.id == slot->id(); });
+	const auto shown_instrument = instrument_slot != nullptr ? instrument_slot->id() : PluginId{};
+	const auto same_instrument = shown_instrument == (track.instrument ? track.instrument->id : PluginId{});
+	const auto same_plugins = track.id == track_id && same_instrument && track.plugins.size() == slots.size() && std::equal(track.plugins.begin(), track.plugins.end(), slots.begin(), [](const Plugin& plugin, const auto& slot) { return plugin.id == slot->id(); });
 
 	if (!same_plugins) {
 		rebuild(track);
@@ -54,6 +60,9 @@ void PluginChainRow::show(const Track& track)
 	}
 
 	show_routes(track);
+
+	if (instrument_slot != nullptr)
+		instrument_slot->show(*track.instrument, context.selection.plugin == track.instrument->id, context.plugins.is_missing(track.instrument->id), false);
 
 	for (size_t index = 0; index < slots.size(); ++index) {
 		const auto& plugin = track.plugins[index];
@@ -75,20 +84,34 @@ void PluginChainRow::show_routes(const Track& track)
 void PluginChainRow::rebuild(const Track& track)
 {
 	has_sources = track.id == MASTER_TRACK || context.project.is_bus(track.id) || track.kind == TrackKind::drum_rack;
+	has_instrument = track.kind == TrackKind::instrument;
 	track_id = track.id;
 	slots.clear();
+	show_instrument(track);
 	hovered_gap.reset();
 	drop_gap.reset();
 
 	for (const auto& plugin : track.plugins) {
-		auto slot = std::make_unique<PluginSlot>(context, plugin);
+		auto slot = make_slot(plugin);
 		const auto id = plugin.id;
-		slot->on_click = [this, id] { click_slot(id); };
 		slot->on_drag = [this](const juce::MouseEvent& event) { drag_slot(event); };
 		slot->on_drop = [this, id](const juce::MouseEvent& event) { drop_slot(id, event); };
-		addAndMakeVisible(*slot);
 		slots.push_back(std::move(slot));
 	}
+}
+
+void PluginChainRow::show_instrument(const Track& track)
+{
+	instrument_slot = track.instrument ? make_slot(*track.instrument) : nullptr;
+	add_instrument_button.setVisible(has_instrument && instrument_slot == nullptr);
+}
+
+std::unique_ptr<PluginSlot> PluginChainRow::make_slot(const Plugin& plugin)
+{
+	auto slot = std::make_unique<PluginSlot>(context, plugin);
+	slot->on_click = [this, id = plugin.id] { click_slot(id); };
+	addAndMakeVisible(*slot);
+	return slot;
 }
 
 int PluginChainRow::preferred_width() const
@@ -109,7 +132,7 @@ juce::Rectangle<int> PluginChainRow::branch_band() const
 
 juce::Rectangle<int> PluginChainRow::sources_area() const
 {
-	return branch_band().withX(PADDING).withWidth(has_sources ? ROUTES_WIDTH : INPUT_WIDTH);
+	return branch_band().withX(PADDING).withWidth(has_instrument ? 0 : (has_sources ? ROUTES_WIDTH : INPUT_WIDTH));
 }
 
 juce::Rectangle<int> PluginChainRow::track_area() const
@@ -117,9 +140,15 @@ juce::Rectangle<int> PluginChainRow::track_area() const
 	return node_band().withX(sources_area().getRight() + BRANCH_WIDTH).withWidth(TRACK_WIDTH).withSizeKeepingCentre(TRACK_WIDTH, std::min(node_band().getHeight(), MAX_SLOT_HEIGHT));
 }
 
+juce::Rectangle<int> PluginChainRow::instrument_area() const
+{
+	return track_area().withX(track_area().getRight() + GAP_WIDTH).withWidth(SLOT_WIDTH);
+}
+
 juce::Rectangle<int> PluginChainRow::gap_area(size_t gap) const
 {
-	return node_band().withX(track_area().getRight() + (int) gap * (GAP_WIDTH + SLOT_WIDTH)).withWidth(GAP_WIDTH);
+	const auto chain_start = has_instrument ? instrument_area().getRight() : track_area().getRight();
+	return node_band().withX(chain_start + (int) gap * (GAP_WIDTH + SLOT_WIDTH)).withWidth(GAP_WIDTH);
 }
 
 juce::Rectangle<int> PluginChainRow::slot_area(size_t index) const
@@ -159,6 +188,10 @@ void PluginChainRow::resized()
 {
 	sources.setBounds(sources_area());
 	targets.setBounds(targets_area());
+	add_instrument_button.setBounds(instrument_area().withSizeKeepingCentre(SLOT_WIDTH, ADD_BUTTON_HEIGHT));
+
+	if (instrument_slot != nullptr)
+		instrument_slot->setBounds(instrument_area());
 
 	for (size_t index = 0; index < slots.size(); ++index)
 		slots[index]->setBounds(slot_area(index));
@@ -170,6 +203,9 @@ void PluginChainRow::paint(juce::Graphics& graphics)
 	paint_branches(graphics, sources, {(float) track_area().getX(), centre}, (float) sources_area().getRight());
 	paint_branches(graphics, targets, {(float) gap_area(slots.size()).getRight(), centre}, (float) targets_area().getX());
 	paint_track(graphics);
+
+	if (has_instrument)
+		paint_wire(graphics, node_band().withX(track_area().getRight()).withWidth(GAP_WIDTH).toFloat(), theme::DIM_TEXT, true);
 
 	for (size_t gap = 0; gap < gap_count(); ++gap)
 		paint_gap(graphics, gap);
@@ -204,23 +240,27 @@ void PluginChainRow::paint_branches(juce::Graphics& graphics, const RouteColumn&
 	}
 }
 
+void PluginChainRow::paint_wire(juce::Graphics& graphics, juce::Rectangle<float> area, juce::Colour colour, bool with_arrow)
+{
+	const auto y = area.getCentreY();
+	graphics.setColour(colour);
+	graphics.drawLine(area.getX(), y, area.getRight() - (with_arrow ? ARROW_SIZE : 0.0f), y, WIRE_WIDTH);
+
+	if (!with_arrow)
+		return;
+
+	juce::Path arrow;
+	arrow.addTriangle(area.getRight() - ARROW_SIZE, y - ARROW_SIZE / 2, area.getRight() - ARROW_SIZE, y + ARROW_SIZE / 2, area.getRight(), y);
+	graphics.fillPath(arrow);
+}
+
 void PluginChainRow::paint_gap(juce::Graphics& graphics, size_t gap) const
 {
 	const auto area = gap_area(gap).toFloat();
 	const auto selected = context.selection.gap == gap;
 	const auto hovered = hovered_gap == gap;
 	const auto colour = selected ? theme::ACCENT : (hovered ? theme::TEXT : theme::DIM_TEXT);
-	const auto y = area.getCentreY();
-
-	graphics.setColour(colour);
-	const auto leads_to_effect = gap < slots.size();
-	graphics.drawLine(area.getX(), y, area.getRight() - (leads_to_effect ? ARROW_SIZE : 0.0f), y, WIRE_WIDTH);
-
-	if (leads_to_effect) {
-		juce::Path arrow;
-		arrow.addTriangle(area.getRight() - ARROW_SIZE, y - ARROW_SIZE / 2, area.getRight() - ARROW_SIZE, y + ARROW_SIZE / 2, area.getRight(), y);
-		graphics.fillPath(arrow);
-	}
+	paint_wire(graphics, area, colour, gap < slots.size());
 
 	if (drop_gap == gap) {
 		graphics.setColour(theme::ACCENT);

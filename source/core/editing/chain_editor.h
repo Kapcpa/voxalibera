@@ -10,6 +10,7 @@ public:
 
 	PluginId add(TrackId track, const Plugin& plugin);
 	PluginId insert(TrackId track, const Plugin& plugin, size_t position);
+	PluginId set_instrument(TrackId track, const Plugin& instrument);
 	void remove(PluginId id);
 	void move(PluginId id, TrackId target, size_t position);
 	void toggle_bypass(PluginId id);

@@ -68,16 +68,17 @@ juce::StringArray PluginLibrary::default_folders() const
 	return folders;
 }
 
-std::vector<Plugin> PluginLibrary::search(const juce::String& text) const
+std::vector<Plugin> PluginLibrary::search(const juce::String& text, PluginRole role) const
 {
+	const auto wants_instruments = role == PluginRole::instrument;
 	std::vector<Plugin> found;
 
 	for (const auto& builtin : BUILTIN_PLUGINS)
-		if (const auto plugin = builtin_plugin(builtin); matches(plugin, text))
+		if (const auto plugin = builtin_plugin(builtin); builtin.is_instrument == wants_instruments && matches(plugin, text))
 			found.push_back(plugin);
 
 	for (const auto& description : known.getTypes())
-		if (const auto plugin = plugin_from(description); !description.isInstrument && matches(plugin, text))
+		if (const auto plugin = plugin_from(description); description.isInstrument == wants_instruments && matches(plugin, text))
 			found.push_back(plugin);
 
 	std::stable_sort(found.begin(), found.end(), [](const Plugin& first, const Plugin& second) { return first.name.compareNatural(second.name) < 0; });

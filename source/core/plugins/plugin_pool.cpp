@@ -7,6 +7,15 @@
 
 #include <cmath>
 
+namespace
+{
+	PluginChain::Slot slot_for(const Track& track, const Plugin& plugin, std::shared_ptr<PluginProcessor> processor)
+	{
+		const auto plays_notes = is_instrument(track, plugin.id);
+		return {std::move(processor), plugin.bypass || (track.plugins_bypassed && !plays_notes), plugin.id.value, plays_notes};
+	}
+}
+
 PluginPool::PluginPool(PluginLibrary& library) : library(library)
 {
 }
@@ -53,9 +62,9 @@ std::shared_ptr<PluginChain> PluginPool::chain_for(const Track& track)
 {
 	std::vector<PluginChain::Slot> slots;
 
-	for (const auto& plugin : track.plugins)
-		if (auto instance = instance_for(plugin))
-			slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed, plugin.id.value});
+	for (const auto* plugin : plugins_of(track))
+		if (auto instance = instance_for(*plugin))
+			slots.push_back(slot_for(track, *plugin, std::move(instance)));
 
 	auto& chain = chains[track.id];
 
@@ -71,14 +80,14 @@ std::shared_ptr<PluginChain> PluginPool::export_chain_for(const Track& track, do
 {
 	std::vector<PluginChain::Slot> slots;
 
-	for (const auto& plugin : track.plugins) {
-		auto instance = create_instance(plugin, current_state(plugin), rate);
+	for (const auto* plugin : plugins_of(track)) {
+		auto instance = create_instance(*plugin, current_state(*plugin), rate);
 
 		if (instance == nullptr)
 			continue;
 
 		instance->set_non_realtime(true);
-		slots.push_back({std::move(instance), plugin.bypass || track.plugins_bypassed, plugin.id.value});
+		slots.push_back(slot_for(track, *plugin, std::move(instance)));
 	}
 
 	return slots.empty() ? nullptr : std::make_shared<PluginChain>(std::move(slots));
@@ -131,8 +140,8 @@ bool PluginPool::take_changes()
 void PluginPool::store_states(Project& project) const
 {
 	for (auto* track : project.chain_owners())
-		for (auto& plugin : track->plugins)
-			plugin.state = current_state(plugin);
+		for (auto* plugin : plugins_of(*track))
+			plugin->state = current_state(*plugin);
 }
 
 void PluginPool::clear()
@@ -161,7 +170,7 @@ std::shared_ptr<PluginProcessor> PluginPool::create_instance(const Plugin& plugi
 	auto instance = plugin.format == BUILTIN_FORMAT ? create_builtin_plugin(plugin.identifier) : create_hosted(plugin, rate);
 
 	if (instance == nullptr && plugin.format == BUILTIN_FORMAT)
-		log_plugin_problem(plugin, "is not a built-in effect of this version");
+		log_plugin_problem(plugin, "is not a built-in plugin of this version");
 
 	if (instance == nullptr)
 		return nullptr;

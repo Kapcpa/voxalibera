@@ -10,6 +10,7 @@
 #include <compare>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <vector>
 
 template <typename Tag>
@@ -133,6 +134,7 @@ enum class TrackKind
 {
 	audio,
 	drum_rack,
+	instrument,
 };
 
 enum class TrackChannels
@@ -220,6 +222,7 @@ struct Track
 	float volume_db = 0.0f;
 	float pan = 0.0f;
 	std::vector<Clip> clips;
+	std::optional<Plugin> instrument;
 	std::vector<Plugin> plugins;
 	TrackId output = MASTER_TRACK;
 	std::vector<Send> sends;
@@ -233,6 +236,9 @@ struct Track
 };
 
 Track master_track();
+std::vector<Plugin*> plugins_of(Track& track);
+std::vector<const Plugin*> plugins_of(const Track& track);
+bool is_instrument(const Track& track, PluginId id);
 int channel_count(TrackChannels channels);
 juce::String describe_channels(TrackChannels channels);
 juce::String describe_input(const TrackInput& input, TrackChannels channels);

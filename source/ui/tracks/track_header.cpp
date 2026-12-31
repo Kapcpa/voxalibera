@@ -28,6 +28,7 @@ namespace
 	constexpr double VOLUME_STEP_DB = 0.1;
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
 	constexpr auto DRUM_RACK_DETAILS = "Drum rack";
+	constexpr auto NO_INSTRUMENT_DETAILS = "No instrument";
 	constexpr auto BUS_DETAILS = "Bus";
 	constexpr auto MASTER_DETAILS = "Main output";
 }
@@ -85,6 +86,9 @@ juce::String TrackHeader::describe_details(const Track& track) const
 
 	if (track.kind == TrackKind::drum_rack)
 		return DRUM_RACK_DETAILS;
+
+	if (track.kind == TrackKind::instrument)
+		return track.instrument ? track.instrument->name : juce::String(NO_INSTRUMENT_DETAILS);
 
 	return is_track() ? describe_channels(track.channels) + " · " + describe_input(track.input, track.channels) : juce::String(BUS_DETAILS);
 }

@@ -134,7 +134,7 @@ void AppContext::remove_selected_plugin()
 	if (track == nullptr)
 		return;
 
-	const auto position = (size_t) (project.find_plugin(selection.plugin) - track->plugins.data());
+	const auto position = is_instrument(*track, selection.plugin) ? 0 : (size_t) (project.find_plugin(selection.plugin) - track->plugins.data());
 	chains.remove(selection.plugin);
 	selection.select_gap(position);
 }

@@ -18,6 +18,37 @@ Track master_track()
 	return master;
 }
 
+std::vector<Plugin*> plugins_of(Track& track)
+{
+	std::vector<Plugin*> plugins;
+
+	if (track.instrument)
+		plugins.push_back(&*track.instrument);
+
+	for (auto& plugin : track.plugins)
+		plugins.push_back(&plugin);
+
+	return plugins;
+}
+
+std::vector<const Plugin*> plugins_of(const Track& track)
+{
+	std::vector<const Plugin*> plugins;
+
+	if (track.instrument)
+		plugins.push_back(&*track.instrument);
+
+	for (const auto& plugin : track.plugins)
+		plugins.push_back(&plugin);
+
+	return plugins;
+}
+
+bool is_instrument(const Track& track, PluginId id)
+{
+	return track.instrument && track.instrument->id == id;
+}
+
 int channel_count(TrackChannels channels)
 {
 	return channels == TrackChannels::stereo ? 2 : 1;
@@ -159,9 +190,9 @@ std::vector<const Track*> Project::chain_owners() const
 Plugin* Project::find_plugin(PluginId id)
 {
 	for (auto* track : chain_owners())
-		for (auto& plugin : track->plugins)
-			if (plugin.id == id)
-				return &plugin;
+		for (auto* plugin : plugins_of(*track))
+			if (plugin->id == id)
+				return plugin;
 
 	return nullptr;
 }
@@ -169,9 +200,9 @@ Plugin* Project::find_plugin(PluginId id)
 const Plugin* Project::find_plugin(PluginId id) const
 {
 	for (const auto* track : chain_owners())
-		for (const auto& plugin : track->plugins)
-			if (plugin.id == id)
-				return &plugin;
+		for (const auto* plugin : plugins_of(*track))
+			if (plugin->id == id)
+				return plugin;
 
 	return nullptr;
 }
@@ -179,8 +210,8 @@ const Plugin* Project::find_plugin(PluginId id) const
 Track* Project::find_track_of(PluginId id)
 {
 	for (auto* track : chain_owners())
-		for (const auto& plugin : track->plugins)
-			if (plugin.id == id)
+		for (const auto* plugin : plugins_of(*track))
+			if (plugin->id == id)
 				return track;
 
 	return nullptr;

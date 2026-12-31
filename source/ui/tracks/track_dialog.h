@@ -19,6 +19,7 @@ public:
 
 	std::function<void()> on_finished;
 	std::function<void()> on_rack_added;
+	std::function<void(TrackId)> on_instrument_track_added;
 
 private:
 	struct Row
@@ -30,7 +31,9 @@ private:
 	void show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input);
 	void list_inputs(TrackInput preferred);
 	void confirm();
-	bool is_rack_chosen() const;
+	TrackKind chosen_kind() const;
+	juce::String default_name(TrackKind kind) const;
+	bool is_default_name(const juce::String& text) const;
 	void show_type();
 	std::int64_t playhead_tick() const;
 	TrackChannels chosen_channels() const;

@@ -13,6 +13,7 @@ public:
 	explicit PluginBrowser(AppContext& context);
 
 	void prepare(TrackId track, size_t position);
+	void prepare_instrument(TrackId track);
 	void update();
 	void resized() override;
 
@@ -27,6 +28,7 @@ private:
 	void returnKeyPressed(int row) override;
 	bool keyPressed(const juce::KeyPress& key, juce::Component* origin) override;
 
+	void show(TrackId track, PluginRole role);
 	void search();
 	void choose(int row);
 	juce::String describe_status() const;
@@ -34,12 +36,13 @@ private:
 	AppContext& context;
 	TrackId track;
 	size_t position = 0;
+	PluginRole role = PluginRole::effect;
 	std::vector<Plugin> results;
 	int shown_scan_done = -1;
 	bool shown_scan_running = false;
 
 	juce::TextEditor search_field;
-	juce::ListBox list{"Effects", this};
+	juce::ListBox list{"Plugins", this};
 	juce::Label status;
 
 	juce::TextButton cancel_button{"Cancel"};

@@ -230,19 +230,21 @@ AutomationCurve EnginePublisher::automation_in_samples(const AutomationCurve& cu
 
 ChainAutomation EnginePublisher::chain_automation(const Track& track, const PluginChain* chain, double rate) const
 {
-	if (chain == nullptr || std::ranges::all_of(track.plugins, [](const Plugin& plugin) { return plugin.automation.empty(); }))
+	const auto plugins_in_order = plugins_of(track);
+
+	if (chain == nullptr || std::ranges::all_of(plugins_in_order, [](const Plugin* plugin) { return plugin->automation.empty(); }))
 		return {};
 
 	ChainAutomation automation;
 
 	for (const auto& slot : chain->slots()) {
 		auto& curves = automation.emplace_back();
-		const auto plugin = std::ranges::find(track.plugins, PluginId{slot.plugin_id}, &Plugin::id);
+		const auto plugin = std::ranges::find_if(plugins_in_order, [&](const Plugin* candidate) { return candidate->id == PluginId{slot.plugin_id}; });
 
-		if (plugin == track.plugins.end())
+		if (plugin == plugins_in_order.end())
 			continue;
 
-		for (const auto& [parameter, curve] : plugin->automation)
+		for (const auto& [parameter, curve] : (*plugin)->automation)
 			if (const auto index = slot.processor->parameter_index(parameter); index != PluginProcessor::NO_PARAMETER)
 				curves.push_back({index, automation_in_samples(curve, rate)});
 	}

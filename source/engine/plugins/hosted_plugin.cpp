@@ -1,6 +1,7 @@
 #include "engine/plugins/hosted_plugin.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace
@@ -8,7 +9,7 @@ namespace
 	constexpr int LONGEST_TEXT = 64;
 	constexpr double MIN_TAIL_SECONDS = 2.0;
 	constexpr double MAX_TAIL_SECONDS = 30.0;
-	constexpr int MIDI_EVENTS_RESERVED = 256;
+	constexpr int MIDI_BYTES_RESERVED = 16384;
 	constexpr double SECONDS_PER_MINUTE = 60.0;
 	constexpr double QUARTERS_PER_WHOLE_NOTE = 4.0;
 
@@ -18,12 +19,13 @@ namespace
 		int outputs;
 	};
 
-	constexpr Layout PREFERRED_LAYOUTS[] = {{2, 2}, {1, 2}, {1, 1}};
+	constexpr std::array<Layout, 3> EFFECT_LAYOUTS{{{2, 2}, {1, 2}, {1, 1}}};
+	constexpr std::array<Layout, 3> INSTRUMENT_LAYOUTS{{{0, 2}, {2, 2}, {0, 1}}};
 }
 
 HostedPlugin::HostedPlugin(std::unique_ptr<juce::AudioPluginInstance> loaded) : instance(std::move(loaded))
 {
-	midi.ensureSize(MIDI_EVENTS_RESERVED);
+	midi.ensureSize(MIDI_BYTES_RESERVED);
 	choose_layout();
 	instance->setPlayHead(this);
 	instance->addListener(this);
@@ -40,7 +42,7 @@ void HostedPlugin::choose_layout()
 {
 	instance->disableNonMainBuses();
 
-	for (const auto preferred : PREFERRED_LAYOUTS) {
+	for (const auto preferred : instance->getPluginDescription().isInstrument ? INSTRUMENT_LAYOUTS : EFFECT_LAYOUTS) {
 		auto layout = instance->getBusesLayout();
 
 		if (!layout.inputBuses.isEmpty())
@@ -109,12 +111,17 @@ void HostedPlugin::follow_automation(std::span<const ParameterCurve> curves, std
 	}
 }
 
+void HostedPlugin::receive(const juce::MidiBuffer& events, int first_sample, int sample_count)
+{
+	midi.addEvents(events, first_sample, sample_count, -first_sample);
+}
+
 void HostedPlugin::process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead)
 {
 	playhead_now = playhead;
 	juce::AudioBuffer<float> channels(buffer.getArrayOfWritePointers(), std::max(input_channels, output_channels), sample_count);
-	midi.clear();
 	instance->processBlock(channels, midi);
+	midi.clear();
 
 	if (output_channels == 1)
 		buffer.copyFrom(1, 0, buffer, 0, 0, sample_count);

@@ -11,6 +11,7 @@ namespace
 	constexpr int HEIGHT = 236;
 	constexpr int AUDIO_ID = 1;
 	constexpr int DRUM_RACK_ID = 2;
+	constexpr int INSTRUMENT_ID = 3;
 	constexpr int MONO_ID = 1;
 	constexpr int STEREO_ID = 2;
 	constexpr auto CREATE_TEXT = "Create";
@@ -29,6 +30,7 @@ TrackDialog::TrackDialog(AppContext& context) : context(context)
 	rows[3].field = &input;
 
 	type.addItem("Audio", AUDIO_ID);
+	type.addItem("Instrument", INSTRUMENT_ID);
 	type.addItem("Drum Rack", DRUM_RACK_ID);
 	type.onChange = [this] { show_type(); };
 
@@ -76,20 +78,36 @@ void TrackDialog::prepare_edit(TrackId id)
 	show_type();
 }
 
-bool TrackDialog::is_rack_chosen() const
+TrackKind TrackDialog::chosen_kind() const
 {
-	return type.getSelectedId() == DRUM_RACK_ID;
+	switch (type.getSelectedId()) {
+		case DRUM_RACK_ID:
+			return TrackKind::drum_rack;
+		case INSTRUMENT_ID:
+			return TrackKind::instrument;
+		default:
+			return TrackKind::audio;
+	}
+}
+
+juce::String TrackDialog::default_name(TrackKind kind) const
+{
+	return kind == TrackKind::drum_rack ? context.drums.next_default_name() : context.tracks.next_default_name(kind);
+}
+
+bool TrackDialog::is_default_name(const juce::String& text) const
+{
+	return std::ranges::any_of(std::array{TrackKind::audio, TrackKind::instrument, TrackKind::drum_rack}, [&](TrackKind kind) { return text == default_name(kind); });
 }
 
 void TrackDialog::show_type()
 {
-	const auto audio_name = context.tracks.next_default_name();
-	const auto rack_name = context.drums.next_default_name();
-	channels.setEnabled(!is_rack_chosen());
-	input.setEnabled(!is_rack_chosen());
+	const auto kind = chosen_kind();
+	channels.setEnabled(kind == TrackKind::audio);
+	input.setEnabled(kind == TrackKind::audio);
 
-	if (!editing.is_valid() && name.getText() == (is_rack_chosen() ? audio_name : rack_name))
-		name.setText(is_rack_chosen() ? rack_name : audio_name, juce::dontSendNotification);
+	if (!editing.is_valid() && is_default_name(name.getText()))
+		name.setText(default_name(kind), juce::dontSendNotification);
 }
 
 std::int64_t TrackDialog::playhead_tick() const
@@ -134,18 +152,25 @@ void TrackDialog::list_inputs(TrackInput preferred)
 
 void TrackDialog::confirm()
 {
-	const TrackSettings settings{name.getText().trim(), chosen_channels(), chosen_input()};
+	const TrackSettings settings{name.getText().trim(), chosen_channels(), chosen_input(), chosen_kind()};
+	TrackId added_instrument;
 
 	if (editing.is_valid()) {
 		context.tracks.change_settings(editing, settings);
-	} else if (is_rack_chosen()) {
+	} else if (settings.kind == TrackKind::drum_rack) {
 		context.drums.add_rack(settings.name, playhead_tick());
 		on_rack_added();
 	} else {
-		context.tracks.add(settings);
+		const auto added = context.tracks.add(settings);
+
+		if (settings.kind == TrackKind::instrument)
+			added_instrument = added;
 	}
 
 	on_finished();
+
+	if (added_instrument.is_valid())
+		on_instrument_track_added(added_instrument);
 }
 
 void TrackDialog::resized()
