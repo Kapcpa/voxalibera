@@ -21,6 +21,7 @@ namespace
 	constexpr std::array<int, 3> LENGTHS{1, 2, 4};
 	constexpr int GRID_WIDTH = 72;
 	constexpr int REPEAT_WIDTH = 56;
+	constexpr int OFFSET_WIDTH = 54;
 }
 
 PatternBar::PatternBar(AppContext& context) : context(context)
@@ -30,7 +31,7 @@ PatternBar::PatternBar(AppContext& context) : context(context)
 	set_up_grid();
 	set_up_swing();
 
-	for (auto* child : std::initializer_list<juce::Component*>{&add_button, &remove_button, &repeat_button, &length_box, &grid_box, &swing, &loop_button, &track_button}) {
+	for (auto* child : std::initializer_list<juce::Component*>{&add_button, &remove_button, &repeat_button, &offset_button, &length_box, &grid_box, &swing, &loop_button, &track_button}) {
 		child->setWantsKeyboardFocus(false);
 		addAndMakeVisible(child);
 	}
@@ -43,15 +44,31 @@ void PatternBar::set_up_buttons()
 			choose(added);
 	};
 	remove_button.onClick = [this] { remove_shown(); };
-	repeat_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
-	repeat_button.setClickingTogglesState(true);
-	repeat_button.onClick = [this] {
-		if (on_mode_changed)
-			on_mode_changed();
-	};
+	set_up_mode(repeat_button, offset_button);
+	set_up_mode(offset_button, repeat_button);
 	loop_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
 	loop_button.onClick = [this] { toggle_loop(); };
 	track_button.onClick = [this] { add_to_track(); };
+}
+
+void PatternBar::set_up_mode(juce::TextButton& button, juce::TextButton& other)
+{
+	button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
+	button.setClickingTogglesState(true);
+	button.onClick = [this, &other] {
+		other.setToggleState(false, juce::dontSendNotification);
+
+		if (on_mode_changed)
+			on_mode_changed();
+	};
+}
+
+StepMode PatternBar::step_mode() const
+{
+	if (repeat_button.getToggleState())
+		return StepMode::repeat;
+
+	return offset_button.getToggleState() ? StepMode::offset : StepMode::steps;
 }
 
 void PatternBar::set_up_grid()
@@ -227,6 +244,8 @@ void PatternBar::resized()
 	area.removeFromRight(GAP);
 	length_box.setBounds(area.removeFromRight(LENGTH_WIDTH));
 	area.removeFromRight(GROUP_GAP);
+	offset_button.setBounds(area.removeFromRight(OFFSET_WIDTH));
+	area.removeFromRight(GAP);
 	repeat_button.setBounds(area.removeFromRight(REPEAT_WIDTH));
 	area.removeFromRight(GROUP_GAP);
 

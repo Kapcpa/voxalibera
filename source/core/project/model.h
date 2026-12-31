@@ -71,7 +71,9 @@ struct Note
 	float decay = 0.0f;
 	int repeats = 1;
 	std::array<float, MAX_REPEATS> accents{};
+	std::int64_t offset = 0;
 
+	std::int64_t limited_offset(std::int64_t wanted) const { return std::clamp(wanted, std::max(-position, -length / 2), length / 2); }
 	float velocity_of(int repeat) const { return repeats == 1 ? velocity : std::clamp(velocity + accents[(size_t) repeat], 0.0f, 1.0f); }
 	bool operator==(const Note&) const = default;
 };

@@ -174,7 +174,7 @@ void DrumRackView::sync_rows(const Track& rack)
 			list.addAndMakeVisible(*row);
 		}
 
-		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), pattern_bar.edits_repeats(), context.selection.contains(sound.id));
+		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), pattern_bar.step_mode(), context.selection.contains(sound.id));
 	}
 }
 

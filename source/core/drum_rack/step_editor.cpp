@@ -3,6 +3,7 @@
 #include "core/audio/drum_events.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -153,6 +154,11 @@ void StepEditor::set_repeat_velocity(const Step& step, int repeat, float velocit
 		if (repeat >= 0 && repeat < note.repeats)
 			note.accents[(size_t) repeat] = std::clamp(velocity, MIN_VELOCITY, 1.0f) - note.velocity;
 	});
+}
+
+void StepEditor::set_offset(const Step& step, float share)
+{
+	change_note(step, "Step Offset", "offset", [&](Note& note) { note.offset = note.limited_offset(std::llround(share * (float) note.length)); });
 }
 
 void StepEditor::set_repeats(const Step& step, int repeats)
