@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ranges>
 
 namespace
 {
@@ -15,6 +16,8 @@ namespace
 	constexpr float WIDEST_UNKNOWN_PAN = 0.7f;
 	constexpr double CENTERED_BELOW_HZ = 200.0;
 	constexpr double WIDEST_ABOVE_HZ = 8000.0;
+	constexpr double LOWEST_PITCH_HZ = 40.0;
+	constexpr double HIGHEST_PITCH_HZ = 500.0;
 	constexpr int SPECTRUM_ORDER = 15;
 	constexpr int SPECTRUM_SIZE = 1 << SPECTRUM_ORDER;
 	constexpr int SHORTEST_STEM = 4;
@@ -28,11 +31,11 @@ namespace
 	const std::vector<PieceWords>& piece_words()
 	{
 		static const std::vector<PieceWords> words{
-			{KitPiece::hat, {"hat", "hats", "hihat", "openhat", "closedhat", "hh", "oh", "ch"}},
-			{KitPiece::tom, {"tom", "toms"}},
-			{KitPiece::ride, {"ride", "rides"}},
-			{KitPiece::crash, {"crash", "cymbal", "splash", "china"}},
-			{KitPiece::middle, {"kick", "bd", "bass", "sub", "snare", "sn", "sd", "rim", "rimshot", "sidestick", "clap", "cp"}},
+			{KitPiece::hat, {"hat", "hats", "hihat", "openhat", "closedhat", "hh", "hhc", "hho", "chh", "ohh", "oh", "ch"}},
+			{KitPiece::tom, {"tom", "toms", "lt", "mt", "ht"}},
+			{KitPiece::ride, {"ride", "rides", "bell", "ridebell"}},
+			{KitPiece::crash, {"crash", "cymbal", "splash", "china", "cy"}},
+			{KitPiece::middle, {"kick", "bd", "bass", "sub", "snare", "sn", "sd", "rim", "rs", "rimshot", "sidestick", "clap", "cp"}},
 		};
 		return words;
 	}
@@ -59,6 +62,10 @@ namespace
 
 		words.add(word);
 		words.removeEmptyStrings();
+
+		for (int index = words.size() - 1; index > 0; --index)
+			words.add(words[index - 1] + words[index]);
+
 		return words;
 	}
 
@@ -67,7 +74,7 @@ namespace
 		return word == known || (known.length() > SHORTEST_STEM && word.startsWith(known)) || (known == "kick" && word.startsWith(known));
 	}
 
-	std::vector<size_t> positions_of(const std::vector<KitSound>& sounds, KitPiece piece)
+	std::vector<size_t> positions_of(const std::vector<KitSound>& sounds, KitPiece piece, double SoundCharacter::* rank)
 	{
 		std::vector<size_t> positions;
 
@@ -75,7 +82,7 @@ namespace
 			if (sounds[index].piece == piece)
 				positions.push_back(index);
 
-		std::ranges::stable_sort(positions, std::greater{}, [&](size_t index) { return sounds[index].brightness; });
+		std::ranges::stable_sort(positions, std::greater{}, [&](size_t index) { return sounds[index].character.*rank; });
 		return positions;
 	}
 
@@ -101,7 +108,7 @@ KitPiece kit_piece_of(const juce::String& name)
 	return KitPiece::unknown;
 }
 
-double brightness_of(const SampleData& sample)
+SoundCharacter character_of(const SampleData& sample)
 {
 	std::vector<float> spectrum((size_t) SPECTRUM_SIZE * 2, 0.0f);
 
@@ -111,42 +118,51 @@ double brightness_of(const SampleData& sample)
 	juce::dsp::FFT(SPECTRUM_ORDER).performFrequencyOnlyForwardTransform(spectrum.data(), true);
 	double weighted = 0.0;
 	double total = 0.0;
+	double loudest = 0.0;
+	SoundCharacter character;
 
 	for (int bin = 1; bin < SPECTRUM_SIZE / 2; ++bin) {
+		const auto frequency = bin * sample.rate / SPECTRUM_SIZE;
 		const auto power = (double) spectrum[(size_t) bin] * spectrum[(size_t) bin];
-		weighted += power * bin * sample.rate / SPECTRUM_SIZE;
+		weighted += power * frequency;
 		total += power;
+
+		if (frequency >= LOWEST_PITCH_HZ && frequency <= HIGHEST_PITCH_HZ && power > loudest) {
+			loudest = power;
+			character.pitch = frequency;
+		}
 	}
 
-	return total > 0.0 ? weighted / total : 0.0;
+	character.brightness = total > 0.0 ? weighted / total : 0.0;
+	return character;
 }
 
 std::vector<float> kit_pans(const std::vector<KitSound>& sounds)
 {
 	std::vector<float> pans(sounds.size(), 0.0f);
 
-	for (const auto index : positions_of(sounds, KitPiece::hat))
+	for (const auto index : positions_of(sounds, KitPiece::hat, &SoundCharacter::brightness))
 		pans[index] = HAT_PAN;
 
-	for (const auto index : positions_of(sounds, KitPiece::ride))
+	for (const auto index : positions_of(sounds, KitPiece::ride, &SoundCharacter::brightness))
 		pans[index] = RIDE_PAN;
 
 	auto side = 1.0f;
 
-	for (const auto index : positions_of(sounds, KitPiece::crash)) {
+	for (const auto index : positions_of(sounds, KitPiece::crash, &SoundCharacter::brightness) | std::views::reverse) {
 		pans[index] = side * CRASH_PAN;
 		side = -side;
 	}
 
-	const auto toms = positions_of(sounds, KitPiece::tom);
+	const auto toms = positions_of(sounds, KitPiece::tom, &SoundCharacter::pitch);
 
 	for (size_t order = 0; toms.size() > 1 && order < toms.size(); ++order)
 		pans[toms[order]] = HIGHEST_TOM_PAN + (LOWEST_TOM_PAN - HIGHEST_TOM_PAN) * (float) order / (float) (toms.size() - 1);
 
 	side = 1.0f;
 
-	for (const auto index : positions_of(sounds, KitPiece::unknown)) {
-		pans[index] = side * unknown_width(sounds[index].brightness);
+	for (const auto index : positions_of(sounds, KitPiece::unknown, &SoundCharacter::brightness)) {
+		pans[index] = side * unknown_width(sounds[index].character.brightness);
 		side = -side;
 	}
 

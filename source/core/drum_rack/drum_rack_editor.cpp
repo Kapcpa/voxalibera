@@ -20,8 +20,12 @@ namespace
 		if (kit_sound.piece == KitPiece::unknown)
 			kit_sound.piece = kit_piece_of(file.getFileNameWithoutExtension());
 
-		if (const auto sample = SamplePool().get(file))
-			kit_sound.brightness = brightness_of(*sample) * std::exp2(sound.sample.tune / SEMITONES_PER_OCTAVE);
+		if (const auto sample = SamplePool().get(file)) {
+			const auto tuning = std::exp2(sound.sample.tune / SEMITONES_PER_OCTAVE);
+			kit_sound.character = character_of(*sample);
+			kit_sound.character.brightness *= tuning;
+			kit_sound.character.pitch *= tuning;
+		}
 
 		return kit_sound;
 	}

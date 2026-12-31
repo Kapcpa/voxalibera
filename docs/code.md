@@ -40,7 +40,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/device_session` - opening devices, borrowing them from PipeWire, PipeWire properties for JACK, re-applying saved interface settings (input source, hardware monitor).
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay, choke group and starting pans. Name, volume, pan, delete go through `TrackEditor` like on any track.
-- `drum_rack/kit_panning` - starting pans for a kit: which piece a name means, how bright a sample is, where each sound goes.
+- `drum_rack/kit_panning` - starting pans for a kit: which piece a name means, how bright and how high a sample is, where each sound goes.
 - `drum_rack/pattern_editor` - `PatternEditor`: adds patterns, puts them on the track or in the selected clips, trims pattern clips. Moving, copying, splitting and deleting is in `ClipEditor`, together with audio clips.
 - `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, repeats and their velocities, offset, settings of the selected steps, the pattern's swing, length and grid; `step_cells` lays out the cells of a row, `playing_position` is where the playhead is in a pattern.
 - `drum_rack/clip_notes` - the notes of a pattern clip for drawing it, a row per sound the pattern uses.

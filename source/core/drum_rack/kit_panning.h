@@ -16,12 +16,18 @@ enum class KitPiece
 	ride,
 };
 
+struct SoundCharacter
+{
+	double brightness = 0.0;
+	double pitch = 0.0;
+};
+
 struct KitSound
 {
 	KitPiece piece = KitPiece::unknown;
-	double brightness = 0.0;
+	SoundCharacter character;
 };
 
 KitPiece kit_piece_of(const juce::String& name);
-double brightness_of(const SampleData& sample);
+SoundCharacter character_of(const SampleData& sample);
 std::vector<float> kit_pans(const std::vector<KitSound>& sounds);

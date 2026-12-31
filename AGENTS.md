@@ -212,7 +212,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - A shorter pattern keeps the notes past its end, they don't play. Whole clips follow the pattern's length as far as the next clip allows.
 - The panel's Loop sets the project's loop to the selected clip, or to one of the shown pattern.
 - Pattern clips work like audio clips and show notes instead of a waveform: no gestures of their own, an edge only trims, `Ctrl+D` repeats. They have no gain or fades and stay on their rack.
-- Pan Kit sets the pan of every sound once, as a starting point to change in the mixer, in one undo step. It goes by the sound's name, then its file's name; how bright the sample is only orders the toms and places sounds it doesn't recognise (low in the center, higher ones wider, on alternating sides).
+- Pan Kit sets the pan of every sound once, as a starting point to change in the mixer, in one undo step. It goes by the sound's name, then its file's name; the sample itself only orders the toms (by pitch, a floor tom can be the brightest) and places sounds it doesn't recognise (low in the center, higher ones wider, on alternating sides).
 - Dropped files become sounds; one file dropped on a sound's name replaces its sample. Dropping on the rack's row in the tracks area works too. Files are copied into the project like any import.
 
 ### Devices
