@@ -143,6 +143,8 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - Count-in (`project.count_in`, only when starting from a stop): `transport.record(count_in_samples)` moves the playhead one bar back and keeps `record_from` at the start point. Blocks before it are pre-roll: clips play, the metronome clicks even when it's off, and `RecordingSession::write` skips everything before `record_from`, to the sample.
 - On stop, `Recorder` waits until the engine has really stopped recording, then adds all takes as clips in one "Record" edit, shifted by the device's reported latency (`source_offset`).
 - Recording in a loop writes one continuous file. The clip shows the last full pass (`last_full_pass`) and the earlier passes stay in the file for take lanes. While recording, the live take shows the pass in progress (`current_pass`).
+- MIDI: the same session copies the events of each armed instrument track into a queue, stamped with the samples recorded so far, count-in included (negative). `MidiTake` turns them into notes on the message thread, for the live clip and for the final one. Only notes are kept, no pedal, bend or controllers yet, and nothing is on disk until the recording stops.
+- Recorded notes are shifted by the output latency plus one block, since a live key plays one block late. A note up to 1/32 before the start lands on it. Passes of a loop go into one clip until there are MIDI take lanes.
 - Takes go to the project's folder; before the first save that's a temporary folder under `~/.local/share/voxalibera/unsaved/`. Files are never deleted silently (see `docs/projects.md`).
 - Clip `file` paths are relative to the project folder; never build a `juce::File` from them directly, resolve them against `project.folder`.
 

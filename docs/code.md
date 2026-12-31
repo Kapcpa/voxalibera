@@ -55,7 +55,8 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/note_events` - the notes of MIDI clips in device samples.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
-- `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
+- `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them and the played notes into clips.
+- `audio/midi_take` - `MidiTake`: recorded MIDI events to a clip, placed where they were heard.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
 - `automation/automatable_parameters` - what can be automated on a track, with names, and values as text.
 - `plugins/plugin_library` - the format manager and the list of installed plugins with the blacklist (`~/.cache/voxalibera/plugins.xml`); search for the browser; `plugin_from(description)` turns a JUCE description into a `Plugin`.
@@ -110,7 +111,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
 - `lock_free` - `SnapshotExchange` swaps snapshots in atomically and frees old ones only after the audio thread is done; `LockFreeQueue` is a fixed-size single-producer single-consumer queue.
 - `time/transport` - play, stop, record (with an optional count-in), locate, loop; commands in through a queue, position out through atomics. Blocks end at the loop end.
-- `files/recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks; which passes of a looped take become takes.
+- `files/recording_session` - the audio thread side of recording: writes inputs into each take's writer, collects peaks and MIDI events; which passes of a looped take become takes.
 - `playback/metronome` - a sample-accurate synthesized click.
 - `time/musical_time` - samples to bars, beats and ticks and back; time signature parsing.
 - `time/musical_grid` - `Grid` (snap, adaptive or a fixed note value, triplets) and its math in ticks: step for a zoom level, snapping (restarts every bar, so odd meters work), lines to draw, names like `1/8T`.

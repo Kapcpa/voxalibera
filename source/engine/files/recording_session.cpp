@@ -35,9 +35,11 @@ RecordingSession::RecordingSession() : silence((size_t) SILENCE_SAMPLES, 0.0f)
 {
 }
 
-void RecordingSession::write(const float* const* inputs, int input_count, int buffer_offset, int sample_count, std::int64_t block_start, std::int64_t record_from)
+void RecordingSession::write(const float* const* inputs, int input_count, int buffer_offset, int sample_count, std::int64_t block_start, std::int64_t record_from, std::span<const MidiInputEvent> midi)
 {
-	const auto first = (int) std::clamp<std::int64_t>(record_from - block_start, 0, sample_count);
+	const auto count_in_left = std::max<std::int64_t>(0, record_from - block_start);
+	const auto first = (int) std::min<std::int64_t>(count_in_left, sample_count);
+	take_events(midi, buffer_offset, sample_count, recorded.load(std::memory_order_relaxed) - count_in_left);
 
 	if (first == sample_count)
 		return;
@@ -48,6 +50,22 @@ void RecordingSession::write(const float* const* inputs, int input_count, int bu
 	for (auto& take : takes)
 		for (int offset = first; offset < sample_count; offset += SILENCE_SAMPLES)
 			write_take(*take, inputs, input_count, buffer_offset + offset, std::min(SILENCE_SAMPLES, sample_count - offset));
+
+	recorded.fetch_add(sample_count - first, std::memory_order_release);
+}
+
+void RecordingSession::take_events(std::span<const MidiInputEvent> midi, int buffer_offset, int sample_count, std::int64_t block_at)
+{
+	for (const auto& event : midi) {
+		const auto sample = event.sample - buffer_offset;
+
+		if (sample < 0 || sample >= sample_count)
+			continue;
+
+		for (auto& take : midi_takes)
+			if (event.reaches(take->source) && !take->events.push({block_at + sample, event.size, event.bytes}))
+				take->dropped.fetch_add(1, std::memory_order_relaxed);
+	}
 }
 
 void RecordingSession::write_take(RecordingTake& take, const float* const* inputs, int input_count, int offset, int sample_count)

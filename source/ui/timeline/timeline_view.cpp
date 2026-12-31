@@ -301,6 +301,16 @@ void TimelineView::paint_live_takes(juce::Graphics& graphics)
 	for (const auto& take : context.recorder.live_takes())
 		if (const auto index = context.project.index_of(take.track); index != Project::NOT_FOUND)
 			paint_clip(graphics, layout.clip_area((size_t) index, start, length), {take.file.getFileNameWithoutExtension(), theme::RECORD, &take.peaks, to_timeline(pass.source_offset), length, layout.sample_rate(), channel_count(context.project.tracks[(size_t) index].channels), false, true});
+
+	for (const auto& [track, clip] : context.recorder.live_midi_clips())
+		if (const auto index = context.project.index_of(track); index != Project::NOT_FOUND) {
+			ClipAppearance shown;
+			shown.name = context.project.tracks[(size_t) index].name;
+			shown.length = clip.length;
+			shown.notes = clip_notes(clip);
+			shown.recording = true;
+			paint_clip(graphics, layout.note_clip_area((size_t) index, clip.start, clip.length), shown);
+		}
 }
 
 void TimelineView::mouseDown(const juce::MouseEvent& event)

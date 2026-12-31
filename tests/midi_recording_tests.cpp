@@ -1,0 +1,143 @@
+#include "core/audio/midi_take.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <map>
+
+namespace
+{
+	constexpr double RATE = 48000.0;
+	constexpr int BLOCK = 480;
+	constexpr int BEAT = 24000;
+	constexpr int LATENCY = 960;
+	constexpr int KEYBOARD = 1;
+	constexpr int OTHER_KEYBOARD = 2;
+	constexpr int C4 = 60;
+	constexpr int E4 = 64;
+	const Tempo TEMPO;
+
+	struct Take
+	{
+		Take()
+		{
+			session.midi_takes.push_back(std::make_unique<MidiRecordingTake>());
+			session.midi_takes[0]->source = KEYBOARD;
+		}
+
+		void play(std::int64_t when, const juce::MidiMessage& message, int source = KEYBOARD)
+		{
+			MidiInputEvent event{.source = source, .sample = (int) (when % BLOCK), .size = (size_t) message.getRawDataSize()};
+			std::copy_n(message.getRawData(), event.size, event.bytes.begin());
+			events[when / BLOCK].push_back(event);
+		}
+
+		void press(std::int64_t when, int pitch, int source = KEYBOARD) { play(when, juce::MidiMessage::noteOn(1, pitch, 1.0f), source); }
+		void lift(std::int64_t when, int pitch) { play(when, juce::MidiMessage::noteOff(1, pitch)); }
+
+		MidiClip record(std::int64_t samples)
+		{
+			for (std::int64_t block = 0; block < samples / BLOCK; ++block)
+				for (int done = 0; done < BLOCK;) {
+					const auto advanced = transport.advance(BLOCK - done);
+					session.write(nullptr, 0, done, advanced.length, advanced.start, advanced.record_from, events[block]);
+					done += advanced.length;
+				}
+
+			MidiTake take;
+			RecordedMidiEvent event;
+
+			while (session.midi_takes[0]->events.pop(event))
+				take.add(event);
+
+			return take.clip({session.start_sample, session.recorded, LATENCY, transport.loop()}, TEMPO, RATE);
+		}
+
+		RecordingSession session;
+		Transport transport;
+		std::map<std::int64_t, std::vector<MidiInputEvent>> events;
+	};
+}
+
+TEST_CASE("recorded notes land where they were heard")
+{
+	Take take;
+	take.transport.locate(4 * BEAT);
+	take.transport.record();
+	take.press(BEAT + LATENCY, C4);
+	take.press(BEAT + LATENCY + 50, C4, OTHER_KEYBOARD);
+	take.lift(2 * BEAT + LATENCY, C4);
+	const auto clip = take.record(4 * BEAT + LATENCY);
+
+	CHECK(clip.start == 4 * TICKS_PER_BEAT);
+	CHECK(clip.length == 4 * TICKS_PER_BEAT);
+	REQUIRE(clip.notes.size() == 1);
+	CHECK(clip.notes[0].position == TICKS_PER_BEAT);
+	CHECK(clip.notes[0].length == TICKS_PER_BEAT);
+	CHECK(clip.notes[0].pitch == C4);
+}
+
+TEST_CASE("a note held at the end stops there, and one struck twice is two notes")
+{
+	Take take;
+	take.transport.record();
+	take.press(LATENCY, C4);
+	take.press(BEAT + LATENCY, C4);
+	const auto clip = take.record(4 * BEAT + LATENCY);
+
+	REQUIRE(clip.notes.size() == 2);
+	CHECK(clip.notes[0].length == TICKS_PER_BEAT);
+	CHECK(clip.notes[1].length == 3 * TICKS_PER_BEAT);
+}
+
+TEST_CASE("a note just before the start lands on it, earlier ones in the count-in don't")
+{
+	Take take;
+	take.transport.locate(8 * BEAT);
+	take.transport.record(4 * BEAT);
+	take.press(BEAT, E4);
+	take.lift(5 * BEAT, E4);
+	take.press(4 * BEAT + LATENCY - 1000, C4);
+	take.lift(5 * BEAT + LATENCY, C4);
+	const auto clip = take.record(8 * BEAT + LATENCY);
+
+	CHECK(clip.start == 8 * TICKS_PER_BEAT);
+	REQUIRE(clip.notes.size() == 1);
+	CHECK(clip.notes[0].pitch == C4);
+	CHECK(clip.notes[0].position == 0);
+	CHECK(clip.notes[0].length == TICKS_PER_BEAT);
+}
+
+TEST_CASE("passes of a loop meet in one clip and notes end with their pass")
+{
+	Take take;
+	take.transport.set_loop({true, BEAT, 3 * BEAT});
+	take.transport.locate(2 * BEAT);
+	take.transport.record();
+	take.press(BEAT / 2 + LATENCY, C4);
+	take.lift(BEAT + BEAT / 2 + LATENCY, C4);
+	take.press(4 * BEAT + LATENCY, E4);
+	take.lift(4 * BEAT + BEAT / 2 + LATENCY, E4);
+	const auto clip = take.record(5 * BEAT + LATENCY);
+
+	CHECK(clip.start == TICKS_PER_BEAT);
+	CHECK(clip.length == 2 * TICKS_PER_BEAT);
+	REQUIRE(clip.notes.size() == 2);
+	CHECK(clip.notes[0].pitch == E4);
+	CHECK(clip.notes[0].position == TICKS_PER_BEAT);
+	CHECK(clip.notes[1].pitch == C4);
+	CHECK(clip.notes[1].position == TICKS_PER_BEAT * 3 / 2);
+	CHECK(clip.notes[1].length == TICKS_PER_BEAT / 2);
+}
+
+TEST_CASE("an unplugged keyboard ends its recorded notes")
+{
+	MidiTake take;
+	const auto press = juce::MidiMessage::noteOn(1, C4, 1.0f);
+	RecordedMidiEvent event{0, 3, {}};
+	std::copy_n(press.getRawData(), 3, event.bytes.begin());
+	take.add(event);
+	take.add({BEAT, 0, {}});
+	const auto clip = take.clip({0, 4 * BEAT, 0, {}}, TEMPO, RATE);
+	REQUIRE(clip.notes.size() == 1);
+	CHECK(clip.notes[0].length == TICKS_PER_BEAT);
+}
