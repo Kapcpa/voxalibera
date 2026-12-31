@@ -52,6 +52,12 @@ namespace
 		insert_plugin(*project.find_track(target), plugin, position);
 	}
 
+	bool is_drum_rack(const Project& project, TrackId id)
+	{
+		const auto* track = project.find_track(id);
+		return track != nullptr && track->kind == TrackKind::drum_rack;
+	}
+
 	void apply_all(const Transaction& transaction, Project& project)
 	{
 		for (const auto& operation : transaction.operations)
@@ -89,23 +95,32 @@ void Edit::record(Operation operation)
 
 TrackId Edit::add_track(Track track, size_t position)
 {
-	return insert_track(&Project::tracks, std::move(track), position);
+	return insert_track({&Project::tracks}, std::move(track), position);
 }
 
 TrackId Edit::add_bus(Track bus)
 {
-	return insert_track(&Project::buses, std::move(bus), current_project().buses.size());
+	return insert_track({&Project::buses}, std::move(bus), current_project().buses.size());
 }
 
-TrackId Edit::insert_track(std::vector<Track> Project::* list, Track track, size_t position)
+TrackId Edit::add_sound(TrackId rack, Track sound, size_t position)
+{
+	if (!is_drum_rack(current_project(), rack))
+		return {};
+
+	sound.output = rack;
+	return insert_track({&Project::tracks, rack}, std::move(sound), position);
+}
+
+TrackId Edit::insert_track(TrackList list, Track track, size_t position)
 {
 	track.id = current_project().allocate_track_id();
 	const auto id = track.id;
-	position = std::min(position, (current_project().*list).size());
+	position = std::min(position, list.in(current_project()).size());
 
 	record({
-		[list, track, position](Project& target) { (target.*list).insert((target.*list).begin() + (std::ptrdiff_t) position, track); },
-		[list, id](Project& target) { std::erase_if(target.*list, [id](const Track& existing) { return existing.id == id; }); },
+		[list, track, position](Project& target) { list.in(target).insert(list.in(target).begin() + (std::ptrdiff_t) position, track); },
+		[list, id](Project& target) { std::erase_if(list.in(target), [id](const Track& existing) { return existing.id == id; }); },
 	});
 
 	return id;
@@ -113,8 +128,9 @@ TrackId Edit::insert_track(std::vector<Track> Project::* list, Track track, size
 
 void Edit::remove_track(TrackId id)
 {
-	const auto list = current_project().is_bus(id) ? &Project::buses : &Project::tracks;
-	const auto& existing_tracks = current_project().*list;
+	const auto* rack = current_project().find_rack_of(id);
+	const auto list = rack != nullptr ? TrackList{&Project::tracks, rack->id} : TrackList{current_project().is_bus(id) ? &Project::buses : &Project::tracks};
+	const auto& existing_tracks = list.in(current_project());
 	const auto found = std::ranges::find(existing_tracks, id, &Track::id);
 
 	if (found == existing_tracks.end())
@@ -123,8 +139,8 @@ void Edit::remove_track(TrackId id)
 	const auto position = found - existing_tracks.begin();
 
 	record({
-		[list, id](Project& target) { std::erase_if(target.*list, [id](const Track& existing) { return existing.id == id; }); },
-		[list, removed = *found, position](Project& target) { (target.*list).insert((target.*list).begin() + position, removed); },
+		[list, id](Project& target) { std::erase_if(list.in(target), [id](const Track& existing) { return existing.id == id; }); },
+		[list, removed = *found, position](Project& target) { list.in(target).insert(list.in(target).begin() + position, removed); },
 	});
 }
 
@@ -180,6 +196,86 @@ void Edit::move_clip(ClipId id, TrackId target)
 
 	const auto source_id = source->id;
 	record({[id, target](Project& project) { transfer_clip(project, id, target); }, [id, source_id](Project& project) { transfer_clip(project, id, source_id); }});
+}
+
+PatternId Edit::add_pattern(TrackId rack, Pattern pattern, size_t position)
+{
+	if (!is_drum_rack(current_project(), rack))
+		return {};
+
+	pattern.id = current_project().allocate_pattern_id();
+	const auto id = pattern.id;
+	position = std::min(position, current_project().find_track(rack)->patterns.size());
+
+	record({
+		[rack, pattern, position](Project& target) {
+			auto& patterns = target.find_track(rack)->patterns;
+			patterns.insert(patterns.begin() + (std::ptrdiff_t) position, pattern);
+		},
+		[rack, id](Project& target) { std::erase_if(target.find_track(rack)->patterns, [id](const Pattern& existing) { return existing.id == id; }); },
+	});
+
+	return id;
+}
+
+void Edit::remove_pattern(PatternId id)
+{
+	const auto* track = current_project().find_track_of(id);
+
+	if (track == nullptr)
+		return;
+
+	const auto rack = track->id;
+	const auto clips = track->pattern_clips;
+
+	for (const auto& clip : clips)
+		if (clip.pattern == id)
+			remove_pattern_clip(clip.id);
+
+	const auto& patterns = current_project().find_track(rack)->patterns;
+	const auto found = std::ranges::find(patterns, id, &Pattern::id);
+	const auto position = found - patterns.begin();
+
+	record({
+		[rack, id](Project& target) { std::erase_if(target.find_track(rack)->patterns, [id](const Pattern& existing) { return existing.id == id; }); },
+		[rack, removed = *found, position](Project& target) {
+			auto& target_patterns = target.find_track(rack)->patterns;
+			target_patterns.insert(target_patterns.begin() + position, removed);
+		},
+	});
+}
+
+ClipId Edit::add_pattern_clip(TrackId rack, PatternClip clip)
+{
+	const auto* owner = current_project().find_track_of(clip.pattern);
+
+	if (owner == nullptr || owner->id != rack)
+		return {};
+
+	clip.id = current_project().allocate_clip_id();
+	const auto id = clip.id;
+
+	record({
+		[rack, clip](Project& target) { target.find_track(rack)->pattern_clips.push_back(clip); },
+		[rack, id](Project& target) { std::erase_if(target.find_track(rack)->pattern_clips, [id](const PatternClip& existing) { return existing.id == id; }); },
+	});
+
+	return id;
+}
+
+void Edit::remove_pattern_clip(ClipId id)
+{
+	const auto* found = current_project().find_pattern_clip(id);
+
+	if (found == nullptr)
+		return;
+
+	const auto rack = current_project().find_track_of(found->pattern)->id;
+
+	record({
+		[rack, id](Project& target) { std::erase_if(target.find_track(rack)->pattern_clips, [id](const PatternClip& existing) { return existing.id == id; }); },
+		[rack, removed = *found](Project& target) { target.find_track(rack)->pattern_clips.push_back(removed); },
+	});
 }
 
 PluginId Edit::add_plugin(TrackId track_id, Plugin plugin, size_t position)

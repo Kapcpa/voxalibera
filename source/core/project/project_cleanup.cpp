@@ -29,7 +29,12 @@ juce::Array<juce::File> unused_media(const Project& project)
 {
 	std::set<juce::String> used;
 
-	for (const auto& track : project.tracks) {
+	for (const auto& file : sample_files(project))
+		used.insert(project.folder.getChildFile(file).getFullPathName());
+
+	for (const auto* owner : project.chain_owners()) {
+		const auto& track = *owner;
+
 		for (const auto& clip : track.clips)
 			used.insert(project.folder.getChildFile(clip.file).getFullPathName());
 

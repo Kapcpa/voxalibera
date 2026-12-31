@@ -26,11 +26,12 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
-- `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the id types `TrackId`, `ClipId` and `PluginId`, the track colour palette, and the solo rules.
+- `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, the id types, the track colour palette, and the solo rules.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `project/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `project/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
+- `project/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `project/project_json` has the helpers it shares with `project_file`.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `project/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
 - `project/project_recovery` - the `.lock` file that tells a crash from a clean exit, autosave written on the disk thread, finding crashed projects and leftover unsaved sessions, rebuilding a project from bare takes.
@@ -53,6 +54,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 `edit.set(id, &Track::field, value)` - changes any track, clip or project field and remembers the old value.
 `edit.add_track(track, position)` / `edit.remove_track(id)` / `edit.move_track(id, position)` - adds, removes or moves a track.
 `edit.add_bus(bus)` - adds a bus; `remove_track` removes it.
+`edit.add_sound(rack, sound, position)` / `edit.add_pattern(rack, pattern, position)` / `edit.remove_pattern(id)` / `edit.add_pattern_clip(rack, clip)` / `edit.remove_pattern_clip(id)` - parts of a drum rack; `remove_track` removes a sound, removing a pattern removes its clips.
 `edit.add_clip(track, clip)` / `edit.remove_clip(id)` / `edit.move_clip(id, track)` - adds, removes or moves a clip to another track.
 `edit.add_plugin(track, plugin, position)` / `edit.remove_plugin(id)` / `edit.move_plugin(id, track, position)` - adds, removes or moves an effect, within a chain or to another track.
 `context.library.search(text)` - effects for the browser, ready to pass to `context.tracks.add_plugin` / `insert_plugin`.

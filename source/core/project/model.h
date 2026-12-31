@@ -23,6 +23,7 @@ struct Id
 using TrackId = Id<struct TrackTag>;
 using PluginId = Id<struct PluginTag>;
 using ClipId = Id<struct ClipTag>;
+using PatternId = Id<struct PatternTag>;
 
 struct Clip
 {
@@ -37,6 +38,58 @@ struct Clip
 	bool active = true;
 	std::int64_t fade_in = 0;
 	std::int64_t fade_out = 0;
+
+	std::int64_t end() const { return start + length; }
+};
+
+struct DrumSample
+{
+	static constexpr int FIRST_PITCH = 36;
+	static constexpr int NO_CHOKE = 0;
+
+	juce::String file;
+	int pitch = FIRST_PITCH;
+	float tune = 0.0f;
+	float decay = 1.0f;
+	int choke_group = NO_CHOKE;
+
+	bool operator==(const DrumSample&) const = default;
+};
+
+struct Note
+{
+	static constexpr int MAX_PITCH = 127;
+
+	std::int64_t position = 0;
+	std::int64_t length = 0;
+	int pitch = 0;
+	float velocity = 1.0f;
+	float tune = 0.0f;
+	float pan = 0.0f;
+	float decay = 0.0f;
+
+	bool operator==(const Note&) const = default;
+};
+
+struct Pattern
+{
+	static constexpr float NO_SWING = 0.5f;
+	static constexpr float MAX_SWING = 0.75f;
+
+	PatternId id;
+	juce::String name;
+	std::int64_t length = 0;
+	float swing = NO_SWING;
+	std::vector<Note> notes;
+};
+
+struct PatternClip
+{
+	ClipId id;
+	PatternId pattern;
+	std::int64_t start = 0;
+	std::int64_t offset = 0;
+	std::int64_t length = 0;
 
 	std::int64_t end() const { return start + length; }
 };
@@ -57,6 +110,12 @@ inline constexpr std::array<TrackColour, 8> TRACK_COLOURS{{
 	{"Purple", 0xff9b7be0},
 	{"Red", 0xffe0675c},
 }};
+
+enum class TrackKind
+{
+	audio,
+	drum_rack,
+};
 
 enum class TrackChannels
 {
@@ -126,6 +185,7 @@ struct ParameterAddress
 struct Track
 {
 	TrackId id;
+	TrackKind kind = TrackKind::audio;
 	juce::String name;
 	std::uint32_t colour = 0;
 	TrackChannels channels = TrackChannels::mono;
@@ -144,6 +204,10 @@ struct Track
 	AutomationCurve volume_automation;
 	AutomationCurve pan_automation;
 	std::vector<ParameterAddress> automation_lanes;
+	DrumSample sample;
+	std::vector<Track> sounds;
+	std::vector<Pattern> patterns;
+	std::vector<PatternClip> pattern_clips;
 };
 
 Track master_track();
@@ -175,11 +239,18 @@ struct Project
 	Plugin* find_plugin(PluginId id);
 	const Plugin* find_plugin(PluginId id) const;
 	Track* find_track_of(PluginId id);
+	const Track* find_rack_of(TrackId sound) const;
+	Pattern* find_pattern(PatternId id);
+	const Pattern* find_pattern(PatternId id) const;
+	const Track* find_track_of(PatternId id) const;
+	PatternClip* find_pattern_clip(ClipId id);
+	const PatternClip* find_pattern_clip(ClipId id) const;
 	std::vector<Track*> chain_owners();
 	std::vector<const Track*> chain_owners() const;
 	TrackId allocate_track_id();
 	ClipId allocate_clip_id();
 	PluginId allocate_plugin_id();
+	PatternId allocate_pattern_id();
 
 	juce::File folder;
 	double sample_rate = 0.0;
@@ -199,3 +270,4 @@ struct Project
 
 double timeline_rate(const Project& project, double device_rate);
 std::int64_t project_end(const Project& project);
+juce::StringArray sample_files(const Project& project);

@@ -40,6 +40,10 @@ namespace
 				if (!project.folder.getChildFile(clip.file).existsAsFile())
 					++missing;
 
+		for (const auto& file : sample_files(project))
+			if (!project.folder.getChildFile(file).existsAsFile())
+				++missing;
+
 		return missing;
 	}
 }

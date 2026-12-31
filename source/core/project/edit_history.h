@@ -6,6 +6,14 @@
 #include <functional>
 #include <vector>
 
+struct TrackList
+{
+	std::vector<Track>& in(Project& project) const { return rack.is_valid() ? project.find_track(rack)->sounds : project.*list; }
+
+	std::vector<Track> Project::* list = &Project::tracks;
+	TrackId rack = {};
+};
+
 struct Operation
 {
 	std::function<void(Project&)> apply;
@@ -73,13 +81,42 @@ public:
 		record({[id, field, value](Project& target) { target.find_plugin(id)->*field = value; }, [id, field, old_value](Project& target) { target.find_plugin(id)->*field = old_value; }});
 	}
 
+	template <typename Value>
+	void set(PatternId id, Value Pattern::* field, Value value)
+	{
+		const auto* pattern = current_project().find_pattern(id);
+
+		if (pattern == nullptr)
+			return;
+
+		const auto old_value = pattern->*field;
+		record({[id, field, value](Project& target) { target.find_pattern(id)->*field = value; }, [id, field, old_value](Project& target) { target.find_pattern(id)->*field = old_value; }});
+	}
+
+	template <typename Value>
+	void set(ClipId id, Value PatternClip::* field, Value value)
+	{
+		const auto* clip = current_project().find_pattern_clip(id);
+
+		if (clip == nullptr)
+			return;
+
+		const auto old_value = clip->*field;
+		record({[id, field, value](Project& target) { target.find_pattern_clip(id)->*field = value; }, [id, field, old_value](Project& target) { target.find_pattern_clip(id)->*field = old_value; }});
+	}
+
 	TrackId add_track(Track track, size_t position);
 	TrackId add_bus(Track bus);
+	TrackId add_sound(TrackId rack, Track sound, size_t position);
 	void remove_track(TrackId id);
 	void move_track(TrackId id, size_t position);
 	ClipId add_clip(TrackId track_id, Clip clip);
 	void remove_clip(ClipId id);
 	void move_clip(ClipId id, TrackId target);
+	PatternId add_pattern(TrackId rack, Pattern pattern, size_t position);
+	void remove_pattern(PatternId id);
+	ClipId add_pattern_clip(TrackId rack, PatternClip clip);
+	void remove_pattern_clip(ClipId id);
 	PluginId add_plugin(TrackId track_id, Plugin plugin, size_t position);
 	void remove_plugin(PluginId id);
 	void move_plugin(PluginId id, TrackId target, size_t position);
@@ -88,7 +125,7 @@ public:
 
 private:
 	Project& current_project();
-	TrackId insert_track(std::vector<Track> Project::* list, Track track, size_t position);
+	TrackId insert_track(TrackList list, Track track, size_t position);
 	void record(Operation operation);
 
 	EditHistory* history;

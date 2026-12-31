@@ -31,10 +31,11 @@ namespace
 
 	void restore_routes(Project& project, Track& track, juce::StringArray& problems)
 	{
+		const auto* rack = project.find_rack_of(track.id);
 		const auto output = std::exchange(track.output, MASTER_TRACK);
 		const auto sends = std::exchange(track.sends, {});
 
-		if (can_route(project, track.id, output))
+		if (rack != nullptr ? output == rack->id : can_route(project, track.id, output))
 			track.output = output;
 		else
 			problems.add("Sent \"" + track.name + "\" to the master, its output bus can't be used");
@@ -81,8 +82,12 @@ std::vector<const Track*> buses_in_order(const Project& project)
 
 void drop_broken_routes(Project& project, juce::StringArray& problems)
 {
-	for (auto& track : project.tracks)
+	for (auto& track : project.tracks) {
 		restore_routes(project, track, problems);
+
+		for (auto& sound : track.sounds)
+			restore_routes(project, sound, problems);
+	}
 
 	const auto loaded = project.buses;
 
