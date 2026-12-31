@@ -55,11 +55,6 @@ DrumEvent audition_of(const DrumSample& sample, double sample_rate, double file_
 
 std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const Tempo& tempo, double sample_rate, double file_rate)
 {
-	return drum_events(rack, rack.pattern_clips, sound, tempo, sample_rate, file_rate);
-}
-
-std::vector<DrumEvent> drum_events(const Track& rack, std::span<const PatternClip> clips, const Track& sound, const Tempo& tempo, double sample_rate, double file_rate)
-{
 	std::vector<DrumEvent> events;
 
 	const auto add_note = [&](const Note& note, std::int64_t tick) {
@@ -73,7 +68,7 @@ std::vector<DrumEvent> drum_events(const Track& rack, std::span<const PatternCli
 		events.push_back(event);
 	};
 
-	for (const auto& clip : clips) {
+	for (const auto& clip : rack.pattern_clips) {
 		const auto pattern = std::ranges::find(rack.patterns, clip.pattern, &Pattern::id);
 
 		if (pattern == rack.patterns.end() || pattern->length <= 0)

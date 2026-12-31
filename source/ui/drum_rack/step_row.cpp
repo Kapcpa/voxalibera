@@ -10,7 +10,10 @@ namespace
 	constexpr float STEP_GAP = 1.0f;
 	constexpr float VERTICAL_MARGIN = 3.0f;
 	constexpr float CORNER_RADIUS = 2.0f;
-	constexpr float QUIETEST_ALPHA = 0.25f;
+	constexpr float UNFILLED_ALPHA = 0.3f;
+	constexpr float VELOCITY_WIDTH = 40.0f;
+	constexpr float VELOCITY_FONT_SIZE = 12.0f;
+	constexpr float PERCENT = 100.0f;
 	constexpr float SELECTED_BORDER = 1.5f;
 	constexpr float DOT_SIZE = 4.0f;
 	constexpr float PLAYING_BRIGHTNESS = 0.4f;
@@ -68,6 +71,29 @@ void StepRow::paint(juce::Graphics& graphics)
 {
 	for (std::int64_t position = 0; position < length; position += STEP_TICKS)
 		paint_step(graphics, position);
+
+	if (gesture && gesture->kind == GestureKind::velocity)
+		paint_velocity(graphics);
+}
+
+void StepRow::paint_velocity(juce::Graphics& graphics) const
+{
+	const auto* note = find_note(context.project, gesture->step);
+
+	if (note == nullptr)
+		return;
+
+	const auto step = step_area(gesture->step.position);
+	const auto area = step.withSizeKeepingCentre(std::max(VELOCITY_WIDTH, step.getWidth()), step.getHeight()).constrainedWithin(getLocalBounds().toFloat());
+
+	if (step.getWidth() < VELOCITY_WIDTH) {
+		graphics.setColour(theme::MENU_BACKGROUND);
+		graphics.fillRoundedRectangle(area, CORNER_RADIUS);
+	}
+
+	graphics.setColour(theme::TEXT);
+	graphics.setFont(juce::FontOptions(VELOCITY_FONT_SIZE));
+	graphics.drawText(juce::String(juce::roundToInt(note->velocity * PERCENT)) + " %", area, juce::Justification::centred, false);
 }
 
 void StepRow::paint_step(juce::Graphics& graphics, std::int64_t position) const
@@ -76,16 +102,17 @@ void StepRow::paint_step(juce::Graphics& graphics, std::int64_t position) const
 	const auto* note = find_note(context.project, step_at(position));
 	const auto beat = position * context.project.tempo.signature.beat_unit / (TICKS_PER_BEAT * QUARTER);
 	const auto empty = beat % 2 == 0 ? theme::PANEL_BORDER : theme::PANEL_BORDER.brighter(OTHER_BEAT_BRIGHTNESS);
-	auto fill = note != nullptr ? empty.interpolatedWith(colour, QUIETEST_ALPHA + (1.0f - QUIETEST_ALPHA) * note->velocity) : empty;
+	const auto brightness = playing == position ? PLAYING_BRIGHTNESS : 0.0f;
+	const auto background = note != nullptr ? empty.interpolatedWith(colour, UNFILLED_ALPHA) : empty;
 
-	if (playing == position)
-		fill = fill.brighter(PLAYING_BRIGHTNESS);
-
-	graphics.setColour(fill);
+	graphics.setColour(background.brighter(brightness));
 	graphics.fillRoundedRectangle(area, CORNER_RADIUS);
 
 	if (note == nullptr)
 		return;
+
+	graphics.setColour(colour.brighter(brightness));
+	graphics.fillRoundedRectangle(area.withTop(area.getBottom() - area.getHeight() * note->velocity), CORNER_RADIUS);
 
 	if (is_changed(*note)) {
 		graphics.setColour(theme::TEXT);
@@ -163,4 +190,5 @@ void StepRow::mouseUp(const juce::MouseEvent&)
 		context.steps.set_step(gesture->step, false);
 
 	gesture.reset();
+	repaint();
 }

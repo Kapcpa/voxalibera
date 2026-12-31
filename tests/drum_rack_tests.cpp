@@ -1,8 +1,8 @@
 #include "core/audio/drum_events.h"
 #include "core/clipboard.h"
+#include "core/drum_rack/clip_notes.h"
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
-#include "core/drum_rack/pattern_peaks.h"
 #include "core/drum_rack/step_editor.h"
 #include "core/editors.h"
 #include "core/project/project_file.h"
@@ -479,17 +479,16 @@ TEST_CASE("adding a pattern to the track again puts it after the last one")
 	CHECK(beat.drum_track().pattern_clips.size() == 4);
 }
 
-TEST_CASE("the waveform of a pattern clip shows the hits it plays")
+TEST_CASE("a pattern clip shows the notes it plays, in a row per used sound")
 {
 	Beat beat;
-	PeakStore samples;
-	samples.store("audio/Kick.wav", {256, {std::vector<float>(4, 0.5f)}, RATE});
+	const auto shown = clip_notes(beat.drum_track(), *beat.project.find_pattern_clip(beat.clip));
 
-	const auto peaks = pattern_peaks(beat.drum_track(), *beat.project.find_pattern_clip(beat.clip), {}, RATE, samples);
-	const auto hit = (size_t) (ticks_to_samples(3840 - 960, {}, RATE) / 256);
-	CHECK(peaks.channels[0][hit] > 0.1f);
-	CHECK(peaks.channels[0][hit - 1] < 0.001f);
-	CHECK(peaks.channels[0][hit + 20] < 0.001f);
+	CHECK(shown.rows == 2);
+	REQUIRE(shown.notes.size() == 4);
+	CHECK(shown.notes[0].start == 3840 - 960);
+	CHECK(shown.notes[2].start == 3840 - 960 + swung_position(STEP_TICKS, 0.5625f));
+	CHECK(shown.notes[2].row == 1);
 }
 
 TEST_CASE("a stroke over steps is one undo")

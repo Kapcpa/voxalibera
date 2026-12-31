@@ -41,6 +41,7 @@ private:
 	std::int64_t position_at(float x) const;
 	Step step_at(std::int64_t position) const { return {pattern, pitch, position}; }
 	void paint_step(juce::Graphics& graphics, std::int64_t position) const;
+	void paint_velocity(juce::Graphics& graphics) const;
 	void paint_steps_to(std::int64_t position);
 
 	AppContext& context;

@@ -16,6 +16,7 @@ namespace
 	constexpr int TRACK_BUTTON_WIDTH = 100;
 	constexpr double PERCENT = 100.0;
 	constexpr double SWING_STEP = 1.0;
+	constexpr float SWING_RANGE = Pattern::MAX_SWING - Pattern::NO_SWING;
 	constexpr int SWING_DRAG_SENSITIVITY = 150;
 	constexpr std::array<int, 3> LENGTHS{1, 2, 4};
 }
@@ -57,16 +58,16 @@ void PatternBar::set_up_length()
 
 void PatternBar::set_up_swing()
 {
-	swing.setRange(Pattern::NO_SWING * PERCENT, Pattern::MAX_SWING * PERCENT, SWING_STEP);
+	swing.setRange(0.0, PERCENT, SWING_STEP);
 	swing.setMouseDragSensitivity(SWING_DRAG_SENSITIVITY);
 	swing.setScrollWheelEnabled(false);
-	swing.setDoubleClickReturnValue(true, Pattern::NO_SWING * PERCENT);
+	swing.setDoubleClickReturnValue(true, 0.0);
 	swing.setColour(juce::Slider::trackColourId, juce::Colours::transparentBlack);
 	swing.setColour(juce::Slider::backgroundColourId, theme::WIDGET_BACKGROUND);
 	swing.textFromValueFunction = [](double value) { return "Swing " + juce::String(juce::roundToInt(value)) + " %"; };
 	swing.valueFromTextFunction = [](const juce::String& text) { return text.retainCharacters("0123456789.").getDoubleValue(); };
 	swing.updateText();
-	swing.onValueChange = [this] { context.steps.set_swing(shown, (float) (swing.getValue() / PERCENT)); };
+	swing.onValueChange = [this] { context.steps.set_swing(shown, Pattern::NO_SWING + (float) (swing.getValue() / PERCENT) * SWING_RANGE); };
 }
 
 void PatternBar::show(const Track& shown_rack, PatternId current)
@@ -105,7 +106,7 @@ void PatternBar::show(const Track& shown_rack, PatternId current)
 	show_loop();
 
 	if (pattern != nullptr && !swing.isMouseButtonDown())
-		swing.setValue(pattern->swing * PERCENT, juce::dontSendNotification);
+		swing.setValue((pattern->swing - Pattern::NO_SWING) / SWING_RANGE * PERCENT, juce::dontSendNotification);
 
 	resized();
 }

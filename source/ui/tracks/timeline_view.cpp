@@ -226,11 +226,9 @@ void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
 			ClipAppearance shown;
 			shown.name = context.project.find_pattern(clip.pattern)->name;
 			shown.colour = juce::Colour(tracks[index].colour);
-			shown.peaks = &waveforms.get(tracks[index], clip, rate);
-			shown.length = ticks_to_samples(clip.length, context.project.tempo, rate);
-			shown.timeline_rate = rate;
+			shown.length = clip.length;
+			shown.notes = clip_notes(tracks[index], clip);
 			shown.selected = selected;
-			shown.has_fades = false;
 			paint_clip(graphics, area, shown);
 		}
 }
