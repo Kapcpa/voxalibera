@@ -93,7 +93,7 @@ void PluginBrowser::choose(int row)
 	if (row < 0 || row >= (int) results.size())
 		return;
 
-	const auto id = context.tracks.insert_plugin(track, results[(size_t) row], position);
+	const auto id = context.chains.insert(track, results[(size_t) row], position);
 
 	if (id.is_valid())
 		context.selection.select_only(id);

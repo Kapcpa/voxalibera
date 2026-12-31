@@ -174,7 +174,7 @@ void RouteRow::mouseDrag(const juce::MouseEvent& event)
 	dragging = true;
 	const auto position = std::clamp(grabbed_position + (double) event.getDistanceFromDragStartX() / getWidth(), 0.0, 1.0);
 	shown.level_db = level_range().convertFrom0to1((float) position);
-	context.tracks.set_send_level(shown.source, shown.target, shown.level_db);
+	context.routes.set_send_level(shown.source, shown.target, shown.level_db);
 	repaint();
 }
 
@@ -204,9 +204,9 @@ void RouteRow::follow()
 void RouteRow::disconnect()
 {
 	if (shown.is_send)
-		context.tracks.remove_send(shown.source, shown.target);
+		context.routes.remove_send(shown.source, shown.target);
 	else if (shown.can_disconnect)
-		context.tracks.set_output({shown.source}, MASTER_TRACK);
+		context.routes.set_output({shown.source}, MASTER_TRACK);
 }
 
 void RouteRow::show_menu()
@@ -215,8 +215,8 @@ void RouteRow::show_menu()
 		return;
 
 	juce::PopupMenu menu;
-	menu.addItem("Pre-fader", true, shown.pre_fader, [&tracks = context.tracks, entry = shown] { tracks.toggle_send_pre_fader(entry.source, entry.target); });
-	menu.addItem("Reset to 0 dB", [&tracks = context.tracks, entry = shown] { tracks.set_send_level(entry.source, entry.target, 0.0f); });
-	menu.addItem("Remove Send", [&tracks = context.tracks, entry = shown] { tracks.remove_send(entry.source, entry.target); });
+	menu.addItem("Pre-fader", true, shown.pre_fader, [&routes = context.routes, entry = shown] { routes.toggle_send_pre_fader(entry.source, entry.target); });
+	menu.addItem("Reset to 0 dB", [&routes = context.routes, entry = shown] { routes.set_send_level(entry.source, entry.target, 0.0f); });
+	menu.addItem("Remove Send", [&routes = context.routes, entry = shown] { routes.remove_send(entry.source, entry.target); });
 	menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
 }

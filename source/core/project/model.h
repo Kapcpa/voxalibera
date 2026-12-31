@@ -202,6 +202,9 @@ struct ParameterAddress
 
 struct Track
 {
+	static constexpr float MIN_VOLUME_DB = -60.0f;
+	static constexpr float MAX_VOLUME_DB = 6.0f;
+
 	TrackId id;
 	TrackKind kind = TrackKind::audio;
 	juce::String name;

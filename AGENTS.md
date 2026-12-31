@@ -57,6 +57,7 @@ source/
     project/   the song document: model, edits, routing, takes
     saving/    the .vxl format
     session/   the open project's file: save, backups, recovery, cleanup, recent projects
+    editing/   what the user does to tracks, routes, effect chains and clips
     automation/   what can be automated, its curves and editing them
     drum_rack/ sounds, patterns and steps
     audio/     talks to the engine and the devices: device session, engine publisher, recorder
@@ -106,12 +107,12 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - The model is only changed through `EditHistory`: `auto edit = context.edits.begin("Rename Track"); edit.set(id, &Track::name, name);`. Every operation records how to undo itself; everything in one `edit` is one undo step; edits with the same merge key (e.g. `"volume:7"`) within 1.5 s become one step (fader drags).
 - Switches that aren't part of the song (metronome, count-in) use `edits.set_without_undo(&Project::field, value)`: saved and marked as a change, but no undo step.
 - Adding a property to a track or the project: add the field. It's immediately editable and undoable with `edit.set`, nothing else to write. Structural changes (add/remove things) get one pair of operations in `Edit`, written once.
-- Higher-level actions live in editors like `TrackEditor` (`add`, `remove_selected`, `toggle_selected`...), which commands and views call. Views never touch the model directly.
+- Higher-level actions live in editors, which commands and views call: `context.tracks`, `routes` (buses, outputs, sends), `chains` (effects), `clips`, `automation`, `drums`, `patterns` and `steps`. Views never touch the model directly.
 - A drum rack is a `Track` with `TrackKind::drum_rack`. Its sounds are `Track`s inside it (`Track::sounds`), so faders, effects, sends and undo work on them like on any track; `find_track` and `chain_owners` include them, `project.tracks` doesn't. Patterns and `PatternClip`s are in ticks, `Clip`s in samples.
 - Drums play from memory (`SamplePool`), not from mapped files. `core/audio/drum_events` works out every hit of a sound in device samples: pattern clips repeated, swing, a choke as an event that only cuts. `DrumVoices` plays them; it is kept between snapshots, so hits ring through edits and the loop end. A new hit cuts the previous one of the same sound; stopping cuts everything, except in an export. Snapshot `tracks` are `sources_in_order` (sounds included), `buses` are `buses_in_order` (racks first).
 - Audio and pattern clips share `ClipId` and `selection.clips`, so one selection can hold both and `ClipEditor` handles them in one edit. An id is in only one of `find_clip` and `find_pattern_clip`; `project.has_clip` asks for either.
 - Clicking a sound's name plays it through its own chain, also when stopped: `context.audition` pushes the sound's id to `MixRenderer::auditions`.
-- Only audio tracks record, take audio clips and have an input: ask `project.is_audio_track(id)`, not `!is_bus(id)`. Sounds always play into their rack; `TrackEditor` ignores changes of their output.
+- Only audio tracks record, take audio clips and have an input: ask `project.is_audio_track(id)`, not `!is_bus(id)`. Sounds always play into their rack; `RouteEditor` ignores changes of their output.
 - Selection lives in `core/Selection`, outside the model and outside undo.
 - Copy, cut, paste, duplicate: `Clipboard` holds copies of clips (not ids) with their track, outside undo. Cut is copy then `remove_selected`. Paste puts them at the playhead on their original tracks; duplicate puts the selection right after its own end, without touching the clipboard. Both select what they added. On a track with takes a clip stands for the whole comp under it: copy and duplicate take every lane in its range with what plays there, delete cuts that range out of every lane, and pasting over takes puts the copies on lanes below them. Lanes left empty are removed.
 - `project.revision` and `selection.revision` change with every edit; views compare them each frame and refresh only when they changed. Per-object views (track headers) are kept by id, so they survive reordering and keep their state.
@@ -154,7 +155,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Buses and sends
 
-- A bus is a `Track` in `Project::buses`: stereo, no input, no clips. It shares gain, pan, mute, solo and effects with tracks, and `find_track` finds it like any other. A group is a bus that its members output to (`context.tracks.set_output_to_new_bus`).
+- A bus is a `Track` in `Project::buses`: stereo, no input, no clips. It shares gain, pan, mute, solo and effects with tracks, and `find_track` finds it like any other. A group is a bus that its members output to (`context.routes.set_output_to_new_bus`).
 - `Track::output` is the master or a bus, `Track::sends` are extra copies to buses, before or after the fader. Buses can feed other buses, never in a circle: `can_route` guards every change and `drop_broken_routes` repairs loaded files.
 - Deleting a bus moves what fed it to the bus's own output and removes sends to it, in the same undo step.
 - Solo works on routes (`SoloRouting`): a route is heard when something soloed feeds it or it leads to something soloed. Soloing a reverb bus plays only the reverb. Mute also silences pre-fader sends.
@@ -183,7 +184,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Plugins
 
-- A track's effects are `Track::plugins` in the model: identity (`format`, `identifier`, name, manufacturer, version), `bypass` and the last stored `state`. `Track::plugins_bypassed` bypasses the whole chain (B, the chain's Bypass button) without touching each effect's own bypass; `PluginPool::chain_for` combines the two. They change through edits like everything else (`context.tracks.add_plugin`, `insert_plugin`, `move_plugin` within or across tracks, `remove_plugin`, `toggle_plugin_bypass`; `edit.set(plugin_id, &Plugin::field, value)`). Positions are indexes in the chain; moving to a position counts it after the plugin has left its old place.
+- A track's effects are `Track::plugins` in the model: identity (`format`, `identifier`, name, manufacturer, version), `bypass` and the last stored `state`. `Track::plugins_bypassed` bypasses the whole chain (B, the chain's Bypass button) without touching each effect's own bypass; `PluginPool::chain_for` combines the two. They change through edits like everything else (`context.chains`: `add`, `insert`, `move` within or across tracks, `remove`, `toggle_bypass`; `edit.set(plugin_id, &Plugin::field, value)`). Positions are indexes in the chain; moving to a position counts it after the plugin has left its old place.
 - `PluginPool` (`core/plugins/`) owns the running instances, one `PluginProcessor` per `PluginId`, created and prepared on the message thread at the device rate with `MixRenderer::CHUNK_SAMPLES` as the largest block. A plugin that can't be created has no instance: its track plays without it and its data stays in the model. `is_missing(id)` tells that apart from a plugin that simply isn't running yet (no device), when `find_instance` also returns `nullptr`.
 - The publisher asks the pool for each track's `PluginChain`. A chain is immutable once built (instances plus bypass flags); the pool hands out the same chain while nothing about it changed and builds a new one when it did, so the audio thread never sees a chain change under it and old chains die with their snapshot. Only the chain's own tail counter changes, on the audio thread.
 - When the device rate changes, every instance is retired and recreated at the new rate instead of being prepared again while the audio thread may still be using it. Retiring keeps the instance's state, which is also what brings a plugin back with its sound after undoing its removal.

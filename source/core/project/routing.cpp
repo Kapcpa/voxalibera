@@ -171,3 +171,19 @@ int RouteLatencies::after(const Track& track) const
 
 	return longest;
 }
+
+void detach_bus(const Project& project, Edit& edit, const Track& bus)
+{
+	const auto id = bus.id;
+	const auto next_output = bus.output;
+
+	for (const auto* track : project.chain_owners()) {
+		if (track->output == id)
+			edit.set(track->id, &Track::output, next_output);
+
+		auto sends = track->sends;
+
+		if (std::erase_if(sends, [id](const Send& send) { return send.bus == id; }) > 0)
+			edit.set(track->id, &Track::sends, sends);
+	}
+}

@@ -9,7 +9,10 @@
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
 #include "core/drum_rack/step_editor.h"
-#include "core/editors.h"
+#include "core/editing/chain_editor.h"
+#include "core/editing/clip_editor.h"
+#include "core/editing/route_editor.h"
+#include "core/editing/track_editor.h"
 #include "core/log.h"
 #include "core/media/audio_file_pool.h"
 #include "core/media/peaks.h"
@@ -69,6 +72,8 @@ struct AppContext
 	Selection selection;
 	Clipboard clipboard;
 	TrackEditor tracks{project, edits, selection};
+	RouteEditor routes{project, edits, selection};
+	ChainEditor chains{project, edits, selection};
 	DrumRackEditor drums{project, edits, tracks};
 	PatternEditor patterns{project, edits, selection};
 	StepEditor steps{project, edits, selection};

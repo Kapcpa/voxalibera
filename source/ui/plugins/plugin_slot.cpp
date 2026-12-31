@@ -30,12 +30,12 @@ namespace
 PluginSlot::PluginSlot(AppContext& context, const Plugin& plugin) : context(context), plugin_data(plugin)
 {
 	bypass_button.setButtonText(BYPASS_TEXT);
-	bypass_button.onClick = [this] { this->context.tracks.toggle_plugin_bypass(plugin_data.id); };
+	bypass_button.onClick = [this] { this->context.chains.toggle_bypass(plugin_data.id); };
 	addAndMakeVisible(bypass_button);
 
 	remove_button.setButtonText(juce::CharPointer_UTF8(REMOVE_TEXT));
 	remove_button.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-	remove_button.onClick = [this] { this->context.tracks.remove_plugin(plugin_data.id); };
+	remove_button.onClick = [this] { this->context.chains.remove(plugin_data.id); };
 	addAndMakeVisible(remove_button);
 
 	show_bypass();

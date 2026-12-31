@@ -17,11 +17,14 @@ Starting the program, windows, commands and menus.
 
 ## core/
 
-Application state. `project/` is the song document, `saving/` its file format, `session/` the open file, `automation/` curves and their editing, `drum_rack/` sounds and patterns, `audio/` talks to the engine and the devices, `media/` handles audio files and waveforms, `plugins/` effects.
+Application state. `project/` is the song document, `saving/` its file format, `session/` the open file, `editing/` the actions on tracks and clips, `automation/` curves and their editing, `drum_rack/` sounds and patterns, `audio/` talks to the engine and the devices, `media/` handles audio files and waveforms, `plugins/` effects.
 
 - `app_context` - `AppContext`, the one shared object: settings, engine, devices, project, edits, selection, recorder, project session.
 - `clipboard` - copied clips with their tracks, starts relative to the earliest one (a clip on a track with takes brings every take under it); cleared when the project is replaced.
-- `editors` - `TrackEditor` (add, change settings, delete, rename, reorder, colour, volume, arm, mute, solo, add/insert/move/remove/bypass plugins) and `ClipEditor` (move the selection in time and across tracks, split at the playhead, paste at the playhead, duplicate after the selection, delete, comp takes, keep the comp).
+- `editing/track_editor` - `TrackEditor`: add, change settings, delete, rename, reorder, colour, volume, pan, arm, mute, solo.
+- `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
+- `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects.
+- `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, comp takes, keep the comp.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders.
@@ -66,7 +69,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 `edit.add_sound(rack, sound, position)` / `edit.add_pattern(rack, pattern, position)` / `edit.remove_pattern(id)` / `edit.add_pattern_clip(rack, clip)` / `edit.remove_pattern_clip(id)` - parts of a drum rack; `remove_track` removes a sound, removing a pattern removes its clips.
 `edit.add_clip(track, clip)` / `edit.remove_clip(id)` / `edit.move_clip(id, track)` - adds, removes or moves a clip to another track.
 `edit.add_plugin(track, plugin, position)` / `edit.remove_plugin(id)` / `edit.move_plugin(id, track, position)` - adds, removes or moves an effect, within a chain or to another track.
-`context.library.search(text)` - effects for the browser, ready to pass to `context.tracks.add_plugin` / `insert_plugin`.
+`context.library.search(text)` - effects for the browser, ready to pass to `context.chains.add` / `insert`.
 `context.scanner.start(rescan_everything)` / `progress()` / `failures` - plugin scanning for the UI.
 `context.plugins.find_instance(id)` - the running effect for a plugin in the project, or `nullptr` (missing, or no device yet); `is_missing(id)` tells which.
 `context.tracks.add(new_track)` - creates a track below the selected one and selects it.
