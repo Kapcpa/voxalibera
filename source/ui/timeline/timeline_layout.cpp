@@ -1,6 +1,6 @@
 #include "ui/timeline/timeline_layout.h"
 
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "core/project/takes.h"
 
 #include <algorithm>

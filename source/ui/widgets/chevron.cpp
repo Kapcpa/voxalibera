@@ -1,4 +1,4 @@
-#include "ui/parts/chevron.h"
+#include "ui/widgets/chevron.h"
 
 namespace
 {

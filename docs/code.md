@@ -29,7 +29,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, the id types, the track colour palette, and the solo rules.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
-- `automation/automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
+- `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
 - `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
@@ -56,7 +56,8 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `media/audio_import` - imports an audio file as a new track with one clip; WAV is copied into `audio/`, other formats (FLAC, Ogg, MP3, AIFF) are converted to 24-bit WAV there.
 - `media/peaks` - waveform overviews per file for drawing clips (`PeakStore`), and `PeakBuilder`, which builds them on a background thread after opening a project, cached in the project's `cache/` folder.
 - `media/sample_pool` - drum samples loaded into memory, shared between snapshots.
-- `media/playback_files` - `AudioFilePool` opens each audio file once and shares it between snapshots (reopening a take once it's finished); `ReadAhead`, on the disk thread, loads the next few seconds of every clip into memory before the audio thread needs it.
+- `media/audio_file_pool` - `AudioFilePool` opens each audio file once and shares it between snapshots (reopening a take once it's finished).
+- `media/read_ahead` - `ReadAhead`, on the disk thread, loads the next few seconds of every clip into memory before the audio thread needs it.
 
 `context.edits.begin(name, merge_key)` - starts an undoable change; everything until it goes out of scope is one undo step.
 `edit.set(id, &Track::field, value)` - changes any track, clip or project field and remembers the old value.
@@ -90,7 +91,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
 - `playback/drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
 - `playback/ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
-- `playback/automation` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
+- `playback/automation_curve` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
 - `files/resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
 - `files/audio_file` - a memory-mapped WAV file the audio thread can read from without system calls.
 - `playback/levels` - fader decibels to gain, the mono pan law and stereo balance; `LevelMeter`, peak meters filled by the audio thread and read by the UI, and `ReductionMeter`, the same for gain reduction.
@@ -149,12 +150,12 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `shortcuts_view` - the Keyboard Shortcuts dialog: the commands with keys, and the mouse gestures.
 - `export_dialog` - the Export Mix dialog: file, format, range (whole song or the loop range), length, progress.
 - `transport_bar` - play, stop, record, position (or the count-in beats), tempo, time signature, metronome, count-in, and a warning when clips don't match the device's sample rate.
-- `parts/modal_overlay` - dims the window and shows a dialog in the middle.
-- `parts/message_dialog` - a message with a row of buttons (Save changes, problems, About), shown in the overlay.
+- `widgets/modal_overlay` - dims the window and shows a dialog in the middle.
+- `widgets/message_dialog` - a message with a row of buttons (Save changes, problems, About), shown in the overlay.
 - `theme` - all colours, and `ThemeLookAndFeel`, which applies them to every JUCE widget and draws our own faders and knobs.
-- `parts/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
-- `parts/chevron` - the arrow that expands and collapses things.
-- `parts/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
+- `widgets/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
+- `widgets/chevron` - the arrow that expands and collapses things.
+- `widgets/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
 - `tracks/track_area_view` - the ruler, the + Track button and the list of tracks; scrolling, zoom, following the playhead.
 - `tracks/track_list_view` - headers and timeline of the tracks, and of the buses and the master when shown, with their automation lanes; the drop line while a track is dragged to a new place.
 - `tracks/track_header` - the name of a track, bus or the master, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
@@ -170,8 +171,8 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio track or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.
 - `plugins/plugin_chain_row` - the track, effect slots, wires with `+` and the branches to its sources and outputs; selecting, opening, dragging effects onto wires.
-- `plugins/route_column`, `plugins/route_row` - a column of connections at either end of the chain, and one connection in it: click goes there, drag sets a send's level, right click for pre-fader.
-- `plugins/chain_routes` - the connections shown for a track, bus or the master, and their menus (input, output, add send, add source).
+- `routing/route_column`, `routing/route_row` - a column of connections at either end of the chain, and one connection in it: click goes there, drag sets a send's level, right click for pre-fader.
+- `routing/track_routes` - the connections shown for a track, bus or the master, and their menus (input, output, add send, add source).
 - `plugins/plugin_slot` - one effect in a chain: name, format or "not available", bypass and remove buttons, selection.
 - `plugins/plugin_browser` - the Add Effect dialog: search, list, scan progress.
 - `plugins/plugin_window` - plugin editor windows, one per effect, closed when the effect's instance goes away.
@@ -182,7 +183,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `settings/settings_view` - the settings dialog with its sidebar.
 - `settings/audio_page`, `device_picker`, `monitoring_section`, `status_section` - the Audio page.
 - `settings/interface_page` - the interface's hardware controls.
-- `settings/settings_parts` - shared pieces for settings pages: layout sizes, the page base class, section labels, sidebar buttons.
+- `settings/settings_widgets` - shared pieces for settings pages: layout sizes, the page base class, section labels, sidebar buttons.
 
 `TrackAreaView::update()` - refreshes headers only when the project or selection changed; repaints the timeline while playing.
 `paint_clip(graphics, bounds, appearance)` - draws any clip, recorded or live.

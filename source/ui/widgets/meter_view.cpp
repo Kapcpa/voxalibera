@@ -1,4 +1,4 @@
-#include "ui/parts/meter_view.h"
+#include "ui/widgets/meter_view.h"
 
 #include "ui/theme.h"
 

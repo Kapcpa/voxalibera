@@ -1,6 +1,6 @@
-#include "ui/parts/message_dialog.h"
+#include "ui/widgets/message_dialog.h"
 
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 #include "ui/theme.h"
 
 namespace

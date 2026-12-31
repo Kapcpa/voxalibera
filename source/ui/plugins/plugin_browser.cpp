@@ -1,6 +1,6 @@
 #include "ui/plugins/plugin_browser.h"
 
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 #include "ui/theme.h"
 
 namespace

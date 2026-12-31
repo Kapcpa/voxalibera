@@ -1,6 +1,6 @@
 #include "ui/tracks/track_dialog.h"
 
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 #include "ui/tracks/input_choices.h"
 
 #include <algorithm>

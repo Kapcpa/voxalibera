@@ -51,7 +51,8 @@ source/
   app/         application lifecycle, windows, commands and menus, command-line tools
   ui/          views; read state every frame, call into core/engine on user input
     tracks/ timeline/ automation/ drum_rack/ mixer/ settings/ plugins/   one folder per screen area
-    parts/                     pieces several screens reuse (meters, overlay, message dialog)
+    routing/                   the outputs, sends and sources at both ends of the chain
+    widgets/                   pieces several screens reuse (meters, overlay, message dialog)
   core/        app state: AppContext, Settings, editors, selection, log
     project/   the song document: model, edits, routing, takes
     saving/    the .vxl format
@@ -162,7 +163,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 
 ### Automation
 
-- An `AutomationCurve` (`engine/playback/automation`) is a list of points sorted by position, each with a value and a bend for the way to the next one; two points at one position make a jump. In the model positions are in ticks, like the loop, so they stay on the bars when the tempo changes; the publisher converts them to device samples.
+- An `AutomationCurve` (`engine/playback/automation_curve`) is a list of points sorted by position, each with a value and a bend for the way to the next one; two points at one position make a jump. In the model positions are in ticks, like the loop, so they stay on the bars when the tempo changes; the publisher converts them to device samples.
 - Curves live with what they automate: `Track::volume_automation` and `pan_automation`, `Send::automation`, `Plugin::automation` by parameter key. Moving or deleting an effect or a send takes its automation along, also through undo. `ParameterAddress` names any of them; read with `automation_of`, change with `edit.set_automation(address, curve)`.
 - Volume and sends are in dB, pan from -1 to 1, effect parameters from 0 to 1 along the knob. Changing the range or `centre` of a released parameter would move saved automation. Parameter keys are `BuiltinParameterInfo::key`, or JUCE's parameter ID for VST3 and LV2.
 - A curve with points replaces the fader or knob. `BuiltinParameter::value()` is what plays now, `chosen_value()` what the user set and what gets saved. Hosted plugins have only one value, so theirs stays where automation left it.

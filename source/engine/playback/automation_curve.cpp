@@ -1,4 +1,4 @@
-#include "engine/playback/automation.h"
+#include "engine/playback/automation_curve.h"
 
 #include <algorithm>
 #include <cmath>

@@ -5,12 +5,12 @@
 #include "core/app_context.h"
 #include "ui/export_dialog.h"
 #include "ui/main_view.h"
-#include "ui/parts/message_dialog.h"
-#include "ui/parts/modal_overlay.h"
 #include "ui/plugins/plugin_browser.h"
 #include "ui/settings/settings_view.h"
 #include "ui/shortcuts_view.h"
 #include "ui/tracks/track_dialog.h"
+#include "ui/widgets/message_dialog.h"
+#include "ui/widgets/modal_overlay.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

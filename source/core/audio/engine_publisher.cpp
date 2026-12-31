@@ -1,7 +1,7 @@
 #include "core/audio/engine_publisher.h"
 
 #include "core/audio/drum_events.h"
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "core/log.h"
 
 #include <algorithm>

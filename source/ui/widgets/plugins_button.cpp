@@ -1,4 +1,4 @@
-#include "ui/parts/plugins_button.h"
+#include "ui/widgets/plugins_button.h"
 
 #include "ui/theme.h"
 

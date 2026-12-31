@@ -4,7 +4,7 @@
 #include "ui/settings/audio_page.h"
 #include "ui/settings/interface_page.h"
 #include "ui/settings/plugin_page.h"
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "core/project/model.h"
 
 #include <functional>

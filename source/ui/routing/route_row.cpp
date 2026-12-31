@@ -1,6 +1,6 @@
-#include "ui/plugins/route_row.h"
+#include "ui/routing/route_row.h"
 
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "engine/playback/levels.h"
 #include "ui/theme.h"
 

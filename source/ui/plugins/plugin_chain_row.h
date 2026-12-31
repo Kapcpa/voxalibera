@@ -2,7 +2,7 @@
 
 #include "core/app_context.h"
 #include "ui/plugins/plugin_slot.h"
-#include "ui/plugins/route_column.h"
+#include "ui/routing/route_column.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

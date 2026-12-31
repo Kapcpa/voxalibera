@@ -1,4 +1,4 @@
-#include "ui/parts/modal_overlay.h"
+#include "ui/widgets/modal_overlay.h"
 
 #include "ui/theme.h"
 

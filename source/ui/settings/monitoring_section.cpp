@@ -1,6 +1,6 @@
 #include "ui/settings/monitoring_section.h"
 
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 
 #include <array>
 #include <utility>

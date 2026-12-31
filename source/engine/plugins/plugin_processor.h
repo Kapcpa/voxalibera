@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/playback/automation.h"
+#include "engine/playback/automation_curve.h"
 #include "engine/time/musical_time.h"
 #include "engine/time/transport.h"
 

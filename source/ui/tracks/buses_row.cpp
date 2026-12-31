@@ -1,8 +1,8 @@
 #include "ui/tracks/buses_row.h"
 
-#include "core/automation/automation.h"
-#include "ui/parts/chevron.h"
+#include "core/automation/parameter_automation.h"
 #include "ui/theme.h"
+#include "ui/widgets/chevron.h"
 
 #include <algorithm>
 
