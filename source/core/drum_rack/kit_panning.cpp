@@ -108,6 +108,19 @@ KitPiece kit_piece_of(const juce::String& name)
 	return KitPiece::unknown;
 }
 
+int named_height_of(const juce::String& name)
+{
+	static const juce::StringArray high{"high", "hi", "ht"};
+	static const juce::StringArray low{"low", "lo", "lt", "floor"};
+	const auto words = words_of(name);
+	const auto has_any = [&](const juce::StringArray& known) { return std::ranges::any_of(words, [&](const juce::String& word) { return known.contains(word); }); };
+
+	if (has_any(high))
+		return 1;
+
+	return has_any(low) ? -1 : 0;
+}
+
 SoundCharacter character_of(const SampleData& sample)
 {
 	std::vector<float> spectrum((size_t) SPECTRUM_SIZE * 2, 0.0f);
@@ -154,7 +167,8 @@ std::vector<float> kit_pans(const std::vector<KitSound>& sounds)
 		side = -side;
 	}
 
-	const auto toms = positions_of(sounds, KitPiece::tom, &SoundCharacter::pitch);
+	auto toms = positions_of(sounds, KitPiece::tom, &SoundCharacter::pitch);
+	std::ranges::stable_sort(toms, std::greater{}, [&](size_t index) { return sounds[index].named_height; });
 
 	for (size_t order = 0; toms.size() > 1 && order < toms.size(); ++order)
 		pans[toms[order]] = HIGHEST_TOM_PAN + (LOWEST_TOM_PAN - HIGHEST_TOM_PAN) * (float) order / (float) (toms.size() - 1);

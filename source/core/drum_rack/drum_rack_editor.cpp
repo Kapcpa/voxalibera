@@ -15,10 +15,10 @@ namespace
 	KitSound kit_sound_of(const Track& sound, const juce::File& file)
 	{
 		KitSound kit_sound;
-		kit_sound.piece = kit_piece_of(sound.name);
-
-		if (kit_sound.piece == KitPiece::unknown)
-			kit_sound.piece = kit_piece_of(file.getFileNameWithoutExtension());
+		const auto is_named = kit_piece_of(sound.name) != KitPiece::unknown;
+		const auto name = is_named ? sound.name : file.getFileNameWithoutExtension();
+		kit_sound.piece = kit_piece_of(name);
+		kit_sound.named_height = named_height_of(name);
 
 		if (const auto sample = SamplePool().get(file)) {
 			const auto tuning = std::exp2(sound.sample.tune / SEMITONES_PER_OCTAVE);

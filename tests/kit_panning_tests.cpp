@@ -97,3 +97,20 @@ TEST_CASE("panning a kit is one undo step")
 	CHECK(project.find_track(kick)->pan == Catch::Approx(0.7f));
 	CHECK(project.find_track(hat)->pan == Catch::Approx(0.0f));
 }
+
+TEST_CASE("names order the toms before their pitch does")
+{
+	CHECK(named_height_of("Tom High") == 1);
+	CHECK(named_height_of("TomHi") == 1);
+	CHECK(named_height_of("TomFloor-Hard") == -1);
+	CHECK(named_height_of("LT") == -1);
+	CHECK(named_height_of("Tom 2") == 0);
+
+	const auto same_drum = kit_pans({{KitPiece::tom, {900.0, 151.0}, -1}, {KitPiece::tom, {900.0, 151.0}, 1}});
+	CHECK(same_drum[1] < 0.0f);
+	CHECK(same_drum[0] > 0.0f);
+
+	const auto mixed = kit_pans({{KitPiece::tom, {300.0, 200.0}, -1}, {KitPiece::tom, {200.0, 112.0}, 0}, {KitPiece::tom, {200.0, 117.0}, 0}});
+	CHECK(mixed[2] < mixed[1]);
+	CHECK(mixed[1] < mixed[0]);
+}
