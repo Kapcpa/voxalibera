@@ -153,6 +153,22 @@ struct TrackInput
 	bool operator==(const TrackInput&) const = default;
 };
 
+struct TrackMidiInput
+{
+	enum class Kind
+	{
+		all,
+		device,
+		none,
+	};
+
+	Kind kind = Kind::all;
+	juce::String device;
+
+	bool hears(const juce::String& name) const { return kind == Kind::all || (kind == Kind::device && device == name); }
+	bool operator==(const TrackMidiInput&) const = default;
+};
+
 struct Plugin
 {
 	PluginId id;
@@ -213,6 +229,7 @@ struct Track
 	std::uint32_t colour = 0;
 	TrackChannels channels = TrackChannels::mono;
 	TrackInput input;
+	TrackMidiInput midi_input;
 	bool armed = false;
 	bool mute = false;
 	bool solo = false;
@@ -242,6 +259,7 @@ bool is_instrument(const Track& track, PluginId id);
 int channel_count(TrackChannels channels);
 juce::String describe_channels(TrackChannels channels);
 juce::String describe_input(const TrackInput& input, TrackChannels channels);
+juce::String describe_midi_input(const TrackMidiInput& input);
 
 struct LoopRange
 {
@@ -261,6 +279,8 @@ struct Project
 	int index_of(TrackId id) const;
 	bool is_bus(TrackId id) const;
 	bool is_audio_track(TrackId id) const;
+	bool is_instrument_track(TrackId id) const;
+	bool has_input(TrackId id) const { return is_audio_track(id) || is_instrument_track(id); }
 	Clip* find_clip(ClipId id);
 	const Clip* find_clip(ClipId id) const;
 	Track* find_track_of(ClipId id);

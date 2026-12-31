@@ -28,7 +28,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, comp takes, keep the comp.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
-- `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders.
+- `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, the id types, the track colour palette, and the solo rules.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
@@ -43,6 +43,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `session/project_cleanup` - takes no clip uses, deleting them with their waveform caches, and when to hint about them (`~/.local/state/voxalibera/cleanup-hints.json`).
 - `session/recent_projects` - the last opened projects, in `~/.local/state/voxalibera/recent.json`.
 - `audio/device_session` - opening devices, borrowing them from PipeWire, PipeWire properties for JACK, re-applying saved interface settings (input source, hardware monitor).
+- `audio/midi_devices` - `MidiDevices`: opens the MIDI inputs that are on, follows plugging in and out, gives each name a source number for the engine, and knows which ones are active now.
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay, choke group and starting pans. Name, volume, pan, delete go through `TrackEditor` like on any track.
 - `drum_rack/kit_panning` - starting pans for a kit: which piece a name means, how bright and how high a sample is, where each sound goes.
@@ -97,6 +98,8 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/mix_renderer` - plays clips and monitored inputs through each track's gain and pan into the master, runs the master's effects before its fader, fills the meters. Clips are read ahead by their track's plugin latency plus the master's, so the mix stays on time.
 - `playback/delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
 - `playback/drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
+- `playback/midi_queue` - `MidiQueue`: MIDI messages from the input threads to the audio thread, placed in the block by arrival time.
+- `playback/held_keys` - `HeldKeys`: which keys are down, and the events that let them go.
 - `playback/ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
 - `playback/automation_curve` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
 - `files/resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).
@@ -137,6 +140,7 @@ Linux specifics. The only place that includes ALSA, sd-bus or PipeWire.
 
 - `alsa_cards` - lists sound cards and matches device names to cards; finds a card's required sample rate and whether it can run a given one.
 - `alsa_controls` - reads and writes a card's hardware controls.
+- `alsa_midi` - `MidiPortNames`: a MIDI port with its device's name in front, since the port alone can be just "out".
 - `pipewire` - borrows a card from PipeWire over D-Bus and gives it back; the properties our JACK client asks PipeWire for (buffer size, sample rate).
 - `system` - the app's config, state, data and cache folders (XDG), the program name, process checks, and putting the current thread at real-time priority.
 
@@ -162,6 +166,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `widgets/message_dialog` - a message with a row of buttons (Save changes, problems, About), shown in the overlay.
 - `theme` - all colours, and `ThemeLookAndFeel`, which applies them to every JUCE widget and draws our own faders and knobs.
 - `widgets/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
+- `widgets/activity_dot` - a dot that lights up while MIDI arrives.
 - `widgets/chevron` - the arrow that expands and collapses things.
 - `widgets/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).
 - `tracks/track_area_view` - the ruler, the + Track button and the list of tracks; scrolling, zoom, following the playhead.
@@ -177,7 +182,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `automation/automation_menu` - the menu of everything that can be automated on a track.
 - `timeline/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
 - `timeline/clip_painter` - draws a clip with its waveform (one band per channel) or its notes.
-- `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
+- `tracks/input_choices` - the audio and MIDI inputs a track can record from, for Track Settings and the chain.
 - `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio, instrument or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.
 - `plugins/plugin_chain_row` - the track, its instrument, effect slots, wires with `+` and the branches to its sources and outputs; selecting, opening, dragging effects onto wires.
@@ -193,6 +198,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `settings/settings_view` - the settings dialog with its sidebar.
 - `settings/audio_page`, `device_picker`, `monitoring_section`, `status_section` - the Audio page.
 - `settings/interface_page` - the interface's hardware controls.
+- `settings/midi_page` - the MIDI page: connected inputs, on or off, with their activity.
 - `settings/plugin_page` - the Plugins page: scanning and extra plugin folders.
 - `settings/settings_widgets` - shared pieces for settings pages: layout sizes, the page base class, section labels, sidebar buttons.
 

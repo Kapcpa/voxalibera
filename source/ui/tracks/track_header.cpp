@@ -16,6 +16,7 @@ namespace
 	constexpr int TOGGLE_SIZE = 22;
 	constexpr int PLUGINS_BUTTON_WIDTH = 28;
 	constexpr int TOGGLE_GAP = 3;
+	constexpr int ACTIVITY_WIDTH = 12;
 	constexpr int DETAILS_WIDTH = 82;
 	constexpr int EXPANDER_HEIGHT = 11;
 	constexpr int REORDER_THRESHOLD = 4;
@@ -71,10 +72,11 @@ TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id
 	volume.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 	volume.onValueChange = [this] { set_volume((float) volume.getValue()); };
 
-	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
+	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &midi_activity, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
 		addAndMakeVisible(child);
 
-	arm_button.setVisible(is_audio_track());
+	arm_button.setVisible(context.project.has_input(id));
+	midi_activity.setVisible(context.project.is_instrument_track(id));
 	mute_button.setVisible(!is_master());
 	solo_button.setVisible(!is_master());
 }
@@ -149,6 +151,15 @@ void TrackHeader::follow_automation()
 		volume.setValue(value_at_position(ParameterAddress::Kind::volume, context.position_now(ParameterAddress::volume_of(id))), juce::dontSendNotification);
 }
 
+void TrackHeader::show_midi_activity()
+{
+	if (!midi_activity.isVisible())
+		return;
+
+	const auto* track = context.project.find_track(id);
+	midi_activity.show(track != nullptr && track->armed && context.midi.is_active(track->midi_input));
+}
+
 void TrackHeader::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(selected ? theme::WIDGET_BACKGROUND : theme::PANEL_BACKGROUND);
@@ -181,6 +192,9 @@ void TrackHeader::resized()
 
 	plugins_button.setBounds(top.removeFromRight(PLUGINS_BUTTON_WIDTH));
 	top.removeFromRight(TOGGLE_GAP);
+
+	if (midi_activity.isVisible())
+		midi_activity.setBounds(top.removeFromRight(ACTIVITY_WIDTH));
 
 	name.setBounds(top);
 	area.removeFromTop(TOGGLE_GAP);

@@ -132,7 +132,7 @@ juce::Rectangle<int> PluginChainRow::branch_band() const
 
 juce::Rectangle<int> PluginChainRow::sources_area() const
 {
-	return branch_band().withX(PADDING).withWidth(has_instrument ? 0 : (has_sources ? ROUTES_WIDTH : INPUT_WIDTH));
+	return branch_band().withX(PADDING).withWidth(has_sources ? ROUTES_WIDTH : INPUT_WIDTH);
 }
 
 juce::Rectangle<int> PluginChainRow::track_area() const

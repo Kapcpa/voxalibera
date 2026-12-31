@@ -54,6 +54,7 @@ namespace
 		{command::TOGGLE_BUSES, "Buses and Master", "View", 'b', SHIFT},
 		{command::AUDIO_SETTINGS, "Audio...", "Settings", ',', CONTROL},
 		{command::INTERFACE_SETTINGS, "Interface...", "Settings", 0, NO_MODIFIERS},
+		{command::MIDI_SETTINGS, "MIDI...", "Settings", 0, NO_MODIFIERS},
 		{command::PLUGIN_SETTINGS, "Plugins...", "Settings", 0, NO_MODIFIERS},
 		{command::KEYBOARD_SHORTCUTS, "Keyboard Shortcuts", "Help", '/', CONTROL},
 		{command::ABOUT, "About Voxalibera", "Help", 0, NO_MODIFIERS},

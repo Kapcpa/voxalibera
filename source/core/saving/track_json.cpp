@@ -15,6 +15,7 @@ namespace
 	constexpr auto AUDIO = "audio";
 	constexpr auto DRUM_RACK = "drum-rack";
 	constexpr auto INSTRUMENT = "instrument";
+	constexpr auto ALL_MIDI_INPUTS = "all";
 
 	const char* kind_name(TrackKind kind)
 	{
@@ -192,10 +193,32 @@ namespace
 		return sound;
 	}
 
+	juce::var write_midi_input(const TrackMidiInput& input)
+	{
+		if (input.kind == TrackMidiInput::Kind::all)
+			return ALL_MIDI_INPUTS;
+
+		if (input.kind == TrackMidiInput::Kind::none)
+			return {};
+
+		Object object = new juce::DynamicObject();
+		object->setProperty("device", input.device);
+		return object.get();
+	}
+
+	TrackMidiInput read_midi_input(const juce::var& json)
+	{
+		if (json.isObject())
+			return {TrackMidiInput::Kind::device, read(json, "device", "").toString()};
+
+		return {json.isVoid() ? TrackMidiInput::Kind::none : TrackMidiInput::Kind::all, {}};
+	}
+
 	Track read_instrument_track(const juce::var& json)
 	{
 		auto track = read_bus(json);
 		track.kind = TrackKind::instrument;
+		track.midi_input = read_midi_input(read(json, "midi-input", ALL_MIDI_INPUTS));
 
 		if (const auto instrument = read(json, "instrument", juce::var()); instrument.isObject())
 			track.instrument = read_plugin(instrument);
@@ -242,6 +265,9 @@ juce::var write_track(const Track& track)
 	object->setProperty("sends", sends);
 	object->setProperty("clips", clips);
 	object->setProperty("plugins", plugins);
+
+	if (track.kind == TrackKind::instrument)
+		object->setProperty("midi-input", write_midi_input(track.midi_input));
 
 	if (track.instrument)
 		object->setProperty("instrument", write_plugin(*track.instrument));

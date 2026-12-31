@@ -23,11 +23,12 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputs, i
 	const auto* snapshot = snapshots.begin_block();
 	auto* session = recording.begin_block();
 
+	const auto events = midi.take(juce::Time::getMillisecondCounterHiRes(), sample_count, sample_rate.load(std::memory_order_relaxed));
 	input_meter.measure(inputs, input_count, sample_count);
 
 	for (int done = 0; done < sample_count;) {
 		const auto block = transport.advance(sample_count - done);
-		render_segment(snapshot, session, {inputs, input_count}, outputs, output_count, done, block);
+		render_segment(snapshot, session, {inputs, input_count, events}, outputs, output_count, done, block);
 		done += block.length;
 	}
 
@@ -63,6 +64,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
 	metronome.prepare(device->getCurrentSampleRate());
 	sample_rate = device->getCurrentSampleRate();
+	midi.clear();
 	running = true;
 	audio_thread_prepared = false;
 	running_realtime = false;

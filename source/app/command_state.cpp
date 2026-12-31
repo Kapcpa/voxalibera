@@ -48,9 +48,9 @@ bool is_available(juce::CommandID id, const AppContext& context)
 		case command::DELETE_SELECTION:
 			return !context.selection.tracks.empty() || !context.selection.clips.empty() || !context.selection.steps.empty() || context.selection.plugin.is_valid();
 		case command::TRACK_SETTINGS:
-			return !context.selection.tracks.empty() && context.project.is_audio_track(context.selection.tracks.front()) && !context.recorder.is_recording();
+			return !context.selection.tracks.empty() && context.project.has_input(context.selection.tracks.front()) && !context.recorder.is_recording();
 		case command::ARM_TRACKS:
-			return std::ranges::any_of(context.selection.tracks, [&](TrackId track) { return context.project.is_audio_track(track); });
+			return std::ranges::any_of(context.selection.tracks, [&](TrackId track) { return context.project.has_input(track); });
 		case command::GROUP_INTO_BUS:
 			return std::ranges::any_of(context.selection.tracks, [&](TrackId track) { return context.project.find_rack_of(track) == nullptr; });
 		case command::SEND_TO_NEW_BUS:

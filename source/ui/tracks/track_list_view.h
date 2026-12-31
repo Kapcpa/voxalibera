@@ -23,6 +23,7 @@ public:
 	void sync();
 	void layout_rows();
 	void show_automated_values();
+	void show_midi_activity();
 	void reveal(TrackId id);
 	void repaint_timeline() { timeline.repaint(); }
 	const TimelineView& timeline_view() const { return timeline; }

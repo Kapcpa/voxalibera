@@ -9,6 +9,7 @@ struct TrackSettings
 	TrackChannels channels = TrackChannels::mono;
 	TrackInput input;
 	TrackKind kind = TrackKind::audio;
+	TrackMidiInput midi_input{};
 };
 
 class TrackEditor
@@ -19,6 +20,7 @@ public:
 	TrackId add(Edit& edit, const TrackSettings& settings);
 	TrackId add(const TrackSettings& settings);
 	void change_settings(TrackId id, const TrackSettings& settings);
+	void set_midi_input(TrackId id, const TrackMidiInput& input);
 	void remove_selected();
 	void rename(TrackId id, const juce::String& name);
 	void move_selected(int direction);

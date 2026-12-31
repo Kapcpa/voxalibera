@@ -1,8 +1,8 @@
 #pragma once
 
+#include "engine/playback/held_keys.h"
 #include "engine/plugins/plugin_processor.h"
 
-#include <bitset>
 #include <memory>
 #include <vector>
 
@@ -30,10 +30,8 @@ private:
 	static void process_slot(const Slot& slot, juce::AudioBuffer<float>& buffer, int sample_count, PluginPlayhead playhead, std::span<const ParameterCurve> curves, const juce::MidiBuffer* events);
 	void follow_keys(const juce::MidiBuffer& events);
 
-	static constexpr size_t KEYS = 16 * 128;
-
 	std::vector<Slot> chain;
-	std::bitset<KEYS> keys_down;
+	HeldKeys keys_down;
 	int remaining_tail = 0;
 	bool ringing = false;
 };

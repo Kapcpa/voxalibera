@@ -5,6 +5,7 @@
 #include "engine/lock_free.h"
 #include "engine/playback/levels.h"
 #include "engine/playback/metronome.h"
+#include "engine/playback/midi_queue.h"
 #include "engine/playback/mix_renderer.h"
 #include "engine/playback/passthrough.h"
 #include "engine/time/transport.h"
@@ -26,6 +27,7 @@ public:
 	juce::AudioDeviceManager device_manager;
 	Passthrough passthrough;
 	LevelMeter input_meter;
+	MidiQueue midi;
 	MixRenderer mixer;
 	Transport transport;
 	SnapshotExchange<const EngineSnapshot> snapshots;

@@ -2,6 +2,7 @@
 
 #include "core/audio/device_session.h"
 #include "core/audio/engine_publisher.h"
+#include "core/audio/midi_devices.h"
 #include "core/audio/mix_export.h"
 #include "core/audio/recorder.h"
 #include "core/automation/automation_editor.h"
@@ -66,6 +67,7 @@ struct AppContext
 	juce::TimeSliceThread recording_thread{"Recording writer"};
 	AudioEngine engine;
 	DeviceSession devices;
+	MidiDevices midi;
 	XrunWatch xrun_watch;
 	Project project;
 	EditHistory edits{project};
@@ -87,7 +89,7 @@ struct AppContext
 	Recorder recorder{engine, project, edits, selection, peaks, recording_thread};
 	AudioFilePool files;
 	ReadAhead read_ahead{engine.transport};
-	EnginePublisher publisher{engine, project, files, plugins, read_ahead};
+	EnginePublisher publisher{engine, project, files, plugins, midi, read_ahead};
 	MixExport exporter;
 	Transport::Loop sent_loop;
 };

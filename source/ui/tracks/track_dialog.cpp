@@ -48,6 +48,7 @@ TrackDialog::TrackDialog(AppContext& context) : context(context)
 		addAndMakeVisible(row.field);
 	}
 
+	addChildComponent(midi_input);
 	addAndMakeVisible(cancel_button);
 	addAndMakeVisible(confirm_button);
 	setSize(WIDTH, HEIGHT);
@@ -72,9 +73,9 @@ void TrackDialog::prepare_edit(TrackId id)
 
 	editing = id;
 	confirm_button.setButtonText(APPLY_TEXT);
-	type.setSelectedId(AUDIO_ID, juce::dontSendNotification);
+	type.setSelectedId(track->kind == TrackKind::instrument ? INSTRUMENT_ID : AUDIO_ID, juce::dontSendNotification);
 	type.setEnabled(false);
-	show(track->name, track->channels, track->input);
+	show(track->name, track->channels, track->input, track->midi_input);
 	show_type();
 }
 
@@ -105,6 +106,8 @@ void TrackDialog::show_type()
 	const auto kind = chosen_kind();
 	channels.setEnabled(kind == TrackKind::audio);
 	input.setEnabled(kind == TrackKind::audio);
+	input.setVisible(kind != TrackKind::instrument);
+	midi_input.setVisible(kind == TrackKind::instrument);
 
 	if (!editing.is_valid() && is_default_name(name.getText()))
 		name.setText(default_name(kind), juce::dontSendNotification);
@@ -116,12 +119,13 @@ std::int64_t TrackDialog::playhead_tick() const
 	return rate > 0.0 ? samples_to_ticks(context.engine.transport.position(), context.project.tempo, rate) : 0;
 }
 
-void TrackDialog::show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input)
+void TrackDialog::show(const juce::String& track_name, TrackChannels track_channels, TrackInput track_input, const TrackMidiInput& track_midi_input)
 {
 	name.setText(track_name, juce::dontSendNotification);
 	name.selectAll();
 	channels.setSelectedId(track_channels == TrackChannels::stereo ? STEREO_ID : MONO_ID, juce::dontSendNotification);
 	list_inputs(track_input);
+	list_midi_inputs(track_midi_input);
 	name.grabKeyboardFocus();
 }
 
@@ -134,6 +138,23 @@ TrackInput TrackDialog::chosen_input() const
 {
 	const auto chosen = input.getSelectedItemIndex();
 	return chosen < 0 || (size_t) chosen >= choices.size() ? TrackInput{} : choices[(size_t) chosen];
+}
+
+TrackMidiInput TrackDialog::chosen_midi_input() const
+{
+	const auto chosen = midi_input.getSelectedItemIndex();
+	return chosen < 0 || (size_t) chosen >= midi_choices.size() ? TrackMidiInput{} : midi_choices[(size_t) chosen];
+}
+
+void TrackDialog::list_midi_inputs(const TrackMidiInput& preferred)
+{
+	midi_input.clear(juce::dontSendNotification);
+	midi_choices = midi_input_choices(context.midi, preferred);
+
+	for (size_t index = 0; index < midi_choices.size(); ++index)
+		midi_input.addItem(describe_midi_input(midi_choices[index]), (int) index + 1);
+
+	midi_input.setSelectedItemIndex((int) (std::ranges::find(midi_choices, preferred) - midi_choices.begin()), juce::dontSendNotification);
 }
 
 void TrackDialog::list_inputs(TrackInput preferred)
@@ -152,7 +173,7 @@ void TrackDialog::list_inputs(TrackInput preferred)
 
 void TrackDialog::confirm()
 {
-	const TrackSettings settings{name.getText().trim(), chosen_channels(), chosen_input(), chosen_kind()};
+	const TrackSettings settings{name.getText().trim(), chosen_channels(), chosen_input(), chosen_kind(), chosen_midi_input()};
 	TrackId added_instrument;
 
 	if (editing.is_valid()) {
@@ -184,6 +205,8 @@ void TrackDialog::resized()
 		row.field->setBounds(line);
 		area.removeFromTop(ROW_GAP);
 	}
+
+	midi_input.setBounds(input.getBounds());
 
 	auto buttons = area.removeFromBottom(ROW_HEIGHT);
 	confirm_button.setBounds(buttons.removeFromRight(BUTTON_WIDTH));

@@ -28,4 +28,5 @@ struct Settings
 
 	std::map<juce::String, HardwareControlValues> hardware_controls;
 	juce::StringArray plugin_folders;
+	juce::StringArray disabled_midi_inputs;
 };

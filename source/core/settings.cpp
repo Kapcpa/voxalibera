@@ -48,6 +48,22 @@ namespace
 		return cards;
 	}
 
+	juce::StringArray read_names(const juce::var& json)
+	{
+		juce::StringArray names;
+
+		if (const auto* entries = json.getArray())
+			for (const auto& entry : *entries)
+				names.add(entry.toString());
+
+		return names;
+	}
+
+	juce::Array<juce::var> write_names(const juce::StringArray& names)
+	{
+		return {names.begin(), names.size()};
+	}
+
 	juce::var write_hardware_controls(const std::map<juce::String, HardwareControlValues>& cards)
 	{
 		juce::DynamicObject::Ptr card_objects = new juce::DynamicObject();
@@ -92,10 +108,8 @@ Settings Settings::load()
 	settings.test_monitor = read(*root, "test-monitor", settings.test_monitor);
 	settings.input_routing = routing_from_name(read(*root, "input-routing", "").toString(), settings.input_routing);
 	settings.hardware_controls = read_hardware_controls(read(*root, "hardware-controls", {}));
-
-	if (const auto* folders = read(*root, "plugin-folders", {}).getArray())
-		for (const auto& folder : *folders)
-			settings.plugin_folders.add(folder.toString());
+	settings.plugin_folders = read_names(read(*root, "plugin-folders", {}));
+	settings.disabled_midi_inputs = read_names(read(*root, "disabled-midi-inputs", {}));
 
 	return settings;
 }
@@ -112,7 +126,8 @@ void Settings::save() const
 	root->setProperty("test-monitor", test_monitor);
 	root->setProperty("input-routing", routing_name(input_routing));
 	root->setProperty("hardware-controls", write_hardware_controls(hardware_controls));
-	root->setProperty("plugin-folders", juce::Array<juce::var>(plugin_folders.begin(), plugin_folders.size()));
+	root->setProperty("plugin-folders", write_names(plugin_folders));
+	root->setProperty("disabled-midi-inputs", write_names(disabled_midi_inputs));
 
 	file().getParentDirectory().createDirectory();
 	file().replaceWithText(juce::JSON::toString(root.get()));

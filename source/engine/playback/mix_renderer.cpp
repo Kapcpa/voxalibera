@@ -11,6 +11,7 @@ namespace
 	constexpr float MONO_SUM_GAIN = 0.5f;
 
 	constexpr int GAIN_STEP_SAMPLES = 64;
+	constexpr size_t MIDI_BYTES_RESERVED = 32768;
 
 	std::int64_t position_ahead(const Transport::Block& block, int latency)
 	{
@@ -52,10 +53,16 @@ namespace
 	}
 }
 
+MixRenderer::MixRenderer()
+{
+	notes.ensureSize(MIDI_BYTES_RESERVED);
+}
+
 void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* const* outputs, int output_count, int sample_count, Transport::Block block, int buffer_offset)
 {
 	const auto just_stopped = was_playing && !block.playing;
 	was_playing = block.playing;
+	releases_keys = just_stopped || block.jumped;
 
 	if (just_stopped && !snapshot.drums_ring_after_stop)
 		cut_drums(snapshot);
@@ -70,6 +77,7 @@ void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* c
 
 		render_chunk(snapshot, inputs, buffer_offset + offset, chunk, chunk_block);
 		write_outputs(outputs, output_count, buffer_offset + offset, chunk);
+		releases_keys = false;
 	}
 }
 
@@ -146,7 +154,35 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 	if (track.channels == 1)
 		track_buffer.copyFrom(RIGHT, 0, track_buffer, LEFT, 0, sample_count);
 
-	process_and_route(track, sample_count, block, snapshot);
+	collect_notes(track, inputs, offset, sample_count);
+	process_and_route(track, sample_count, block, snapshot, &notes);
+}
+
+void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count)
+{
+	auto& live = *track.live_keys;
+	notes.clear();
+
+	if (releases_keys || live.source != track.midi_source || live.chain != track.plugins.get())
+		live.held.release_into(notes, 0);
+
+	live.source = track.midi_source;
+	live.chain = track.plugins.get();
+
+	for (const auto& event : inputs.midi) {
+		const auto sample = event.sample - offset;
+
+		if (sample < 0 || sample >= sample_count || !event.reaches(track.midi_source))
+			continue;
+
+		if (event.releases_keys()) {
+			live.held.release_into(notes, sample);
+			continue;
+		}
+
+		notes.addEvent(event.bytes.data(), (int) event.size, sample);
+		live.held.follow(event.message());
+	}
 }
 
 void MixRenderer::add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)
@@ -165,10 +201,10 @@ void MixRenderer::render_bus(const BusPlayback& bus, int sample_count, Transport
 	process_and_route(bus.track, sample_count, block, snapshot);
 }
 
-void MixRenderer::process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot)
+void MixRenderer::process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot, const juce::MidiBuffer* events)
 {
 	if (track.plugins != nullptr)
-		track.plugins->process(track_buffer, sample_count, playhead_ahead(block, track.total_latency() + snapshot.master_latency(), snapshot.tempo), track.effects);
+		track.plugins->process(track_buffer, sample_count, playhead_ahead(block, track.total_latency() + snapshot.master_latency(), snapshot.tempo), track.effects, events);
 
 	add_to_routes(track, true, sample_count, block, snapshot);
 	apply_fader(track, sample_count, block, track.latency_after + snapshot.master_latency());

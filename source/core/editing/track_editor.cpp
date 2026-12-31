@@ -43,6 +43,7 @@ TrackId TrackEditor::add(Edit& edit, const TrackSettings& settings)
 	track.kind = settings.kind;
 	track.channels = is_instrument ? TrackChannels::stereo : settings.channels;
 	track.input = is_instrument ? TrackInput{TrackInput::NONE} : settings.input;
+	track.midi_input = settings.midi_input;
 	track.colour = TRACK_COLOURS[(size_t) project.next_id % TRACK_COLOURS.size()].argb;
 
 	const auto id = edit.add_track(track, insert_position());
@@ -59,13 +60,26 @@ void TrackEditor::change_settings(TrackId id, const TrackSettings& settings)
 
 	const auto name = settings.name.trim().isNotEmpty() ? settings.name.trim() : track->name;
 
-	if (name == track->name && settings.channels == track->channels && settings.input == track->input)
+	const auto is_instrument = track->kind == TrackKind::instrument;
+	const auto channels = is_instrument ? track->channels : settings.channels;
+	const auto input = is_instrument ? track->input : settings.input;
+
+	if (name == track->name && channels == track->channels && input == track->input && settings.midi_input == track->midi_input)
 		return;
 
 	auto edit = edits.begin("Track Settings");
 	edit.set(id, &Track::name, name);
-	edit.set(id, &Track::channels, settings.channels);
-	edit.set(id, &Track::input, settings.input);
+	edit.set(id, &Track::channels, channels);
+	edit.set(id, &Track::input, input);
+	edit.set(id, &Track::midi_input, settings.midi_input);
+}
+
+void TrackEditor::set_midi_input(TrackId id, const TrackMidiInput& input)
+{
+	const auto* track = project.find_track(id);
+
+	if (track != nullptr && input != track->midi_input)
+		edits.begin("MIDI Input").set(id, &Track::midi_input, input);
 }
 
 void TrackEditor::remove_selected()
@@ -161,7 +175,7 @@ void TrackEditor::toggle_selected(bool Track::* flag, const juce::String& action
 		targets = {MASTER_TRACK};
 
 	if (flag == &Track::armed)
-		std::erase_if(targets, [this](TrackId id) { return !project.is_audio_track(id); });
+		std::erase_if(targets, [this](TrackId id) { return !project.has_input(id); });
 
 	if (flag == &Track::expanded)
 		std::erase_if(targets, [this](TrackId id) { return project.find_rack_of(id) != nullptr; });
