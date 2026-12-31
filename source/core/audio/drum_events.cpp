@@ -56,7 +56,7 @@ std::int64_t repeat_position(const Note& note, int repeat, float swing)
 {
 	const auto start = swung_position(note.position, swing);
 	const auto end = swung_position(note.position + note.length, swing);
-	return start + (end - start) * repeat / note.repeats;
+	return note.offset + start + (end - start) * repeat / note.repeats;
 }
 
 DrumEvent audition_of(const DrumSample& sample, double sample_rate, double file_rate)
@@ -90,7 +90,7 @@ std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const 
 				if (const auto tick = pass + note.position; note.position < pattern->length && tick >= clip.start && tick < clip.end())
 					for (int repeat = 0; repeat < note.repeats; ++repeat)
 						if (const auto hit = pass + repeat_position(note, repeat, pattern->swing); repeat == 0 || hit < clip.end())
-							add_note(note, repeat, hit);
+							add_note(note, repeat, std::max(hit, clip.start));
 	}
 
 	std::ranges::stable_sort(events, [](const DrumEvent& first, const DrumEvent& second) { return first.position != second.position ? first.position < second.position : first.is_hit < second.is_hit; });

@@ -53,6 +53,7 @@ public:
 	void remove_steps(PatternId pattern, int pitch, std::int64_t start, std::int64_t end);
 	void set_velocity(const Step& step, float velocity);
 	void set_repeat_velocity(const Step& step, int repeat, float velocity);
+	void set_offset(const Step& step, float share);
 	void set_repeats(const Step& step, int repeats);
 	void set_selected(const juce::String& action_name, float Note::* field, float value);
 	void remove_selected();

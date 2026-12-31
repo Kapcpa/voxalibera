@@ -692,3 +692,44 @@ TEST_CASE("each hit of a repeated step has its own velocity and the step's veloc
 	CHECK(note->velocity_of(1) == Catch::Approx(0.4f));
 	CHECK(note->velocity_of(2) == Catch::Approx(0.6f));
 }
+
+TEST_CASE("an offset plays a step earlier or later and leaves it on the grid")
+{
+	Beat beat;
+	const Step first{beat.verse, 36, 0};
+	const Step snare{beat.verse, 36, 960};
+	beat.patterns.set_clip_start(beat.clip, 0);
+	beat.steps.set_swing(beat.verse, Pattern::NO_SWING);
+	beat.steps.set_step(snare, true);
+	const auto start = beat.project.find_pattern_clip(beat.clip)->start;
+
+	const auto hit_times = [&] {
+		std::vector<std::int64_t> times;
+
+		for (const auto& event : drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE))
+			if (event.is_hit)
+				times.push_back(samples_to_ticks(event.position, {}, RATE) - start);
+
+		return times;
+	};
+
+	const auto plays_at = [&](std::int64_t tick) { return std::ranges::count(hit_times(), tick) == 1; };
+	REQUIRE(plays_at(960));
+
+	beat.steps.set_offset(snare, 0.25f);
+	CHECK(plays_at(1020));
+	CHECK_FALSE(plays_at(960));
+	CHECK(find_note(beat.project, snare) != nullptr);
+	CHECK(step_cells(*beat.project.find_pattern(beat.verse), 36, {}).size() == 16);
+
+	beat.steps.set_offset(snare, -2.0f);
+	CHECK(find_note(beat.project, snare)->offset == -120);
+	CHECK(plays_at(840));
+
+	beat.steps.set_offset(first, -0.5f);
+	CHECK(find_note(beat.project, first)->offset == 0);
+
+	const auto loaded = read_project(write_project(beat.project, "test"));
+	REQUIRE(loaded);
+	CHECK(find_note(loaded->project, snare)->offset == -120);
+}

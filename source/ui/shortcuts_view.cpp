@@ -70,6 +70,7 @@ namespace
 			 {"Drag one hit of a repeated step", "Velocity of that hit"},
 			 {"Drag a selected step up or down", "Velocity of all selected steps"},
 			 {"Drag across with Repeat on", "Give every step the same repeats"},
+			 {"Drag a step sideways with Offset on", "Play it earlier or later"},
 			 {"Shift+Click a step", "Select it, the knobs change only selected steps"},
 			 {"Delete", "Remove the selected steps"},
 			 {"Add to Track", "Put the pattern on the track at the playhead"},

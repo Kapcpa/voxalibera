@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/drum_rack/step_row.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -16,13 +17,14 @@ public:
 	void show(const Track& rack, PatternId current);
 	void resized() override;
 
-	bool edits_repeats() const { return repeat_button.getToggleState(); }
+	StepMode step_mode() const;
 
 	std::function<void(PatternId)> on_show;
 	std::function<void()> on_mode_changed;
 
 private:
 	void set_up_buttons();
+	void set_up_mode(juce::TextButton& button, juce::TextButton& other);
 	void set_up_length();
 	void set_up_grid();
 	void set_up_swing();
@@ -43,6 +45,7 @@ private:
 	juce::TextButton add_button{"+"};
 	juce::TextButton remove_button{juce::String::fromUTF8("\xe2\x88\x92")};
 	juce::TextButton repeat_button{"Repeat"};
+	juce::TextButton offset_button{"Offset"};
 	juce::ComboBox length_box;
 	juce::ComboBox grid_box;
 	juce::Slider swing{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};

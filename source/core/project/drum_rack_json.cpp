@@ -25,6 +25,7 @@ namespace
 			accents.add(accent);
 
 		object->setProperty("accents", accents);
+		object->setProperty("offset", (juce::int64) note.offset);
 		return object.get();
 	}
 
@@ -44,6 +45,7 @@ namespace
 			for (size_t index = 0; index < std::min(note.accents.size(), (size_t) accents->size()); ++index)
 				note.accents[index] = std::clamp((float) (*accents)[(int) index], -1.0f, 1.0f);
 
+		note.offset = note.limited_offset(read_samples(json, "offset"));
 		return note;
 	}
 }
