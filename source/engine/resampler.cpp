@@ -63,12 +63,12 @@ ResamplingKernel::ResamplingKernel(double step, int taps) : source_step(step), t
 	}
 }
 
-void ResamplingKernel::render(const float* source, double position, int count, float* destination) const
+void ResamplingKernel::render(const float* source, double position, double step, int count, float* destination) const
 {
 	const auto half = half_taps();
 
 	for (int sample = 0; sample < count; ++sample) {
-		const auto at = position + sample * source_step;
+		const auto at = position + sample * step;
 		const auto whole = std::floor(at);
 		const auto phase = (at - whole) * PHASES;
 		const auto row_index = std::min(PHASES - 1, (int) phase);

@@ -1,0 +1,9 @@
+#pragma once
+
+#include "core/project/model.h"
+#include "engine/drum_voices.h"
+
+#include <vector>
+
+std::int64_t swung_position(std::int64_t position, float swing);
+std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const Tempo& tempo, double sample_rate, double file_rate);

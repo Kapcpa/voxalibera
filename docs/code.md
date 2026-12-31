@@ -39,6 +39,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `project/recent_projects` - the last opened projects, in `~/.local/state/voxalibera/recent.json`.
 - `audio/device_session` - opening devices, borrowing them from PipeWire, PipeWire properties for JACK, re-applying saved interface settings (input source, hardware monitor).
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
+- `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
 - `plugins/plugin_pool` - the running plugin instances per `PluginId` and each track's `PluginChain`; recreates them on a rate change, keeps the state of removed ones for undo, copies live states into the model before saving; `export_chain_for` makes separate non-realtime instances for an export.
@@ -48,6 +49,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `media/project_folders` - where takes go and how they're named; the temporary folders of unsaved projects.
 - `media/audio_import` - imports an audio file as a new track with one clip; WAV is copied into `audio/`, other formats (FLAC, Ogg, MP3, AIFF) are converted to 24-bit WAV there.
 - `media/peaks` - waveform overviews per file for drawing clips (`PeakStore`), and `PeakBuilder`, which builds them on a background thread after opening a project, cached in the project's `cache/` folder.
+- `media/sample_pool` - drum samples loaded into memory, shared between snapshots.
 - `media/playback_files` - `AudioFilePool` opens each audio file once and shares it between snapshots (reopening a take once it's finished); `ReadAhead`, on the disk thread, loads the next few seconds of every clip into memory before the audio thread needs it.
 
 `context.edits.begin(name, merge_key)` - starts an undoable change; everything until it goes out of scope is one undo step.
@@ -80,6 +82,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `engine_snapshot` - `EngineSnapshot`: the read-only copy of the project the audio thread plays from (tracks, clips, gains, the master's effect chain).
 - `mix_renderer` - plays clips and monitored inputs through each track's gain and pan into the master, runs the master's effects before its fader, fills the meters. Clips are read ahead by their track's plugin latency plus the master's, so the mix stays on time.
 - `delay_line` - `DelayLine`: holds back a route that is faster than the track's slowest one.
+- `drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
 - `ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
 - `automation` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.
 - `resampler` - `ResamplingKernel`: plays a file at another sample rate (windowed sinc, a table per rate ratio; 32 taps in real time, 128 for export).

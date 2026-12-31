@@ -16,7 +16,8 @@ public:
 	double step() const { return source_step; }
 	int taps() const { return tap_count; }
 	int half_taps() const { return tap_count / 2; }
-	void render(const float* source, double position, int count, float* destination) const;
+	void render(const float* source, double position, int count, float* destination) const { render(source, position, source_step, count, destination); }
+	void render(const float* source, double position, double step, int count, float* destination) const;
 
 private:
 	double source_step;

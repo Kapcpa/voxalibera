@@ -68,6 +68,21 @@ bool can_route(const Project& project, TrackId source, TrackId target)
 	return project.is_bus(target) && !reaches(project, target, source, visited);
 }
 
+std::vector<const Track*> sources_in_order(const Project& project)
+{
+	std::vector<const Track*> sources;
+
+	for (const auto& track : project.tracks) {
+		if (track.kind != TrackKind::drum_rack)
+			sources.push_back(&track);
+
+		for (const auto& sound : track.sounds)
+			sources.push_back(&sound);
+	}
+
+	return sources;
+}
+
 std::vector<const Track*> buses_in_order(const Project& project)
 {
 	std::set<TrackId> visited;
@@ -75,6 +90,10 @@ std::vector<const Track*> buses_in_order(const Project& project)
 
 	for (const auto& bus : project.buses)
 		add_after_targets(project, bus, visited, buses);
+
+	for (const auto& track : project.tracks)
+		if (track.kind == TrackKind::drum_rack)
+			buses.push_back(&track);
 
 	std::ranges::reverse(buses);
 	return buses;
@@ -118,8 +137,8 @@ SoloRouting::SoloRouting(const Project& project)
 				fed_by_solo.insert(target);
 	};
 
-	for (const auto& track : project.tracks)
-		spread_from(track);
+	for (const auto* source : sources_in_order(project))
+		spread_from(*source);
 
 	for (const auto* bus : buses)
 		spread_from(*bus);

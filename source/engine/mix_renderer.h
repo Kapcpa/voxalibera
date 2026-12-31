@@ -29,6 +29,7 @@ public:
 private:
 	void render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block);
 	void render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
+	void add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination);
 	void render_bus(const BusPlayback& bus, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
 	void process_and_route(const TrackPlayback& track, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
 	void apply_fader(const TrackPlayback& track, int sample_count, Transport::Block block, int latency);

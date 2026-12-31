@@ -5,6 +5,20 @@
 namespace
 {
 	constexpr double LOAD_SECONDS = 0.5;
+
+	std::int64_t longest_hit(const TrackPlayback& track)
+	{
+		if (track.drum_voices == nullptr || track.drum_events.empty())
+			return 0;
+
+		auto slowest = PitchKernels::MAX_STEP;
+
+		for (const auto& event : track.drum_events)
+			if (event.is_hit)
+				slowest = std::min(slowest, event.step);
+
+		return (std::int64_t) (track.drum_voices->sample_data()->length / slowest);
+	}
 }
 
 AppContext::AppContext() : settings(Settings::load()), devices(engine, settings)
@@ -246,11 +260,13 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 	if (problems.mismatched_rate > 0.0)
 		return "Some clips are at " + juce::String(problems.mismatched_rate, 0) + " Hz, too far from the project's " + juce::String(rate, 0) + " Hz to export.";
 
+	snapshot->drums_ring_after_stop = true;
+
 	ExportJob job;
 	job.file = file;
 	job.sample_rate = rate;
 	job.bit_depth = bit_depth;
-	job.length = project_end(project);
+	job.length = project_end(project, rate);
 
 	if (loop_only) {
 		job.start = ticks_to_samples(project.loop.start, project.tempo, rate);
@@ -260,8 +276,8 @@ juce::String AppContext::start_export(const juce::File& file, int bit_depth, boo
 	for (const auto& track : snapshot->tracks) {
 		job.pre_roll = std::max<std::int64_t>(job.pre_roll, track.total_latency());
 
-		if (track.plugins != nullptr)
-			job.tail = std::max<std::int64_t>(job.tail, track.plugins->total_tail());
+		const auto effects_tail = track.plugins != nullptr ? (std::int64_t) track.plugins->total_tail() : 0;
+		job.tail = std::max(job.tail, longest_hit(track) + effects_tail);
 	}
 
 	for (const auto& bus : snapshot->buses)
