@@ -1,5 +1,6 @@
 #include "ui/mixer/mixer_strip.h"
 
+#include "core/plugins/automatable_parameters.h"
 #include "core/project/automation.h"
 #include "engine/levels.h"
 #include "ui/theme.h"
@@ -27,20 +28,9 @@ namespace
 	constexpr double VOLUME_STEP_DB = 0.1;
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
 	constexpr double PAN_STEP = 0.01;
-	constexpr int PAN_PERCENT = 100;
 	constexpr int OUTPUT_BAR_HEIGHT = 3;
 	constexpr float AUTOMATION_DOT_SIZE = 5.0f;
 	constexpr float AUTOMATION_DOT_MARGIN = 5.0f;
-
-	juce::String describe_pan(double pan)
-	{
-		const auto percent = (int) std::lround(pan * PAN_PERCENT);
-
-		if (percent == 0)
-			return "C";
-
-		return (percent < 0 ? "L" : "R") + juce::String(std::abs(percent));
-	}
 
 	juce::String describe_volume(float volume_db)
 	{
@@ -67,7 +57,7 @@ MixerStrip::MixerStrip(AppContext& context, TrackId id) : context(context), id(i
 	pan.setDoubleClickReturnValue(true, 0.0);
 	pan.setScrollWheelEnabled(false);
 	pan.onValueChange = [this] {
-		pan_value.setText(describe_pan(pan.getValue()), juce::dontSendNotification);
+		pan_value.setText(describe_pan((float) pan.getValue()), juce::dontSendNotification);
 		this->context.tracks.set_pan(this->id, (float) pan.getValue());
 	};
 	style_value(pan_value);

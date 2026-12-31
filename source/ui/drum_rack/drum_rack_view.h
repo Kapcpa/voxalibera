@@ -4,6 +4,7 @@
 #include "ui/drum_rack/pattern_bar.h"
 #include "ui/drum_rack/sound_controls.h"
 #include "ui/drum_rack/sound_row.h"
+#include "ui/drum_rack/step_controls.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -32,7 +33,7 @@ private:
 	const Track* find_sound(const Track& rack) const;
 	const Pattern* find_pattern(const Track& rack) const;
 	void follow_selected_clip();
-	void add_to_track();
+	void show_playing_step();
 	void refresh();
 	void sync_rows(const Track& rack);
 	void layout_rows();
@@ -53,6 +54,7 @@ private:
 	juce::Component list;
 	std::map<TrackId, std::unique_ptr<SoundRow>> rows;
 	SoundControls controls;
+	StepControls step_controls;
 	std::unique_ptr<juce::FileChooser> file_chooser;
 	bool files_dragged = false;
 	int shown_project_revision = -1;

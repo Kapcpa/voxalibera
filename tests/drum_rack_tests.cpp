@@ -1,8 +1,9 @@
 #include "core/audio/drum_events.h"
 #include "core/clipboard.h"
+#include "core/drum_rack/clip_notes.h"
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
-#include "core/drum_rack/pattern_peaks.h"
+#include "core/drum_rack/step_editor.h"
 #include "core/editors.h"
 #include "core/project/project_file.h"
 #include "core/project/routing.h"
@@ -54,6 +55,7 @@ namespace
 		TrackEditor tracks{project, edits, selection};
 		ClipEditor clips{project, edits, selection};
 		PatternEditor patterns{project, edits, selection};
+		StepEditor steps{project, edits, selection};
 		Clipboard clipboard;
 		DrumRackEditor drums{project, edits, tracks};
 		TrackId rack;
@@ -147,7 +149,7 @@ TEST_CASE("a damaged drum rack keeps what can be read")
 	CHECK(rack.sounds[0].output == rack.id);
 	REQUIRE(rack.patterns.size() == 1);
 	CHECK_FALSE(rack.patterns[0].swing > Pattern::MAX_SWING);
-	CHECK(rack.patterns[0].notes.size() == 1);
+	CHECK(rack.patterns[0].notes.size() == 2);
 	CHECK(rack.pattern_clips.size() == 1);
 }
 
@@ -477,15 +479,116 @@ TEST_CASE("adding a pattern to the track again puts it after the last one")
 	CHECK(beat.drum_track().pattern_clips.size() == 4);
 }
 
-TEST_CASE("the waveform of a pattern clip shows the hits it plays")
+TEST_CASE("a pattern clip shows the notes it plays, in a row per used sound")
 {
 	Beat beat;
-	PeakStore samples;
-	samples.store("audio/Kick.wav", {256, {std::vector<float>(4, 0.5f)}, RATE});
+	const auto shown = clip_notes(beat.drum_track(), *beat.project.find_pattern_clip(beat.clip));
 
-	const auto peaks = pattern_peaks(beat.drum_track(), *beat.project.find_pattern_clip(beat.clip), {}, RATE, samples);
-	const auto hit = (size_t) (ticks_to_samples(3840 - 960, {}, RATE) / 256);
-	CHECK(peaks.channels[0][hit] > 0.1f);
-	CHECK(peaks.channels[0][hit - 1] < 0.001f);
-	CHECK(peaks.channels[0][hit + 20] < 0.001f);
+	CHECK(shown.rows == 2);
+	REQUIRE(shown.notes.size() == 4);
+	CHECK(shown.notes[0].start == 3840 - 960);
+	CHECK(shown.notes[2].start == 3840 - 960 + swung_position(STEP_TICKS, 0.5625f));
+	CHECK(shown.notes[2].row == 1);
+}
+
+TEST_CASE("a stroke over steps is one undo")
+{
+	Beat beat;
+	const auto notes = beat.project.find_pattern(beat.verse)->notes;
+	beat.steps.begin_stroke();
+
+	for (int step = 4; step < 8; ++step)
+		beat.steps.set_step({beat.verse, 36, step * STEP_TICKS}, true);
+
+	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == notes.size() + 4);
+	beat.steps.begin_stroke();
+	beat.steps.set_step({beat.verse, 36, 4 * STEP_TICKS}, false);
+	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == notes.size() + 3);
+
+	beat.edits.undo();
+	beat.edits.undo();
+	CHECK(beat.project.find_pattern(beat.verse)->notes == notes);
+}
+
+TEST_CASE("knobs and delete work only on the selected steps")
+{
+	Beat beat;
+	const Step kick{beat.verse, 36, 0};
+	const Step hat{beat.verse, 42, STEP_TICKS};
+	beat.selection.select_only(beat.clip);
+	beat.selection.toggle(kick);
+	CHECK(beat.selection.contains(beat.clip));
+
+	beat.steps.set_selected("Step Tune", &Note::tune, 5.0f);
+	CHECK(juce::exactlyEqual(find_note(beat.project, kick)->tune, 5.0f));
+	CHECK(juce::exactlyEqual(find_note(beat.project, hat)->tune, 2.0f));
+
+	beat.steps.remove_selected();
+	CHECK(find_note(beat.project, kick) == nullptr);
+	CHECK(find_note(beat.project, hat) != nullptr);
+	CHECK(beat.selection.steps.empty());
+}
+
+TEST_CASE("whole clips follow the length of their pattern up to the next clip")
+{
+	Beat beat;
+	beat.patterns.set_clip_end(beat.clip, 3840 + 1000);
+	beat.patterns.add_to_track(beat.verse, 2 * 3840);
+	beat.patterns.add_to_track(beat.verse, 3 * 3840);
+	beat.steps.set_step({beat.verse, 36, 15 * STEP_TICKS}, true);
+	const auto& clips = beat.drum_track().pattern_clips;
+
+	beat.steps.set_length(beat.verse, 2 * 3840);
+	CHECK(clips[0].length == 1000);
+	CHECK(clips[1].length == 3840);
+	CHECK(clips[2].length == 2 * 3840);
+
+	beat.steps.set_length(beat.verse, 1920);
+	CHECK(clips[1].length == 1920);
+	CHECK(clips[2].length == 1920);
+	CHECK(beat.project.find_pattern(beat.verse)->notes.size() == 3);
+
+	for (const auto position : hit_positions(drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE)))
+		CHECK(samples_to_ticks(position, {}, RATE) % 1920 == 0);
+}
+
+TEST_CASE("the playing step follows swing, offset and the shown pattern")
+{
+	Beat beat;
+	const auto& rack = beat.drum_track();
+	CHECK_FALSE(playing_step(rack, beat.verse, 0));
+	CHECK(playing_step(rack, beat.verse, 3840) == 960);
+	CHECK(playing_step(rack, beat.verse, 3840 + 2880) == 0);
+	CHECK(playing_step(rack, beat.verse, 3840 + 245) == 960);
+	CHECK(playing_step(rack, beat.verse, 3840 + 275) == 960 + STEP_TICKS);
+}
+
+TEST_CASE("a new sound doesn't take over the notes of a deleted one")
+{
+	Beat beat;
+	beat.edits.begin("Delete").remove_track(beat.kick);
+	auto edit = beat.edits.begin("Add");
+	const auto added = beat.drums.add_sound(edit, beat.rack, "Snare", "audio/Snare.wav");
+	CHECK(beat.project.find_track(added)->sample.pitch != 36);
+}
+
+TEST_CASE("the loop goes to the selected clip, then the looped one, then the one at the playhead")
+{
+	Beat beat;
+	beat.patterns.add_to_track(beat.verse, 5 * 3840);
+	const auto second = beat.drum_track().pattern_clips[1].id;
+
+	CHECK(beat.patterns.loop_range(beat.verse, 0)->start == 3840);
+	CHECK(beat.patterns.loop_range(beat.verse, 5 * 3840)->start == 5 * 3840);
+
+	beat.project.loop = *beat.patterns.loop_range(beat.verse, 5 * 3840);
+	CHECK(beat.patterns.loop_range(beat.verse, 0)->start == 5 * 3840);
+
+	beat.selection.select_only(beat.clip);
+	CHECK(beat.patterns.loop_range(beat.verse, 0)->start == 3840);
+
+	beat.patterns.remove_pattern(beat.verse);
+	CHECK(beat.selection.clips.empty());
+	CHECK(beat.project.find_pattern_clip(second) == nullptr);
+	CHECK_FALSE(beat.patterns.loop_range(beat.verse, 0));
 }

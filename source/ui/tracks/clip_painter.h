@@ -1,10 +1,12 @@
 #pragma once
 
+#include "core/drum_rack/clip_notes.h"
 #include "core/media/peaks.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstdint>
+#include <optional>
 
 constexpr float CLIP_HEADER_HEIGHT = 15.0f;
 
@@ -22,7 +24,7 @@ struct ClipAppearance
 	float gain_db = 0.0f;
 	std::int64_t fade_in = 0;
 	std::int64_t fade_out = 0;
-	bool has_fades = true;
+	std::optional<ClipNotes> notes{};
 };
 
 struct FadeHandles

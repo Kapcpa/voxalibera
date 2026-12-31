@@ -259,6 +259,17 @@ PatternId Project::allocate_pattern_id()
 	return PatternId{next_id++};
 }
 
+const Note* find_note(const Project& project, const Step& step)
+{
+	const auto* pattern = project.find_pattern(step.pattern);
+
+	if (pattern == nullptr)
+		return nullptr;
+
+	const auto found = std::ranges::find_if(pattern->notes, [&](const Note& note) { return note.pitch == step.pitch && note.position == step.position; });
+	return found == pattern->notes.end() ? nullptr : &*found;
+}
+
 double timeline_rate(const Project& project, double device_rate)
 {
 	return project.sample_rate > 0.0 ? project.sample_rate : device_rate;

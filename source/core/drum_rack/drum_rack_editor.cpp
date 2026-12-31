@@ -9,7 +9,10 @@ namespace
 
 	int free_pitch(const Track& rack)
 	{
-		const auto is_free = [&](int pitch) { return std::ranges::none_of(rack.sounds, [pitch](const Track& sound) { return sound.sample.pitch == pitch; }); };
+		const auto is_free = [&](int pitch) {
+			const auto has_notes = std::ranges::any_of(rack.patterns, [pitch](const Pattern& pattern) { return std::ranges::find(pattern.notes, pitch, &Note::pitch) != pattern.notes.end(); });
+			return !has_notes && std::ranges::none_of(rack.sounds, [pitch](const Track& sound) { return sound.sample.pitch == pitch; });
+		};
 
 		for (int offset = 0; offset <= Note::MAX_PITCH; ++offset)
 			if (const auto pitch = (DrumSample::FIRST_PITCH + offset) % (Note::MAX_PITCH + 1); is_free(pitch))

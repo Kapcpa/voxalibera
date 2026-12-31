@@ -17,7 +17,7 @@ namespace
 	constexpr int ADD_BUTTON_MARGIN = 4;
 }
 
-DrumRackView::DrumRackView(AppContext& context) : context(context), controls(context)
+DrumRackView::DrumRackView(AppContext& context) : context(context), pattern_bar(context), controls(context), step_controls(context)
 {
 	title.setFont(juce::FontOptions(TITLE_FONT_SIZE, juce::Font::bold));
 	title.setInterceptsMouseClicks(false, false);
@@ -25,16 +25,10 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), controls(con
 	add_button.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
 	add_button.setColour(juce::TextButton::textColourOffId, theme::DIM_TEXT.brighter(0.5f));
 	add_button.onClick = [this] { choose_files(); };
-	pattern_bar.on_choose = [this](PatternId id) {
+	pattern_bar.on_show = [this](PatternId id) {
 		shown_pattern = id;
-		this->context.patterns.use_pattern(id);
 		refresh();
 	};
-	pattern_bar.on_add = [this] {
-		shown_pattern = this->context.patterns.add_pattern(shown_rack, shown_pattern);
-		refresh();
-	};
-	pattern_bar.on_add_to_track = [this] { add_to_track(); };
 	viewport.setViewedComponent(&list, false);
 	viewport.setScrollBarsShown(true, false);
 
@@ -43,6 +37,7 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), controls(con
 	list.addAndMakeVisible(add_button);
 	addAndMakeVisible(viewport);
 	addChildComponent(controls);
+	addChildComponent(step_controls);
 }
 
 const Track* DrumRackView::find_rack() const
@@ -98,19 +93,24 @@ const Track* DrumRackView::find_sound(const Track& rack) const
 
 void DrumRackView::follow_selected_clip()
 {
-	if (context.selection.clips.empty())
+	if (context.selection.clips.empty() || !context.selection.steps.empty())
 		return;
 
 	if (const auto* clip = std::as_const(context.project).find_pattern_clip(context.selection.clips.front()))
 		shown_pattern = clip->pattern;
 }
 
-void DrumRackView::add_to_track()
+void DrumRackView::show_playing_step()
 {
-	const auto rate = context.engine.sample_rate.load();
+	const auto* rack = std::as_const(context.project).find_track(shown_rack);
+	const auto& transport = context.engine.transport;
+	std::optional<std::int64_t> step;
 
-	if (!context.recorder.is_recording())
-		context.patterns.add_to_track(shown_pattern, samples_to_ticks(context.engine.transport.position(), context.project.tempo, rate));
+	if (rack != nullptr && transport.is_playing())
+		step = playing_step(*rack, shown_pattern, samples_to_ticks(transport.position(), context.project.tempo, context.engine.sample_rate.load()));
+
+	for (const auto& [id, row] : rows)
+		row->show_playing(step);
 }
 
 void DrumRackView::update()
@@ -128,6 +128,8 @@ void DrumRackView::update()
 		shown_selection_revision = context.selection.revision;
 		refresh();
 	}
+
+	show_playing_step();
 }
 
 void DrumRackView::refresh()
@@ -139,7 +141,12 @@ void DrumRackView::refresh()
 	pattern_bar.setVisible(rack != nullptr);
 	const auto* sound = rack != nullptr ? find_sound(*rack) : nullptr;
 	shown_sound = sound != nullptr ? sound->id : TrackId{};
-	controls.show(sound);
+	const auto shows_steps = rack != nullptr && !context.selection.steps.empty() && std::as_const(context.project).find_track_of(context.selection.steps.front().pattern) == rack;
+	controls.show(shows_steps ? nullptr : sound);
+	step_controls.setVisible(shows_steps);
+
+	if (shows_steps)
+		step_controls.show(*rack);
 
 	if (rack != nullptr) {
 		const auto* pattern = find_pattern(*rack);
@@ -166,7 +173,7 @@ void DrumRackView::sync_rows(const Track& rack)
 			list.addAndMakeVisible(*row);
 		}
 
-		row->show(sound, context.selection.contains(sound.id));
+		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), context.selection.contains(sound.id));
 	}
 }
 
@@ -289,8 +296,11 @@ void DrumRackView::resized()
 {
 	auto area = getLocalBounds().withTrimmedTop(1);
 
-	if (controls.isVisible())
-		controls.setBounds(area.removeFromRight(SoundControls::WIDTH));
+	if (controls.isVisible() || step_controls.isVisible()) {
+		const auto side = area.removeFromRight(SoundControls::WIDTH);
+		controls.setBounds(side);
+		step_controls.setBounds(side);
+	}
 
 	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
 	title.setBounds(header.removeFromLeft(SoundRow::NAME_WIDTH - HEADER_PADDING));

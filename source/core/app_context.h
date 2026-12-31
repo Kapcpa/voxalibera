@@ -8,6 +8,7 @@
 #include "core/clipboard.h"
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
+#include "core/drum_rack/step_editor.h"
 #include "core/editors.h"
 #include "core/log.h"
 #include "core/media/peaks.h"
@@ -69,6 +70,7 @@ struct AppContext
 	TrackEditor tracks{project, edits, selection};
 	DrumRackEditor drums{project, edits, tracks};
 	PatternEditor patterns{project, edits, selection};
+	StepEditor steps{project, edits, selection};
 	ClipEditor clips{project, edits, selection};
 	AutomationEditor automation{project, edits};
 	PeakStore peaks;

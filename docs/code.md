@@ -41,7 +41,8 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay and choke group. Name, volume, pan, delete go through `TrackEditor` like on any track.
 - `drum_rack/pattern_editor` - `PatternEditor`: adds patterns, puts them on the track or in the selected clips, trims pattern clips. Moving, copying, splitting and deleting is in `ClipEditor`, together with audio clips.
-- `drum_rack/pattern_peaks` - the waveform of a pattern clip, put together from its hits and the peaks of the samples.
+- `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, settings of the selected steps, swing and pattern length; `playing_step` finds the step under the playhead.
+- `drum_rack/clip_notes` - the notes of a pattern clip for drawing it, a row per sound the pattern uses.
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
@@ -135,9 +136,11 @@ Views. They read state every frame and call into `core/` on user input; they nev
 
 - `main_view` - the main window's zones: transport bar, tracks area, effect chain or drum rack, mixer.
 - `drum_rack/drum_rack_view` - the drum rack panel above the mixer, in the same place as the effect chain: the sounds of the selected (or last shown) rack, adding and replacing samples from a file dialog or by dropping files.
-- `drum_rack/pattern_bar` - the pattern buttons A, B, C, `+` and Add to Track.
-- `drum_rack/pattern_waveforms` - the waveforms of pattern clips, kept until the project or a sample's peaks change.
-- `drum_rack/sound_row` - one sound: name, mute, solo; a click plays it.
+- `drum_rack/pattern_bar` - the panel's header: pattern buttons, `+`, `−`, length, swing, Loop and Add to Track.
+- `drum_rack/step_row` - the steps of one sound.
+- `drum_rack/step_controls` - pan, tune and decay of the selected steps.
+- `drum_rack/knob` - a knob with its name, for both kinds of controls.
+- `drum_rack/sound_row` - one sound: name, mute, solo and its steps; a click plays it.
 - `drum_rack/sound_controls` - tune, decay and choke group of the selected sound; its volume and pan are on its mixer strip.
 - `mixer/mixer_view` - the master strip on the left, then one strip per track (a rack's sounds follow it unless folded) and per bus, scrolling sideways.
 - `mixer/fold_button` - the narrow bar right of a rack's strip that folds its sounds.
@@ -161,7 +164,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `tracks/automation_add_row` - the Add automation button under the lanes of an expanded track.
 - `tracks/automation_menu` - the menu of everything that can be automated on a track.
 - `tracks/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
-- `tracks/clip_painter` - draws a clip with its waveform (one band per channel).
+- `tracks/clip_painter` - draws a clip with its waveform (one band per channel) or its notes.
 - `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
 - `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio track or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.

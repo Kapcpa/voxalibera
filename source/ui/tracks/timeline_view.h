@@ -2,7 +2,6 @@
 
 #include "core/app_context.h"
 #include "core/media/audio_import.h"
-#include "ui/drum_rack/pattern_waveforms.h"
 #include "ui/tracks/timeline_layout.h"
 #include "ui/tracks/timeline_mouse.h"
 
@@ -45,6 +44,5 @@ private:
 	const TimelineViewport& viewport;
 	TimelineLayout layout;
 	TimelineMouse mouse;
-	PatternWaveforms waveforms{context};
 	std::optional<ImportPlace> drop_place;
 };

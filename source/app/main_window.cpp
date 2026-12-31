@@ -10,6 +10,9 @@ namespace
 {
 	juce::String describe_deletion(const Selection& selection, const Project& project)
 	{
+		if (!selection.steps.empty())
+			return selection.steps.size() == 1 ? "Delete Step" : "Delete Steps";
+
 		if (selection.plugin.is_valid())
 			return "Delete Effect";
 
@@ -258,7 +261,7 @@ bool MainWindow::is_available(juce::CommandID id) const
 		case command::SPLIT:
 			return !context.selection.clips.empty() && !context.recorder.is_recording();
 		case command::DELETE_SELECTION:
-			return !context.selection.tracks.empty() || !context.selection.clips.empty() || context.selection.plugin.is_valid();
+			return !context.selection.tracks.empty() || !context.selection.clips.empty() || !context.selection.steps.empty() || context.selection.plugin.is_valid();
 		case command::TRACK_SETTINGS:
 			return !context.selection.tracks.empty() && context.project.is_audio_track(context.selection.tracks.front()) && !context.recorder.is_recording();
 		case command::ARM_TRACKS:

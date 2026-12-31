@@ -102,6 +102,45 @@ void PatternEditor::use_pattern(PatternId id)
 	put_in_selected_clips(edit, id);
 }
 
+void PatternEditor::remove_pattern(PatternId id)
+{
+	edits.begin("Delete Pattern").remove_pattern(id);
+	selection.forget_missing(project);
+}
+
+std::optional<LoopRange> PatternEditor::loop_range(PatternId id, std::int64_t tick) const
+{
+	const auto* rack = std::as_const(project).find_track_of(id);
+
+	if (rack == nullptr)
+		return std::nullopt;
+
+	const PatternClip* looped = nullptr;
+	const PatternClip* chosen = nullptr;
+
+	for (const auto& clip : rack->pattern_clips) {
+		if (clip.pattern != id)
+			continue;
+
+		if (selection.contains(clip.id))
+			return LoopRange{true, clip.start, clip.end()};
+
+		const auto is_looped = project.loop.enabled && project.loop.start == clip.start && project.loop.end == clip.end();
+		const auto is_under_playhead = tick >= clip.start && tick < clip.end();
+
+		if (is_looped)
+			looped = &clip;
+
+		if (chosen == nullptr || is_under_playhead)
+			chosen = &clip;
+	}
+
+	if (looped != nullptr)
+		chosen = looped;
+
+	return chosen == nullptr ? std::nullopt : std::optional(LoopRange{true, chosen->start, chosen->end()});
+}
+
 std::vector<ClipId> PatternEditor::selected_clips(TrackId rack) const
 {
 	std::vector<ClipId> clips;

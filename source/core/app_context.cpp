@@ -111,6 +111,11 @@ void AppContext::audition(TrackId sound)
 
 void AppContext::delete_selection()
 {
+	if (!selection.steps.empty()) {
+		steps.remove_selected();
+		return;
+	}
+
 	if (selection.plugin.is_valid()) {
 		remove_selected_plugin();
 		return;

@@ -3,36 +3,81 @@
 #include "ui/theme.h"
 
 #include <algorithm>
+#include <array>
 
 namespace
 {
 	constexpr int BUTTON_WIDTH = 28;
 	constexpr int GAP = 3;
-	constexpr int TRACK_BUTTON_WIDTH = 104;
+	constexpr int GROUP_GAP = 8;
+	constexpr int LENGTH_WIDTH = 80;
+	constexpr int SWING_WIDTH = 92;
+	constexpr int LOOP_WIDTH = 52;
+	constexpr int TRACK_BUTTON_WIDTH = 100;
+	constexpr double PERCENT = 100.0;
+	constexpr double SWING_STEP = 1.0;
+	constexpr float SWING_RANGE = Pattern::MAX_SWING - Pattern::NO_SWING;
+	constexpr int SWING_DRAG_SENSITIVITY = 150;
+	constexpr std::array<int, 3> LENGTHS{1, 2, 4};
 }
 
-PatternBar::PatternBar()
+PatternBar::PatternBar(AppContext& context) : context(context)
 {
-	add_button.setWantsKeyboardFocus(false);
+	set_up_buttons();
+	set_up_length();
+	set_up_swing();
+
+	for (auto* child : std::initializer_list<juce::Component*>{&add_button, &remove_button, &length_box, &swing, &loop_button, &track_button}) {
+		child->setWantsKeyboardFocus(false);
+		addAndMakeVisible(child);
+	}
+}
+
+void PatternBar::set_up_buttons()
+{
 	add_button.onClick = [this] {
-		if (on_add)
-			on_add();
+		if (const auto added = context.patterns.add_pattern(rack, shown); added.is_valid())
+			choose(added);
 	};
-	track_button.setWantsKeyboardFocus(false);
-	track_button.onClick = [this] {
-		if (on_add_to_track)
-			on_add_to_track();
-	};
-	addAndMakeVisible(add_button);
-	addAndMakeVisible(track_button);
+	remove_button.onClick = [this] { remove_shown(); };
+	loop_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
+	loop_button.onClick = [this] { toggle_loop(); };
+	track_button.onClick = [this] { add_to_track(); };
 }
 
-void PatternBar::show(const Track& rack, PatternId current)
+void PatternBar::set_up_length()
 {
-	order.clear();
-	std::erase_if(buttons, [&](const auto& entry) { return std::ranges::find(rack.patterns, entry.first, &Pattern::id) == rack.patterns.end(); });
+	for (const auto bars : LENGTHS)
+		length_box.addItem(juce::String(bars) + (bars == 1 ? " bar" : " bars"), bars);
 
-	for (const auto& pattern : rack.patterns) {
+	length_box.onChange = [this] {
+		if (const auto bars = length_box.getSelectedId(); bars > 0)
+			context.steps.set_length(shown, bars * ticks_per_bar(context.project.tempo.signature));
+	};
+}
+
+void PatternBar::set_up_swing()
+{
+	swing.setRange(0.0, PERCENT, SWING_STEP);
+	swing.setMouseDragSensitivity(SWING_DRAG_SENSITIVITY);
+	swing.setScrollWheelEnabled(false);
+	swing.setDoubleClickReturnValue(true, 0.0);
+	swing.setColour(juce::Slider::trackColourId, juce::Colours::transparentBlack);
+	swing.setColour(juce::Slider::backgroundColourId, theme::WIDGET_BACKGROUND);
+	swing.textFromValueFunction = [](double value) { return "Swing " + juce::String(juce::roundToInt(value)) + " %"; };
+	swing.valueFromTextFunction = [](const juce::String& text) { return text.retainCharacters("0123456789.").getDoubleValue(); };
+	swing.updateText();
+	swing.onValueChange = [this] { context.steps.set_swing(shown, Pattern::NO_SWING + (float) (swing.getValue() / PERCENT) * SWING_RANGE); };
+}
+
+void PatternBar::show(const Track& shown_rack, PatternId current)
+{
+	rack = shown_rack.id;
+	shown = current;
+	order.clear();
+	std::erase_if(buttons, [&](const auto& entry) { return std::ranges::find(shown_rack.patterns, entry.first, &Pattern::id) == shown_rack.patterns.end(); });
+
+	for (const auto& pattern : shown_rack.patterns) {
 		auto& button = buttons[pattern.id];
 		order.push_back(pattern.id);
 
@@ -41,25 +86,114 @@ void PatternBar::show(const Track& rack, PatternId current)
 			button->setWantsKeyboardFocus(false);
 			button->setColour(juce::TextButton::textColourOnId, theme::WINDOW_BACKGROUND);
 			button->onClick = [this, id = pattern.id] {
-				if (on_choose)
-					on_choose(id);
+				context.patterns.use_pattern(id);
+				choose(id);
 			};
 			addAndMakeVisible(*button);
 		}
 
 		button->setButtonText(pattern.name);
-		button->setColour(juce::TextButton::buttonOnColourId, juce::Colour(rack.colour));
+		button->setColour(juce::TextButton::buttonOnColourId, juce::Colour(shown_rack.colour));
 		button->setToggleState(pattern.id == current, juce::dontSendNotification);
 	}
 
-	track_button.setEnabled(current.is_valid());
+	const auto* pattern = std::as_const(context.project).find_pattern(current);
+	remove_button.setEnabled(shown_rack.patterns.size() > 1);
+	track_button.setEnabled(pattern != nullptr);
+	length_box.setEnabled(pattern != nullptr);
+	swing.setEnabled(pattern != nullptr);
+	show_length(pattern);
+	show_loop();
+
+	if (pattern != nullptr && !swing.isMouseButtonDown())
+		swing.setValue((pattern->swing - Pattern::NO_SWING) / SWING_RANGE * PERCENT, juce::dontSendNotification);
+
 	resized();
+}
+
+void PatternBar::show_length(const Pattern* pattern)
+{
+	if (pattern == nullptr)
+		return;
+
+	const auto bar = ticks_per_bar(context.project.tempo.signature);
+	const auto is_offered = std::ranges::any_of(LENGTHS, [&](int bars) { return bars * bar == pattern->length; });
+
+	if (is_offered)
+		length_box.setSelectedId((int) (pattern->length / bar), juce::dontSendNotification);
+	else
+		length_box.setText(juce::String(pattern->length / STEP_TICKS) + " steps", juce::dontSendNotification);
+}
+
+void PatternBar::show_loop()
+{
+	const auto range = context.patterns.loop_range(shown, playhead_tick());
+	const auto& loop = context.project.loop;
+	loop_button.setEnabled(range.has_value() && !context.recorder.is_recording());
+	loop_button.setToggleState(range && loop.enabled && loop.start == range->start && loop.end == range->end, juce::dontSendNotification);
+}
+
+void PatternBar::choose(PatternId id)
+{
+	context.selection.clear_steps();
+
+	if (on_show)
+		on_show(id);
+}
+
+void PatternBar::remove_shown()
+{
+	const auto removed = std::ranges::find(order, shown);
+
+	if (removed == order.end() || order.size() < 2)
+		return;
+
+	const auto next = removed == order.begin() ? order[1] : *(removed - 1);
+	context.patterns.remove_pattern(shown);
+	choose(next);
+}
+
+std::int64_t PatternBar::playhead_tick() const
+{
+	return samples_to_ticks(context.engine.transport.position(), context.project.tempo, context.engine.sample_rate.load());
+}
+
+void PatternBar::add_to_track()
+{
+	if (!context.recorder.is_recording())
+		context.patterns.add_to_track(shown, playhead_tick());
+}
+
+void PatternBar::toggle_loop()
+{
+	const auto tick = playhead_tick();
+	const auto range = context.patterns.loop_range(shown, tick);
+
+	if (!range || context.recorder.is_recording())
+		return;
+
+	if (loop_button.getToggleState()) {
+		context.toggle_loop();
+		return;
+	}
+
+	context.set_loop(*range);
+
+	if (tick < range->start || tick >= range->end)
+		context.locate_to_tick(range->start);
 }
 
 void PatternBar::resized()
 {
 	auto area = getLocalBounds();
 	track_button.setBounds(area.removeFromRight(TRACK_BUTTON_WIDTH));
+	area.removeFromRight(GAP);
+	loop_button.setBounds(area.removeFromRight(LOOP_WIDTH));
+	area.removeFromRight(GROUP_GAP);
+	swing.setBounds(area.removeFromRight(SWING_WIDTH));
+	area.removeFromRight(GAP);
+	length_box.setBounds(area.removeFromRight(LENGTH_WIDTH));
+	area.removeFromRight(GROUP_GAP);
 
 	for (const auto id : order) {
 		buttons[id]->setBounds(area.removeFromLeft(BUTTON_WIDTH));
@@ -67,4 +201,6 @@ void PatternBar::resized()
 	}
 
 	add_button.setBounds(area.removeFromLeft(BUTTON_WIDTH));
+	area.removeFromLeft(GAP);
+	remove_button.setBounds(area.removeFromLeft(BUTTON_WIDTH));
 }

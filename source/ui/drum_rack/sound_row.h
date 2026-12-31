@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/app_context.h"
+#include "ui/drum_rack/step_row.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -12,7 +13,8 @@ public:
 
 	SoundRow(AppContext& context, TrackId id);
 
-	void show(const Track& sound, bool selected);
+	void show(const Track& sound, const Pattern* pattern, bool selected);
+	void show_playing(std::optional<std::int64_t> step) { steps.show_playing(step); }
 	void show_drop_target(bool is_target);
 
 	void paint(juce::Graphics& graphics) override;
@@ -25,10 +27,10 @@ private:
 	AppContext& context;
 	TrackId id;
 	juce::Colour colour;
-	juce::String file_name;
 	bool selected = false;
 	bool drop_target = false;
 	juce::Label name;
 	juce::TextButton mute_button{"M"};
 	juce::TextButton solo_button{"S"};
+	StepRow steps;
 };

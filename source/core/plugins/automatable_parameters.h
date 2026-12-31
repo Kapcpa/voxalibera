@@ -15,6 +15,7 @@ struct ParameterGroup
 	std::vector<AutomatableParameter> parameters;
 };
 
+juce::String describe_pan(float pan);
 std::vector<AutomatableParameter> track_parameters(const Project& project, const Track& track);
 std::vector<ParameterGroup> effect_parameters(const PluginPool& plugins, const Track& track);
 juce::String parameter_name(const Project& project, const PluginPool& plugins, const ParameterAddress& address);

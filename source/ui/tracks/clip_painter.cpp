@@ -25,6 +25,12 @@ namespace
 	constexpr float FADE_HANDLE_SIZE = 6.0f;
 	constexpr float MIN_FADE_WIDTH = 0.5f;
 	constexpr float SHOWN_GAIN_DB = 0.05f;
+	constexpr float NOTES_MARGIN = 3.0f;
+	constexpr int MIN_NOTE_ROWS = 5;
+	constexpr float MIN_NOTE_WIDTH = 2.0f;
+	constexpr float NOTE_GAP = 1.0f;
+	constexpr float NOTE_BRIGHTNESS = 0.5f;
+	constexpr float QUIETEST_NOTE_ALPHA = 0.4f;
 
 	float displayed_level(float level)
 	{
@@ -131,6 +137,25 @@ namespace
 			}
 		}
 	}
+
+	void paint_notes(juce::Graphics& graphics, juce::Rectangle<float> area, const ClipAppearance& clip)
+	{
+		if (clip.length <= 0 || clip.notes->rows == 0)
+			return;
+
+		const auto rows = area.reduced(0.0f, NOTES_MARGIN);
+		const auto row_height = rows.getHeight() / (float) std::max(MIN_NOTE_ROWS, clip.notes->rows);
+		const auto top = rows.getCentreY() - row_height * (float) clip.notes->rows / 2.0f;
+		const auto pixels_per_tick = area.getWidth() / (float) clip.length;
+
+		for (const auto& note : clip.notes->notes) {
+			const auto left = area.getX() + (float) note.start * pixels_per_tick;
+			const auto width = std::max(MIN_NOTE_WIDTH, (float) note.length * pixels_per_tick - NOTE_GAP);
+			const auto bar = juce::Rectangle<float>(left, top + (float) note.row * row_height, width, row_height - NOTE_GAP);
+			graphics.setColour(clip.colour.brighter(NOTE_BRIGHTNESS).withAlpha(QUIETEST_NOTE_ALPHA + (1.0f - QUIETEST_NOTE_ALPHA) * note.velocity));
+			graphics.fillRect(bar.getIntersection(area));
+		}
+	}
 }
 
 FadeHandles fade_handles(juce::Rectangle<float> bounds, std::int64_t length, std::int64_t fade_in, std::int64_t fade_out)
@@ -155,9 +180,13 @@ void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const C
 
 	auto waveform = clip;
 	waveform.colour = colour;
-	paint_waveform(graphics, content, waveform);
 
-	if (clip.has_fades && !clip.recording && clip.length > 0) {
+	if (clip.notes)
+		paint_notes(graphics, content, waveform);
+	else
+		paint_waveform(graphics, content, waveform);
+
+	if (!clip.notes && !clip.recording && clip.length > 0) {
 		const auto handles = fade_handles(bounds, clip.length, clip.fade_in, clip.fade_out);
 		paint_fade(graphics, content, bounds.getX(), handles.fade_in_x);
 		paint_fade(graphics, content, bounds.getRight(), handles.fade_out_x);

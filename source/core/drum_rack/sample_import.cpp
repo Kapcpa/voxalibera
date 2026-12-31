@@ -8,9 +8,8 @@ namespace
 {
 	constexpr int MAX_CHANNELS = 2;
 
-	juce::String copy_sample(AppContext& context, const juce::File& file)
+	juce::String copy_sample(Project& project, const juce::File& file)
 	{
-		auto& project = context.project;
 		const auto reader = open_audio(file);
 
 		if (reader == nullptr || (int) reader->numChannels > MAX_CHANNELS || reader->lengthInSamples <= 0)
@@ -23,10 +22,8 @@ namespace
 
 		const auto copy = project.folder.getChildFile(relative);
 
-		if (AudioFile::open(copy) != nullptr) {
-			context.peak_builder.request(project.folder, relative);
+		if (AudioFile::open(copy) != nullptr)
 			return relative;
-		}
 
 		copy.deleteFile();
 		return {};
@@ -41,7 +38,7 @@ juce::StringArray import_samples(AppContext& context, TrackId rack, const juce::
 
 	for (const auto& path : paths) {
 		const juce::File file(path);
-		const auto sample = copy_sample(context, file);
+		const auto sample = copy_sample(context.project, file);
 		const auto sound = sample.isEmpty() ? TrackId{} : context.drums.add_sound(edit, rack, file.getFileNameWithoutExtension(), sample);
 
 		if (sound.is_valid())
@@ -60,7 +57,7 @@ juce::StringArray import_samples(AppContext& context, TrackId rack, const juce::
 
 bool replace_sample(AppContext& context, TrackId sound, const juce::File& file)
 {
-	const auto sample = copy_sample(context, file);
+	const auto sample = copy_sample(context.project, file);
 
 	if (sample.isEmpty())
 		return false;
