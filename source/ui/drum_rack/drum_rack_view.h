@@ -50,6 +50,7 @@ private:
 	juce::Label title;
 	PatternBar pattern_bar;
 	juce::TextButton add_button{"+ Add sounds"};
+	juce::TextButton pan_button{"Pan Kit"};
 	juce::Viewport viewport;
 	juce::Component list;
 	std::map<TrackId, std::unique_ptr<SoundRow>> rows;

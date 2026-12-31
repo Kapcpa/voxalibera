@@ -15,15 +15,23 @@ namespace
 	constexpr int HEADER_HEIGHT = 34;
 	constexpr int HEADER_PADDING = 5;
 	constexpr int ADD_BUTTON_MARGIN = 4;
+	constexpr int PAN_BUTTON_WIDTH = 90;
 }
 
 DrumRackView::DrumRackView(AppContext& context) : context(context), pattern_bar(context), controls(context), step_controls(context)
 {
 	title.setFont(juce::FontOptions(TITLE_FONT_SIZE, juce::Font::bold));
 	title.setInterceptsMouseClicks(false, false);
-	add_button.setWantsKeyboardFocus(false);
-	add_button.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
-	add_button.setColour(juce::TextButton::textColourOffId, theme::DIM_TEXT.brighter(0.5f));
+
+	for (auto* button : {&add_button, &pan_button}) {
+		button->setWantsKeyboardFocus(false);
+		button->setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+		button->setColour(juce::TextButton::textColourOffId, theme::DIM_TEXT.brighter(0.5f));
+		list.addAndMakeVisible(*button);
+	}
+
+	pan_button.setTooltip("Starting pan positions for the whole kit");
+	pan_button.onClick = [this] { this->context.drums.pan_kit(shown_rack); };
 	add_button.onClick = [this] { choose_files(); };
 	pattern_bar.on_show = [this](PatternId id) {
 		shown_pattern = id;
@@ -35,7 +43,6 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), pattern_bar(
 
 	addAndMakeVisible(title);
 	addChildComponent(pattern_bar);
-	list.addAndMakeVisible(add_button);
 	addAndMakeVisible(viewport);
 	addChildComponent(controls);
 	addChildComponent(step_controls);
@@ -188,6 +195,8 @@ void DrumRackView::layout_rows()
 	const auto rows_height = (int) rack->sounds.size() * SoundRow::HEIGHT;
 	list.setSize(viewport.getMaximumVisibleWidth(), rows_height + SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN);
 	add_button.setBounds(juce::Rectangle<int>(0, rows_height, SoundRow::NAME_WIDTH, SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN).reduced(ADD_BUTTON_MARGIN));
+	pan_button.setBounds(add_button.getBounds().withX(add_button.getRight() + 2 * ADD_BUTTON_MARGIN).withWidth(PAN_BUTTON_WIDTH));
+	pan_button.setVisible(!rack->sounds.empty());
 
 	for (size_t position = 0; position < rack->sounds.size(); ++position)
 		if (const auto row = rows.find(rack->sounds[position].id); row != rows.end())

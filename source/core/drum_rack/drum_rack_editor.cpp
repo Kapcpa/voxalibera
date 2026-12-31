@@ -1,11 +1,34 @@
 #include "core/drum_rack/drum_rack_editor.h"
 
+#include "core/media/sample_pool.h"
+
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
 	constexpr auto DEFAULT_NAME = "Drums";
 	constexpr auto FIRST_PATTERN_NAME = "A";
+
+	constexpr float SEMITONES_PER_OCTAVE = 12.0f;
+
+	KitSound kit_sound_of(const Track& sound, const juce::File& file)
+	{
+		KitSound kit_sound;
+		kit_sound.piece = kit_piece_of(sound.name);
+
+		if (kit_sound.piece == KitPiece::unknown)
+			kit_sound.piece = kit_piece_of(file.getFileNameWithoutExtension());
+
+		if (const auto sample = SamplePool().get(file)) {
+			const auto tuning = std::exp2(sound.sample.tune / SEMITONES_PER_OCTAVE);
+			kit_sound.character = character_of(*sample);
+			kit_sound.character.brightness *= tuning;
+			kit_sound.character.pitch *= tuning;
+		}
+
+		return kit_sound;
+	}
 
 	int free_pitch(const Track& rack)
 	{
@@ -101,4 +124,26 @@ void DrumRackEditor::set_decay(TrackId sound, float decay)
 void DrumRackEditor::set_choke_group(TrackId sound, int group)
 {
 	change_sample(sound, "Choke Group", {}, [&](DrumSample& sample) { sample.choke_group = std::clamp(group, DrumSample::NO_CHOKE, CHOKE_GROUPS); });
+}
+
+void DrumRackEditor::pan_kit(TrackId id)
+{
+	const auto* rack = std::as_const(project).find_track(id);
+
+	if (rack == nullptr || rack->sounds.empty())
+		return;
+
+	std::vector<TrackId> ids;
+	std::vector<KitSound> sounds;
+
+	for (const auto& sound : rack->sounds) {
+		ids.push_back(sound.id);
+		sounds.push_back(kit_sound_of(sound, project.folder.getChildFile(sound.sample.file)));
+	}
+
+	const auto pans = kit_pans(sounds);
+	auto edit = edits.begin("Pan Kit");
+
+	for (size_t index = 0; index < ids.size(); ++index)
+		edit.set(ids[index], &Track::pan, pans[index]);
 }
