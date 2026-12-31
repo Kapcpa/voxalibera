@@ -42,6 +42,7 @@ private:
 	void add_files(const juce::StringArray& paths);
 	void replace(TrackId sound, const juce::File& file);
 	void choose_files();
+	void show_pan_menu();
 
 	AppContext& context;
 	TrackId shown_rack;
@@ -50,6 +51,7 @@ private:
 	juce::Label title;
 	PatternBar pattern_bar;
 	juce::TextButton add_button{"+ Add sounds"};
+	juce::TextButton pan_button{"Pan Kit"};
 	juce::Viewport viewport;
 	juce::Component list;
 	std::map<TrackId, std::unique_ptr<SoundRow>> rows;

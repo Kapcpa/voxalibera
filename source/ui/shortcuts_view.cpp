@@ -74,6 +74,7 @@ namespace
 			 {"Shift+Click a step", "Select it, the knobs change only selected steps"},
 			 {"Delete", "Remove the selected steps"},
 			 {"Add to Track", "Put the pattern on the track at the playhead"},
+			 {"Pan Kit", "Starting pan positions for all sounds"},
 			 {"Drop audio files", "Add them as sounds"},
 			 {"Drop a file on a sound's name", "Replace its sample"},
 			 {"Click a sound", "Select and play it"},
