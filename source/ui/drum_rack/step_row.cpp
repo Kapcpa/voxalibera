@@ -90,6 +90,13 @@ std::int64_t StepRow::shown_length(const Note& note) const
 	return note.repeats == 1 && cell.start == note.position ? cell.length : std::min(note.length, cell.length);
 }
 
+StepCell StepRow::shown_span(const Note& note) const
+{
+	const auto cell_length = shown_length(note);
+	const auto shift = std::llround(offset_share(note) * (float) cell_length);
+	return {note.position + std::max(0LL, shift), cell_length - std::abs(shift)};
+}
+
 juce::Rectangle<float> StepRow::area_of(std::int64_t start, std::int64_t ticks) const
 {
 	const auto pixels_per_tick = (float) getWidth() / (float) std::max<std::int64_t>(1, length);
@@ -114,7 +121,7 @@ const Note* StepRow::note_at(float x) const
 	const Note* found = nullptr;
 
 	for (const auto& note : shown->notes)
-		if (note.pitch == pitch && note.position + note.offset <= tick && tick < note.position + note.offset + shown_length(note))
+		if (note.pitch == pitch && note.position <= tick && tick < note.position + shown_length(note))
 			found = &note;
 
 	return found != nullptr ? found : find_note(context.project, step_at(cell_of(tick).start));
@@ -150,13 +157,13 @@ void StepRow::paint_note(juce::Graphics& graphics, const Note& note) const
 {
 	const auto is_playing = playing && note.position >= playing->start && note.position < playing->end();
 	const auto shown = colour.brighter(is_playing ? PLAYING_BRIGHTNESS : 0.0f);
-	const auto drawn_start = note.position + note.offset;
-	const auto area = area_of(drawn_start, shown_length(note));
+	const auto span = shown_span(note);
+	const auto area = area_of(span.start, span.length);
 
 	for (int repeat = 0; repeat < note.repeats; ++repeat) {
-		const auto start = shown_length(note) * repeat / note.repeats;
-		const auto end = shown_length(note) * (repeat + 1) / note.repeats;
-		const auto part = area_of(drawn_start + start, end - start);
+		const auto start = span.length * repeat / note.repeats;
+		const auto end = span.length * (repeat + 1) / note.repeats;
+		const auto part = area_of(span.start + start, end - start);
 
 		if (part.isEmpty())
 			continue;
@@ -183,7 +190,8 @@ void StepRow::paint_value(juce::Graphics& graphics) const
 	if (note == nullptr)
 		return;
 
-	const auto step = area_of(note->position + note->offset, shown_length(*note));
+	const auto span = shown_span(*note);
+	const auto step = area_of(span.start, span.length);
 	const auto area = step.withSizeKeepingCentre(std::max(VALUE_WIDTH, step.getWidth()), step.getHeight()).constrainedWithin(getLocalBounds().toFloat());
 
 	if (step.getWidth() < VALUE_WIDTH) {
@@ -257,7 +265,8 @@ void StepRow::hold_values(const Note& note, float x)
 	auto value = value_of(note);
 
 	if (mode == StepMode::steps && note.repeats > 1) {
-		const auto repeat = (tick_at(x) - note.position - note.offset) * note.repeats / std::max<std::int64_t>(1, shown_length(note));
+		const auto span = shown_span(note);
+		const auto repeat = (tick_at(x) - span.start) * note.repeats / std::max<std::int64_t>(1, span.length);
 		gesture->repeat = (int) std::clamp<std::int64_t>(repeat, 0, note.repeats - 1);
 		value = note.velocity_of(*gesture->repeat);
 	}

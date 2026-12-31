@@ -56,6 +56,7 @@ private:
 	const Pattern* find_pattern() const;
 	const StepCell& cell_of(std::int64_t position) const;
 	std::int64_t shown_length(const Note& note) const;
+	StepCell shown_span(const Note& note) const;
 	juce::Rectangle<float> area_of(std::int64_t start, std::int64_t length) const;
 	std::int64_t tick_at(float x) const;
 	const Note* note_at(float x) const;
