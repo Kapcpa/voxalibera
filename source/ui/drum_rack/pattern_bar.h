@@ -16,13 +16,18 @@ public:
 	void show(const Track& rack, PatternId current);
 	void resized() override;
 
+	bool edits_repeats() const { return repeat_button.getToggleState(); }
+
 	std::function<void(PatternId)> on_show;
+	std::function<void()> on_mode_changed;
 
 private:
 	void set_up_buttons();
 	void set_up_length();
+	void set_up_grid();
 	void set_up_swing();
 	void show_length(const Pattern* pattern);
+	void show_grid(const Pattern* pattern);
 	void show_loop();
 	void choose(PatternId id);
 	void remove_shown();
@@ -37,7 +42,9 @@ private:
 	std::vector<PatternId> order;
 	juce::TextButton add_button{"+"};
 	juce::TextButton remove_button{juce::String::fromUTF8("\xe2\x88\x92")};
+	juce::TextButton repeat_button{"Repeat"};
 	juce::ComboBox length_box;
+	juce::ComboBox grid_box;
 	juce::Slider swing{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};
 	juce::TextButton loop_button{"Loop"};
 	juce::TextButton track_button{"Add to Track"};

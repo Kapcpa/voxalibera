@@ -13,8 +13,8 @@ public:
 
 	SoundRow(AppContext& context, TrackId id);
 
-	void show(const Track& sound, const Pattern* pattern, bool selected);
-	void show_playing(std::optional<std::int64_t> step) { steps.show_playing(step); }
+	void show(const Track& sound, const Pattern* pattern, bool edits_repeats, bool selected);
+	void show_playing(std::optional<std::int64_t> position) { steps.show_playing(position); }
 	void show_drop_target(bool is_target);
 
 	void paint(juce::Graphics& graphics) override;

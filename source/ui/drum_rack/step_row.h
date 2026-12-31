@@ -11,8 +11,8 @@ class StepRow : public juce::Component
 public:
 	explicit StepRow(AppContext& context);
 
-	void show(const Pattern* pattern, const Track& sound);
-	void show_playing(std::optional<std::int64_t> step);
+	void show(const Pattern* pattern, const Track& sound, bool edits_repeats);
+	void show_playing(std::optional<std::int64_t> position);
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -25,30 +25,41 @@ private:
 		undecided,
 		paint,
 		velocity,
+		repeat,
 	};
 
 	struct Gesture
 	{
 		GestureKind kind = GestureKind::undecided;
 		Step step;
-		bool was_on = false;
+		bool turns_on = false;
 		float velocity = 0.0f;
-		std::int64_t painted_to = 0;
+		int repeats = 1;
+		StepCell reached;
 	};
 
-	int step_count() const;
-	juce::Rectangle<float> step_area(std::int64_t position) const;
-	std::int64_t position_at(float x) const;
+	const Pattern* find_pattern() const;
+	const StepCell& cell_of(std::int64_t position) const;
+	std::int64_t shown_length(const Note& note) const;
+	juce::Rectangle<float> area_of(std::int64_t start, std::int64_t length) const;
+	std::int64_t tick_at(float x) const;
+	const Note* note_at(float x) const;
 	Step step_at(std::int64_t position) const { return {pattern, pitch, position}; }
-	void paint_step(juce::Graphics& graphics, std::int64_t position) const;
-	void paint_velocity(juce::Graphics& graphics) const;
-	void paint_steps_to(std::int64_t position);
+	void paint_cells(juce::Graphics& graphics) const;
+	void paint_note(juce::Graphics& graphics, const Note& note) const;
+	void paint_value(juce::Graphics& graphics) const;
+	void choose_kind(const juce::MouseEvent& event);
+	void paint_cells_to(const StepCell& cell);
+	void change_repeats_to(const StepCell& cell, int distance);
 
 	AppContext& context;
 	PatternId pattern;
 	std::int64_t length = 0;
+	float swing = Pattern::NO_SWING;
+	std::vector<StepCell> cells;
 	int pitch = 0;
+	bool edits_repeats = false;
 	juce::Colour colour;
-	std::optional<std::int64_t> playing;
+	std::optional<StepCell> playing;
 	std::optional<Gesture> gesture;
 };

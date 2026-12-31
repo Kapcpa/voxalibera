@@ -32,11 +32,11 @@ void SoundRow::style_toggle(juce::TextButton& button, juce::Colour on_colour)
 	button.setWantsKeyboardFocus(false);
 }
 
-void SoundRow::show(const Track& sound, const Pattern* pattern, bool is_selected)
+void SoundRow::show(const Track& sound, const Pattern* pattern, bool edits_repeats, bool is_selected)
 {
 	colour = juce::Colour(sound.colour);
 	selected = is_selected;
-	steps.show(pattern, sound);
+	steps.show(pattern, sound, edits_repeats);
 	mute_button.setToggleState(sound.mute, juce::dontSendNotification);
 	solo_button.setToggleState(sound.solo, juce::dontSendNotification);
 

@@ -23,7 +23,50 @@ namespace
 	}
 }
 
-std::optional<std::int64_t> playing_step(const Track& rack, PatternId id, std::int64_t tick)
+std::int64_t step_length(const StepGrid& step_grid, const TimeSignature& signature)
+{
+	Grid grid;
+	grid.adaptive = false;
+	grid.division = step_grid.division;
+	grid.triplets = step_grid.triplets;
+	return grid_step_ticks(grid, signature, 0.0);
+}
+
+std::vector<StepCell> step_cells(const Pattern& pattern, int pitch, const TimeSignature& signature)
+{
+	std::vector<StepCell> cells;
+	const auto bar = ticks_per_bar(signature);
+	const auto quarter = step_length({GridDivision::quarter, false}, signature);
+	const auto chosen = step_length({pattern.division, pattern.triplets}, signature);
+
+	const auto length_between = [&](std::int64_t start, std::int64_t end) {
+		const auto fits = [&](std::int64_t length) { return std::ranges::all_of(pattern.notes, [&](const Note& note) { return note.pitch != pitch || note.position < start || note.position >= end || (note.position - start) % length == 0; }); };
+
+		if (fits(chosen))
+			return chosen;
+
+		for (const auto& grid : STEP_GRIDS)
+			if (const auto length = step_length(grid, signature); fits(length))
+				return length;
+
+		return chosen;
+	};
+
+	for (std::int64_t start = 0; start < pattern.length;) {
+		const auto bar_end = (start / bar + 1) * bar;
+		const auto end = std::min({start + quarter, bar_end, pattern.length});
+		const auto length = length_between(start, end);
+
+		for (auto cell = start; cell < end; cell += length)
+			cells.push_back({cell, std::min(length, end - cell)});
+
+		start = end;
+	}
+
+	return cells;
+}
+
+std::optional<std::int64_t> playing_position(const Track& rack, PatternId id, std::int64_t tick)
 {
 	const auto pattern = std::ranges::find(rack.patterns, id, &Pattern::id);
 	const auto clip = std::ranges::find_if(rack.pattern_clips, [&](const PatternClip& candidate) { return candidate.pattern == id && tick >= candidate.start && tick < candidate.end(); });
@@ -31,14 +74,7 @@ std::optional<std::int64_t> playing_step(const Track& rack, PatternId id, std::i
 	if (pattern == rack.patterns.end() || clip == rack.pattern_clips.end() || pattern->length <= 0)
 		return std::nullopt;
 
-	const auto position = (tick - clip->start + clip->offset) % pattern->length;
-	const auto step = position / STEP_TICKS * STEP_TICKS;
-	const auto next = step + STEP_TICKS;
-
-	if (position < swung_position(step, pattern->swing))
-		return step - STEP_TICKS;
-
-	return next < pattern->length && position >= swung_position(next, pattern->swing) ? next : step;
+	return (tick - clip->start + clip->offset) % pattern->length;
 }
 
 StepEditor::StepEditor(Project& project, EditHistory& edits, Selection& selection) : project(project), edits(edits), selection(selection)
@@ -55,7 +91,7 @@ juce::String StepEditor::stroke_key(const juce::String& name) const
 	return name + ":" + juce::String(stroke);
 }
 
-void StepEditor::set_step(const Step& step, bool on)
+void StepEditor::set_step(const Step& step, bool on, std::int64_t length)
 {
 	const auto* pattern = project.find_pattern(step.pattern);
 
@@ -65,7 +101,7 @@ void StepEditor::set_step(const Step& step, bool on)
 	auto notes = pattern->notes;
 
 	if (on) {
-		notes.push_back({step.position, STEP_TICKS, step.pitch, NEW_VELOCITY});
+		notes.push_back({step.position, length, step.pitch, NEW_VELOCITY});
 		std::ranges::stable_sort(notes, {}, &Note::position);
 	} else {
 		std::erase_if(notes, [&](const Note& note) { return is_at(note, step); });
@@ -74,17 +110,58 @@ void StepEditor::set_step(const Step& step, bool on)
 	edits.begin(on ? "Add Steps" : "Remove Steps", stroke_key("steps")).set(step.pattern, &Pattern::notes, notes);
 }
 
-void StepEditor::set_velocity(const Step& step, float velocity)
+void StepEditor::remove_steps(PatternId id, int pitch, std::int64_t start, std::int64_t end)
 {
-	const auto* note = find_note(project, step);
-	velocity = std::clamp(velocity, MIN_VELOCITY, 1.0f);
+	const auto* pattern = project.find_pattern(id);
 
-	if (note == nullptr || juce::exactlyEqual(note->velocity, velocity))
+	if (pattern == nullptr)
 		return;
 
-	auto notes = project.find_pattern(step.pattern)->notes;
-	std::ranges::find_if(notes, [&](const Note& candidate) { return is_at(candidate, step); })->velocity = velocity;
-	edits.begin("Step Velocity", stroke_key("velocity")).set(step.pattern, &Pattern::notes, notes);
+	auto notes = pattern->notes;
+
+	if (std::erase_if(notes, [&](const Note& note) { return note.pitch == pitch && note.position >= start && note.position < end; }) > 0)
+		edits.begin("Remove Steps", stroke_key("steps")).set(id, &Pattern::notes, notes);
+}
+
+void StepEditor::change_note(const Step& step, const juce::String& action_name, const juce::String& merge_key, const std::function<void(Note&)>& change)
+{
+	const auto* pattern = project.find_pattern(step.pattern);
+
+	if (pattern == nullptr)
+		return;
+
+	auto notes = pattern->notes;
+	const auto note = std::ranges::find_if(notes, [&](const Note& candidate) { return is_at(candidate, step); });
+
+	if (note == notes.end())
+		return;
+
+	change(*note);
+
+	if (notes != pattern->notes)
+		edits.begin(action_name, stroke_key(merge_key)).set(step.pattern, &Pattern::notes, notes);
+}
+
+void StepEditor::set_velocity(const Step& step, float velocity)
+{
+	change_note(step, "Step Velocity", "velocity", [&](Note& note) { note.velocity = std::clamp(velocity, MIN_VELOCITY, 1.0f); });
+}
+
+void StepEditor::set_repeats(const Step& step, int repeats)
+{
+	change_note(step, "Step Repeat", "repeat", [&](Note& note) { note.repeats = std::clamp(repeats, 1, Note::MAX_REPEATS); });
+}
+
+void StepEditor::set_grid(PatternId id, const StepGrid& grid)
+{
+	auto* pattern = project.find_pattern(id);
+
+	if (pattern == nullptr || grid == StepGrid{pattern->division, pattern->triplets})
+		return;
+
+	pattern->division = grid.division;
+	pattern->triplets = grid.triplets;
+	edits.mark_changed_without_undo();
 }
 
 void StepEditor::set_selected(const juce::String& action_name, float Note::* field, float value)
