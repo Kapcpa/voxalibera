@@ -42,7 +42,6 @@ private:
 	void add_files(const juce::StringArray& paths);
 	void replace(TrackId sound, const juce::File& file);
 	void choose_files();
-	void show_pan_menu();
 
 	AppContext& context;
 	TrackId shown_rack;

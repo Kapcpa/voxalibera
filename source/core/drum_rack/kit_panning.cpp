@@ -7,12 +7,12 @@
 
 namespace
 {
-	constexpr float HAT_PAN = -0.3f;
-	constexpr float HIGHEST_TOM_PAN = -0.25f;
-	constexpr float LOWEST_TOM_PAN = 0.3f;
-	constexpr float CRASH_PAN = -0.4f;
-	constexpr float RIDE_PAN = 0.4f;
-	constexpr float WIDEST_UNKNOWN_PAN = 0.4f;
+	constexpr float HAT_PAN = -0.6f;
+	constexpr float HIGHEST_TOM_PAN = -0.5f;
+	constexpr float LOWEST_TOM_PAN = 0.6f;
+	constexpr float CRASH_PAN = -0.75f;
+	constexpr float RIDE_PAN = 0.7f;
+	constexpr float WIDEST_UNKNOWN_PAN = 0.7f;
 	constexpr double CENTERED_BELOW_HZ = 200.0;
 	constexpr double WIDEST_ABOVE_HZ = 8000.0;
 	constexpr int SPECTRUM_ORDER = 15;
@@ -121,12 +121,9 @@ double brightness_of(const SampleData& sample)
 	return total > 0.0 ? weighted / total : 0.0;
 }
 
-std::vector<float> kit_pans(const std::vector<KitSound>& sounds, KitView view)
+std::vector<float> kit_pans(const std::vector<KitSound>& sounds)
 {
 	std::vector<float> pans(sounds.size(), 0.0f);
-
-	if (view == KitView::center)
-		return pans;
 
 	for (const auto index : positions_of(sounds, KitPiece::hat))
 		pans[index] = HAT_PAN;
@@ -152,10 +149,6 @@ std::vector<float> kit_pans(const std::vector<KitSound>& sounds, KitView view)
 		pans[index] = side * unknown_width(sounds[index].brightness);
 		side = -side;
 	}
-
-	if (view == KitView::audience)
-		for (auto& pan : pans)
-			pan = -pan;
 
 	return pans;
 }

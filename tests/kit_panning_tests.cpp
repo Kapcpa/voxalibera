@@ -43,29 +43,25 @@ TEST_CASE("brightness follows the pitch of a sample")
 	CHECK(brightness_of(SampleData(juce::AudioBuffer<float>(1, 100), RATE)) < 50000.0);
 }
 
-TEST_CASE("a kit is spread like it stands and the audience sees it mirrored")
+TEST_CASE("a kit is spread like it stands around the drummer")
 {
 	const std::vector<KitSound> kit{{KitPiece::middle, 80.0}, {KitPiece::hat, 9000.0}, {KitPiece::tom, 90.0}, {KitPiece::tom, 200.0}, {KitPiece::tom, 140.0}, {KitPiece::crash, 6000.0}, {KitPiece::ride, 5000.0}};
-	const auto drummer = kit_pans(kit, KitView::drummer);
-	const auto audience = kit_pans(kit, KitView::audience);
+	const auto pans = kit_pans(kit);
 
-	CHECK(drummer[0] == Catch::Approx(0.0f));
-	CHECK(drummer[1] < 0.0f);
-	CHECK(drummer[3] < drummer[4]);
-	CHECK(drummer[4] < drummer[2]);
-	CHECK(drummer[5] < 0.0f);
-	CHECK(drummer[6] > 0.0f);
-
-	for (size_t index = 0; index < kit.size(); ++index)
-		CHECK(audience[index] == Catch::Approx(-drummer[index]));
+	CHECK(pans[0] == Catch::Approx(0.0f));
+	CHECK(pans[1] < 0.0f);
+	CHECK(pans[3] < pans[4]);
+	CHECK(pans[4] < pans[2]);
+	CHECK(pans[5] < 0.0f);
+	CHECK(pans[6] > 0.0f);
 }
 
 TEST_CASE("unknown sounds stay in the center when low and spread to both sides when high")
 {
-	const auto pans = kit_pans({{KitPiece::unknown, 60.0}, {KitPiece::unknown, 9000.0}, {KitPiece::unknown, 7000.0}, {KitPiece::unknown, 0.0}}, KitView::drummer);
+	const auto pans = kit_pans({{KitPiece::unknown, 60.0}, {KitPiece::unknown, 9000.0}, {KitPiece::unknown, 7000.0}, {KitPiece::unknown, 0.0}});
 	CHECK(pans[0] == Catch::Approx(0.0f));
-	CHECK(pans[1] == Catch::Approx(0.4f));
-	CHECK(pans[2] < -0.3f);
+	CHECK(pans[1] == Catch::Approx(0.7f));
+	CHECK(pans[2] < -0.5f);
 	CHECK(pans[3] == Catch::Approx(0.0f));
 }
 
@@ -84,10 +80,10 @@ TEST_CASE("panning a kit is one undo step")
 	edit.commit();
 	tracks.set_pan(kick, 0.7f);
 
-	drums.pan_kit(rack, KitView::drummer);
+	drums.pan_kit(rack);
 	CHECK(project.find_track(kick)->pan == Catch::Approx(0.0f));
-	CHECK(project.find_track(hat)->pan == Catch::Approx(-0.3f));
-	CHECK(project.find_track(renamed)->pan == Catch::Approx(-0.3f));
+	CHECK(project.find_track(hat)->pan == Catch::Approx(-0.6f));
+	CHECK(project.find_track(renamed)->pan == Catch::Approx(-0.6f));
 
 	edits.undo();
 	CHECK(project.find_track(kick)->pan == Catch::Approx(0.7f));

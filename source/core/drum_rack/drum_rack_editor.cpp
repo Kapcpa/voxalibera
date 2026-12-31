@@ -122,7 +122,7 @@ void DrumRackEditor::set_choke_group(TrackId sound, int group)
 	change_sample(sound, "Choke Group", {}, [&](DrumSample& sample) { sample.choke_group = std::clamp(group, DrumSample::NO_CHOKE, CHOKE_GROUPS); });
 }
 
-void DrumRackEditor::pan_kit(TrackId id, KitView view)
+void DrumRackEditor::pan_kit(TrackId id)
 {
 	const auto* rack = std::as_const(project).find_track(id);
 
@@ -137,7 +137,7 @@ void DrumRackEditor::pan_kit(TrackId id, KitView view)
 		sounds.push_back(kit_sound_of(sound, project.folder.getChildFile(sound.sample.file)));
 	}
 
-	const auto pans = kit_pans(sounds, view);
+	const auto pans = kit_pans(sounds);
 	auto edit = edits.begin("Pan Kit");
 
 	for (size_t index = 0; index < ids.size(); ++index)

@@ -18,7 +18,7 @@ public:
 	void set_tune(TrackId sound, float tune);
 	void set_decay(TrackId sound, float decay);
 	void set_choke_group(TrackId sound, int group);
-	void pan_kit(TrackId rack, KitView view);
+	void pan_kit(TrackId rack);
 
 private:
 	void change_sample(TrackId sound, const juce::String& action_name, const juce::String& merge_key, const std::function<void(DrumSample&)>& change);

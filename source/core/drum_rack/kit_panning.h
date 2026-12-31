@@ -6,13 +6,6 @@
 
 #include <vector>
 
-enum class KitView
-{
-	drummer,
-	audience,
-	center,
-};
-
 enum class KitPiece
 {
 	unknown,
@@ -31,4 +24,4 @@ struct KitSound
 
 KitPiece kit_piece_of(const juce::String& name);
 double brightness_of(const SampleData& sample);
-std::vector<float> kit_pans(const std::vector<KitSound>& sounds, KitView view);
+std::vector<float> kit_pans(const std::vector<KitSound>& sounds);

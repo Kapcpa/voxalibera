@@ -31,7 +31,7 @@ DrumRackView::DrumRackView(AppContext& context) : context(context), pattern_bar(
 	}
 
 	pan_button.setTooltip("Starting pan positions for the whole kit");
-	pan_button.onClick = [this] { show_pan_menu(); };
+	pan_button.onClick = [this] { this->context.drums.pan_kit(shown_rack); };
 	add_button.onClick = [this] { choose_files(); };
 	pattern_bar.on_show = [this](PatternId id) {
 		shown_pattern = id;
@@ -231,16 +231,6 @@ void DrumRackView::choose_files()
 		if (!paths.isEmpty())
 			add_files(paths);
 	});
-}
-
-void DrumRackView::show_pan_menu()
-{
-	juce::PopupMenu menu;
-	const auto add = [&](const juce::String& name, KitView view) { menu.addItem(name, [this, view, rack = shown_rack] { context.drums.pan_kit(rack, view); }); };
-	add("Drummer's view (hi-hat left)", KitView::drummer);
-	add("Audience's view (hi-hat right)", KitView::audience);
-	add("All in the center", KitView::center);
-	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(pan_button));
 }
 
 bool DrumRackView::isInterestedInFileDrag(const juce::StringArray& files)
