@@ -31,6 +31,8 @@ private:
 	ImportPlace import_place_at(int x, int y) const;
 	void paint_clips(juce::Graphics& graphics);
 	void paint_pattern_clips(juce::Graphics& graphics);
+	void paint_midi_clips(juce::Graphics& graphics);
+	std::int64_t moved_ticks() const;
 	void paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area);
 	void paint_comp_gesture(juce::Graphics& graphics);
 	void paint_live_takes(juce::Graphics& graphics);

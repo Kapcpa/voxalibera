@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core/drum_rack/clip_notes.h"
 #include "core/media/peaks.h"
+#include "core/project/clip_notes.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

@@ -28,6 +28,7 @@ namespace
 	constexpr float NOTES_MARGIN = 3.0f;
 	constexpr int MIN_NOTE_ROWS = 5;
 	constexpr float MIN_NOTE_WIDTH = 2.0f;
+	constexpr float MIN_NOTE_HEIGHT = 1.0f;
 	constexpr float NOTE_GAP = 1.0f;
 	constexpr float NOTE_BRIGHTNESS = 0.5f;
 	constexpr float QUIETEST_NOTE_ALPHA = 0.4f;
@@ -151,7 +152,7 @@ namespace
 		for (const auto& note : clip.notes->notes) {
 			const auto left = area.getX() + (float) note.start * pixels_per_tick;
 			const auto width = std::max(MIN_NOTE_WIDTH, (float) note.length * pixels_per_tick - NOTE_GAP);
-			const auto bar = juce::Rectangle<float>(left, top + (float) note.row * row_height, width, row_height - NOTE_GAP);
+			const auto bar = juce::Rectangle<float>(left, top + (float) note.row * row_height, width, std::max(MIN_NOTE_HEIGHT, row_height - NOTE_GAP));
 			graphics.setColour(clip.colour.brighter(NOTE_BRIGHTNESS).withAlpha(QUIETEST_NOTE_ALPHA + (1.0f - QUIETEST_NOTE_ALPHA) * note.velocity));
 			graphics.fillRect(bar.getIntersection(area));
 		}

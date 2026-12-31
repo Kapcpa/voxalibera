@@ -11,7 +11,7 @@ namespace
 	constexpr float MONO_SUM_GAIN = 0.5f;
 
 	constexpr int GAIN_STEP_SAMPLES = 64;
-	constexpr size_t MIDI_BYTES_RESERVED = 32768;
+	constexpr size_t MIDI_BYTES_RESERVED = 65536;
 
 	std::int64_t position_ahead(const Transport::Block& block, int latency)
 	{
@@ -78,6 +78,7 @@ void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* c
 		render_chunk(snapshot, inputs, buffer_offset + offset, chunk, chunk_block);
 		write_outputs(outputs, output_count, buffer_offset + offset, chunk);
 		releases_keys = false;
+		block.starts = false;
 	}
 }
 
@@ -154,20 +155,26 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 	if (track.channels == 1)
 		track_buffer.copyFrom(RIGHT, 0, track_buffer, LEFT, 0, sample_count);
 
-	collect_notes(track, inputs, offset, sample_count);
+	collect_notes(track, inputs, offset, sample_count, block, source_position, before_loop_end);
 	process_and_route(track, sample_count, block, snapshot, &notes);
 }
 
-void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count)
+void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, std::int64_t source_position, int before_loop_end)
 {
-	auto& live = *track.live_keys;
+	auto& keys = *track.keys;
 	notes.clear();
 
-	if (releases_keys || live.source != track.midi_source || live.chain != track.plugins.get())
-		live.held.release_into(notes, 0);
+	if (!block.playing || releases_keys || keys.chain != track.plugins.get())
+		keys.played.release_into(notes, 0);
 
-	live.source = track.midi_source;
-	live.chain = track.plugins.get();
+	if (releases_keys || keys.source != track.midi_source || keys.chain != track.plugins.get())
+		keys.held.release_into(notes, 0);
+
+	keys.source = track.midi_source;
+	keys.chain = track.plugins.get();
+
+	if (block.playing)
+		play_notes(track, sample_count, block, source_position, before_loop_end);
 
 	for (const auto& event : inputs.midi) {
 		const auto sample = event.sample - offset;
@@ -176,13 +183,22 @@ void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int o
 			continue;
 
 		if (event.releases_keys()) {
-			live.held.release_into(notes, sample);
+			keys.held.release_into(notes, sample);
 			continue;
 		}
 
 		notes.addEvent(event.bytes.data(), (int) event.size, sample);
-		live.held.follow(event.message());
+		keys.held.follow(event.message());
 	}
+}
+
+void MixRenderer::play_notes(const TrackPlayback& track, int sample_count, Transport::Block block, std::int64_t source_position, int before_loop_end)
+{
+	auto& played = track.keys->played;
+	played.play(track.notes, source_position, before_loop_end, notes, 0, block.starts ? block.start : source_position);
+
+	if (before_loop_end < sample_count)
+		played.play(track.notes, block.loop.start, sample_count - before_loop_end, notes, before_loop_end, block.loop.start);
 }
 
 void MixRenderer::add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)

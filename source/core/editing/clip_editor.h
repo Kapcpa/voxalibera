@@ -4,8 +4,8 @@
 #include "core/selection.h"
 
 struct Clipboard;
+struct CopiedClips;
 struct CopiedClip;
-struct CopiedPatternClip;
 
 struct ClipMove
 {
@@ -32,13 +32,15 @@ public:
 	void set_fade_out(ClipId id, std::int64_t fade_out);
 	void set_trim_left(ClipId id, std::int64_t trim_left);
 	void set_trim_right(ClipId id, std::int64_t trim_right);
+	void set_midi_start(ClipId id, std::int64_t tick);
+	void set_midi_end(ClipId id, std::int64_t tick);
 	void paste_clips(const Clipboard& clipboard, std::int64_t position, double device_rate);
 	void duplicate_selected(double device_rate);
 
 private:
 	bool can_land(int track_offset) const;
-	std::vector<ClipId> add_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset);
-	std::vector<ClipId> add_pattern_copies(Edit& edit, const std::vector<CopiedPatternClip>& copies, std::int64_t tick_offset);
+	std::vector<ClipId> add_copies(Edit& edit, const CopiedClips& copies, std::int64_t offset, std::int64_t tick_offset);
+	std::vector<ClipId> add_audio_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset);
 	void select_only(std::vector<ClipId> ids);
 	void forget_inactive();
 

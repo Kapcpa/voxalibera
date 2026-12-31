@@ -35,7 +35,8 @@ public:
 
 private:
 	static void cut_drums(const EngineSnapshot& snapshot);
-	void collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count);
+	void collect_notes(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, std::int64_t source_position, int before_loop_end);
+	void play_notes(const TrackPlayback& track, int sample_count, Transport::Block block, std::int64_t source_position, int before_loop_end);
 	void strike_auditions(const EngineSnapshot& snapshot);
 	void render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block);
 	void render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);

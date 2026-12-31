@@ -2,6 +2,7 @@
 
 #include "core/saving/automation_json.h"
 #include "core/saving/drum_rack_json.h"
+#include "core/saving/midi_clip_json.h"
 #include "core/saving/project_json.h"
 
 #include <algorithm>
@@ -219,6 +220,7 @@ namespace
 		auto track = read_bus(json);
 		track.kind = TrackKind::instrument;
 		track.midi_input = read_midi_input(read(json, "midi-input", ALL_MIDI_INPUTS));
+		track.midi_clips = read_list(json, "midi-clips", read_midi_clip);
 
 		if (const auto instrument = read(json, "instrument", juce::var()); instrument.isObject())
 			track.instrument = read_plugin(instrument);
@@ -266,8 +268,10 @@ juce::var write_track(const Track& track)
 	object->setProperty("clips", clips);
 	object->setProperty("plugins", plugins);
 
-	if (track.kind == TrackKind::instrument)
+	if (track.kind == TrackKind::instrument) {
 		object->setProperty("midi-input", write_midi_input(track.midi_input));
+		object->setProperty("midi-clips", write_list(track.midi_clips, write_midi_clip));
+	}
 
 	if (track.instrument)
 		object->setProperty("instrument", write_plugin(*track.instrument));

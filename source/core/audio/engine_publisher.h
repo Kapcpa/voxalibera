@@ -24,7 +24,7 @@ struct MixState
 	std::map<RouteKey, std::shared_ptr<DelayLine>> delays;
 	std::map<RouteKey, std::shared_ptr<RampedGain>> route_ramps;
 	std::map<TrackId, std::shared_ptr<StereoRampedGain>> track_ramps;
-	std::map<TrackId, std::shared_ptr<LiveKeys>> live_keys;
+	std::map<TrackId, std::shared_ptr<TrackKeys>> keys;
 	std::map<TrackId, std::shared_ptr<DrumVoices>> drum_voices;
 	std::shared_ptr<RampedGain> master_ramp = std::make_shared<RampedGain>();
 };

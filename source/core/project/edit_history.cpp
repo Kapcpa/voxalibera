@@ -27,12 +27,24 @@ namespace
 			std::rotate(to, from, from + 1);
 	}
 
-	void transfer_clip(Project& project, ClipId id, TrackId target)
+	template <typename AnyClip>
+	void transfer_clip(std::vector<AnyClip>& source, std::vector<AnyClip>& target, ClipId id)
 	{
-		auto& source_clips = project.find_track_of(id)->clips;
-		const auto clip = std::find_if(source_clips.begin(), source_clips.end(), [id](const Clip& existing) { return existing.id == id; });
-		project.find_track(target)->clips.push_back(*clip);
-		source_clips.erase(clip);
+		const auto clip = std::ranges::find(source, id, &AnyClip::id);
+
+		if (clip == source.end())
+			return;
+
+		target.push_back(std::move(*clip));
+		source.erase(clip);
+	}
+
+	void transfer_clip(Project& project, ClipId id, TrackId target_id)
+	{
+		auto& source = *project.find_track_of(id);
+		auto& target = *project.find_track(target_id);
+		transfer_clip(source.clips, target.clips, id);
+		transfer_clip(source.midi_clips, target.midi_clips, id);
 	}
 
 	void insert_plugin(Track& track, const Plugin& plugin, size_t position)
@@ -171,6 +183,22 @@ ClipId Edit::add_clip(TrackId track_id, Clip clip)
 	return id;
 }
 
+ClipId Edit::add_midi_clip(TrackId track_id, MidiClip clip)
+{
+	if (!current_project().is_instrument_track(track_id))
+		return {};
+
+	clip.id = current_project().allocate_clip_id();
+	const auto id = clip.id;
+
+	record({
+		[track_id, clip](Project& target) { target.find_track(track_id)->midi_clips.push_back(clip); },
+		[track_id, id](Project& target) { std::erase_if(target.find_track(track_id)->midi_clips, [id](const MidiClip& existing) { return existing.id == id; }); },
+	});
+
+	return id;
+}
+
 void Edit::remove_clip(ClipId id)
 {
 	auto* track = current_project().find_track_of(id);
@@ -178,12 +206,18 @@ void Edit::remove_clip(ClipId id)
 	if (track == nullptr)
 		return;
 
-	const auto track_id = track->id;
-	const auto removed = *current_project().find_clip(id);
+	if (const auto* clip = current_project().find_clip(id))
+		erase_clip(track->id, &Track::clips, *clip);
+	else
+		erase_clip(track->id, &Track::midi_clips, *current_project().find_midi_clip(id));
+}
 
+template <typename AnyClip>
+void Edit::erase_clip(TrackId track_id, std::vector<AnyClip> Track::* list, AnyClip clip)
+{
 	record({
-		[track_id, id](Project& target) { std::erase_if(target.find_track(track_id)->clips, [id](const Clip& existing) { return existing.id == id; }); },
-		[track_id, removed](Project& target) { target.find_track(track_id)->clips.push_back(removed); },
+		[track_id, list, id = clip.id](Project& target) { std::erase_if(target.find_track(track_id)->*list, [id](const AnyClip& existing) { return existing.id == id; }); },
+		[track_id, list, clip](Project& target) { (target.find_track(track_id)->*list).push_back(clip); },
 	});
 }
 

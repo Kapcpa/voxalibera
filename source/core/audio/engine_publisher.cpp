@@ -1,6 +1,7 @@
 #include "core/audio/engine_publisher.h"
 
 #include "core/audio/drum_events.h"
+#include "core/audio/note_events.h"
 #include "core/automation/parameter_automation.h"
 #include "core/log.h"
 
@@ -187,7 +188,7 @@ void EnginePublisher::add_routes(EngineSnapshot& snapshot, double rate, const st
 		playback.latency_after = playback.plays_live() ? latencies.through(track.output) : latencies.after(track);
 		playback.routes.clear();
 		playback.ramp = used.track_ramps[track.id] = kept_or_new(state.track_ramps, track.id);
-		playback.live_keys = used.live_keys[track.id] = kept_or_new(state.live_keys, track.id);
+		playback.keys = used.keys[track.id] = kept_or_new(state.keys, track.id);
 
 		const auto add_route = [&](TrackId target, bool is_send, float level_db, bool pre_fader, const AutomationCurve& automation) {
 			const MixState::RouteKey key{track.id, target, is_send};
@@ -270,6 +271,9 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 
 	playback.plugins = chain_for(track);
 	playback.effects = chain_automation(track, playback.plugins.get(), rate);
+
+	if (rate > 0.0)
+		playback.notes = note_events(track.midi_clips, project.tempo, rate);
 
 	for (const auto& clip : track.clips) {
 		if (!clip.active)

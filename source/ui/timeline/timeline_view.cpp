@@ -87,6 +87,7 @@ void TimelineView::paint(juce::Graphics& graphics)
 	paint_loop_range(graphics);
 	paint_clips(graphics);
 	paint_pattern_clips(graphics);
+	paint_midi_clips(graphics);
 	paint_live_takes(graphics);
 	paint_comp_gesture(graphics);
 	paint_drop_place(graphics);
@@ -206,19 +207,15 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 
 void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
 {
-	const auto rate = layout.sample_rate();
-
-	if (rate <= 0.0)
+	if (layout.sample_rate() <= 0.0)
 		return;
 
 	const auto& tracks = context.project.tracks;
-	const auto& gesture = mouse.gesture();
-	const auto moved_ticks = gesture && gesture->zone == ClipZone::body ? samples_to_ticks(gesture->move.delta, context.project.tempo, rate) : 0;
 
 	for (size_t index = 0; index < tracks.size(); ++index)
 		for (const auto& clip : tracks[index].pattern_clips) {
 			const auto selected = context.selection.contains(clip.id);
-			const auto area = layout.pattern_clip_area(index, clip.start + (selected ? moved_ticks : 0), clip.length);
+			const auto area = layout.note_clip_area(index, clip.start + (selected ? moved_ticks() : 0), clip.length);
 
 			if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
 				continue;
@@ -231,6 +228,40 @@ void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
 			shown.selected = selected;
 			paint_clip(graphics, area, shown);
 		}
+}
+
+void TimelineView::paint_midi_clips(juce::Graphics& graphics)
+{
+	if (layout.sample_rate() <= 0.0)
+		return;
+
+	const auto& tracks = context.project.tracks;
+	const auto& gesture = mouse.gesture();
+	const auto moved_rows = gesture ? gesture->move.track_offset : 0;
+
+	for (size_t index = 0; index < tracks.size(); ++index)
+		for (const auto& clip : tracks[index].midi_clips) {
+			const auto selected = context.selection.contains(clip.id);
+			const auto row = selected ? (size_t) ((int) index + moved_rows) : index;
+			const auto area = layout.note_clip_area(row, clip.start + (selected ? moved_ticks() : 0), clip.length);
+
+			if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
+				continue;
+
+			ClipAppearance shown;
+			shown.name = tracks[index].name;
+			shown.colour = juce::Colour(tracks[index].colour);
+			shown.length = clip.length;
+			shown.notes = clip_notes(clip);
+			shown.selected = selected;
+			paint_clip(graphics, area, shown);
+		}
+}
+
+std::int64_t TimelineView::moved_ticks() const
+{
+	const auto& gesture = mouse.gesture();
+	return gesture ? samples_to_ticks(gesture->move.delta, context.project.tempo, layout.sample_rate()) : 0;
 }
 
 void TimelineView::paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area)

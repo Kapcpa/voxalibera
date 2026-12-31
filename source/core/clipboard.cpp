@@ -5,37 +5,29 @@
 #include <algorithm>
 #include <limits>
 
-std::vector<CopiedClip> copies_of(const Selection& selection, const Project& project)
+CopiedClips copies_of(const Selection& selection, const Project& project)
 {
-	std::vector<CopiedClip> copies;
+	CopiedClips copies;
 
 	for (const auto id : selection.clips) {
-		const auto* clip = project.find_clip(id);
 		const auto* track = project.find_track_of(id);
 
-		if (clip != nullptr && track != nullptr && !has_takes(*track))
-			copies.push_back({track->id, *clip});
+		if (const auto* clip = project.find_clip(id); clip != nullptr && !has_takes(*track))
+			copies.clips.push_back({track->id, *clip});
+		else if (const auto* midi_clip = project.find_midi_clip(id))
+			copies.midi_clips.push_back({track->id, *midi_clip});
+		else if (const auto* pattern_clip = project.find_pattern_clip(id))
+			copies.pattern_clips.push_back({project.find_track_of(pattern_clip->pattern)->id, *pattern_clip});
 	}
 
 	for (const auto& range : comp_ranges(project, selection.clips))
 		for (const auto& clip : takes_in_range(*project.find_track(range.track), range.start, range.end))
-			copies.push_back({range.track, clip});
+			copies.clips.push_back({range.track, clip});
 
 	return copies;
 }
 
-std::vector<CopiedPatternClip> pattern_copies_of(const Selection& selection, const Project& project)
-{
-	std::vector<CopiedPatternClip> copies;
-
-	for (const auto id : selection.clips)
-		if (const auto* clip = project.find_pattern_clip(id))
-			copies.push_back({project.find_track_of(clip->pattern)->id, *clip});
-
-	return copies;
-}
-
-CopiedSpan span_of(const std::vector<CopiedClip>& clips, const std::vector<CopiedPatternClip>& pattern_clips, const Tempo& tempo, double rate)
+CopiedSpan span_of(const CopiedClips& copies, const Tempo& tempo, double rate)
 {
 	CopiedSpan span{std::numeric_limits<std::int64_t>::max(), 0};
 
@@ -44,11 +36,16 @@ CopiedSpan span_of(const std::vector<CopiedClip>& clips, const std::vector<Copie
 		span.end = std::max(span.end, end);
 	};
 
-	for (const auto& entry : clips)
+	const auto include_ticks = [&](const auto& clip) { include(ticks_to_samples(clip.start, tempo, rate), ticks_to_samples(clip.end(), tempo, rate)); };
+
+	for (const auto& entry : copies.clips)
 		include(entry.clip.start, entry.clip.end());
 
-	for (const auto& entry : pattern_clips)
-		include(ticks_to_samples(entry.clip.start, tempo, rate), ticks_to_samples(entry.clip.end(), tempo, rate));
+	for (const auto& entry : copies.pattern_clips)
+		include_ticks(entry.clip);
+
+	for (const auto& entry : copies.midi_clips)
+		include_ticks(entry.clip);
 
 	return span;
 }
@@ -56,26 +53,27 @@ CopiedSpan span_of(const std::vector<CopiedClip>& clips, const std::vector<Copie
 void Clipboard::copy(const Selection& selection, const Project& project, double device_rate)
 {
 	auto copied = copies_of(selection, project);
-	auto copied_patterns = pattern_copies_of(selection, project);
 
-	if (copied.empty() && copied_patterns.empty())
+	if (copied.is_empty())
 		return;
 
 	const auto rate = timeline_rate(project, device_rate);
-	const auto start = span_of(copied, copied_patterns, project.tempo, rate).start;
+	const auto start = span_of(copied, project.tempo, rate).start;
+	const auto start_tick = samples_to_ticks(start, project.tempo, rate);
 
-	for (auto& entry : copied)
+	for (auto& entry : copied.clips)
 		entry.clip.start -= start;
 
-	for (auto& entry : copied_patterns)
-		entry.clip.start -= samples_to_ticks(start, project.tempo, rate);
+	for (auto& entry : copied.pattern_clips)
+		entry.clip.start -= start_tick;
 
-	clips = std::move(copied);
-	pattern_clips = std::move(copied_patterns);
+	for (auto& entry : copied.midi_clips)
+		entry.clip.start -= start_tick;
+
+	copies = std::move(copied);
 }
 
 void Clipboard::clear()
 {
-	clips.clear();
-	pattern_clips.clear();
+	copies = {};
 }

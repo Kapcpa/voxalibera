@@ -62,6 +62,14 @@ namespace
 				problems.add("Skipped a broken pattern clip on track \"" + track.name + "\"");
 				return true;
 			});
+
+			std::erase_if(track.midi_clips, [&](const MidiClip& clip) {
+				if (clip.start >= 0 && clip.length > 0 && claim(clip.id.value))
+					return false;
+
+				problems.add("Skipped a broken MIDI clip on track \"" + track.name + "\"");
+				return true;
+			});
 		}
 
 		for (auto* owner : project.chain_owners()) {

@@ -19,3 +19,4 @@ struct ClipNotes
 };
 
 ClipNotes clip_notes(const Track& rack, const PatternClip& clip);
+ClipNotes clip_notes(const MidiClip& clip);
