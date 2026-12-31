@@ -14,6 +14,21 @@ namespace
 	constexpr auto STEREO = "stereo";
 	constexpr auto AUDIO = "audio";
 	constexpr auto DRUM_RACK = "drum-rack";
+	constexpr auto INSTRUMENT = "instrument";
+
+	const char* kind_name(TrackKind kind)
+	{
+		switch (kind) {
+			case TrackKind::audio:
+				return AUDIO;
+			case TrackKind::drum_rack:
+				return DRUM_RACK;
+			case TrackKind::instrument:
+				return INSTRUMENT;
+		}
+
+		return AUDIO;
+	}
 
 	juce::String colour_text(std::uint32_t argb)
 	{
@@ -176,6 +191,17 @@ namespace
 		sound.sample = read_sample(read(json, "sample", juce::var()));
 		return sound;
 	}
+
+	Track read_instrument_track(const juce::var& json)
+	{
+		auto track = read_bus(json);
+		track.kind = TrackKind::instrument;
+
+		if (const auto instrument = read(json, "instrument", juce::var()); instrument.isObject())
+			track.instrument = read_plugin(instrument);
+
+		return track;
+	}
 }
 
 juce::var write_track(const Track& track)
@@ -197,7 +223,7 @@ juce::var write_track(const Track& track)
 
 	Object object = new juce::DynamicObject();
 	object->setProperty("id", track.id.value);
-	object->setProperty("kind", track.kind == TrackKind::drum_rack ? DRUM_RACK : AUDIO);
+	object->setProperty("kind", kind_name(track.kind));
 	object->setProperty("name", track.name);
 	object->setProperty("colour", colour_text(track.colour));
 	object->setProperty("channels", track.channels == TrackChannels::stereo ? STEREO : MONO);
@@ -217,6 +243,9 @@ juce::var write_track(const Track& track)
 	object->setProperty("clips", clips);
 	object->setProperty("plugins", plugins);
 
+	if (track.instrument)
+		object->setProperty("instrument", write_plugin(*track.instrument));
+
 	if (track.kind == TrackKind::drum_rack) {
 		object->setProperty("shows-sounds", track.shows_sounds);
 		object->setProperty("sounds", write_list(track.sounds, write_sound));
@@ -229,7 +258,12 @@ juce::var write_track(const Track& track)
 
 Track read_track(const juce::var& json)
 {
-	if (read(json, "kind", AUDIO).toString() != DRUM_RACK)
+	const auto kind = read(json, "kind", AUDIO).toString();
+
+	if (kind == INSTRUMENT)
+		return read_instrument_track(json);
+
+	if (kind != DRUM_RACK)
 		return read_plain_track(json);
 
 	auto rack = read_bus(json);

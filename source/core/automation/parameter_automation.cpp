@@ -71,7 +71,7 @@ void store_automation(Project& project, const ParameterAddress& address, const A
 bool belongs_to(const ParameterAddress& address, const Track& track)
 {
 	if (address.kind == ParameterAddress::Kind::effect)
-		return std::ranges::find(track.plugins, address.plugin, &Plugin::id) != track.plugins.end();
+		return std::ranges::any_of(plugins_of(track), [&](const Plugin* plugin) { return plugin->id == address.plugin; });
 
 	if (address.kind == ParameterAddress::Kind::send && std::ranges::find(track.sends, address.bus, &Send::bus) == track.sends.end())
 		return false;
@@ -93,9 +93,9 @@ std::vector<ParameterAddress> automated_parameters(const Track& track)
 		if (!send.automation.is_empty())
 			automated.push_back(ParameterAddress::send_of(track.id, send.bus));
 
-	for (const auto& plugin : track.plugins)
-		for (const auto& [parameter, curve] : plugin.automation)
-			automated.push_back(ParameterAddress::effect_of(plugin.id, parameter));
+	for (const auto* plugin : plugins_of(track))
+		for (const auto& [parameter, curve] : plugin->automation)
+			automated.push_back(ParameterAddress::effect_of(plugin->id, parameter));
 
 	return automated;
 }

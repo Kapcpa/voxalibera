@@ -50,16 +50,16 @@ std::vector<ParameterGroup> effect_parameters(const PluginPool& plugins, const T
 {
 	std::vector<ParameterGroup> groups;
 
-	for (const auto& plugin : track.plugins) {
-		const auto processor = plugins.find_instance(plugin.id);
+	for (const auto* plugin : plugins_of(track)) {
+		const auto processor = plugins.find_instance(plugin->id);
 
 		if (processor == nullptr)
 			continue;
 
-		ParameterGroup group{plugin.name, {}};
+		ParameterGroup group{plugin->name, {}};
 
 		for (const auto& parameter : processor->describe_parameters())
-			group.parameters.push_back({ParameterAddress::effect_of(plugin.id, parameter.key), parameter.name});
+			group.parameters.push_back({ParameterAddress::effect_of(plugin->id, parameter.key), parameter.name});
 
 		if (!group.parameters.empty())
 			groups.push_back(std::move(group));

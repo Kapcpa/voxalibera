@@ -38,9 +38,9 @@ juce::Array<juce::File> unused_media(const Project& project)
 		for (const auto& clip : track.clips)
 			used.insert(project.folder.getChildFile(clip.file).getFullPathName());
 
-		for (const auto& plugin : track.plugins)
-			if (plugin.format == BUILTIN_FORMAT)
-				for (const auto& path : BuiltinProcessor::files_in_state(plugin.state))
+		for (const auto* plugin : plugins_of(track))
+			if (plugin->format == BUILTIN_FORMAT)
+				for (const auto& path : BuiltinProcessor::files_in_state(plugin->state))
 					used.insert(project.folder.getChildFile(path).getFullPathName());
 	}
 

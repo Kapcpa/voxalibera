@@ -20,6 +20,7 @@ public:
 	void resized() override;
 
 	std::function<void(TrackId, size_t)> on_browse;
+	std::function<void(TrackId)> on_browse_instruments;
 
 private:
 	const Track* shown_track() const;

@@ -127,10 +127,15 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	export_dialog.on_closed = [this] { close_overlay(); };
 	export_dialog.on_finished = [this](const ExportResult& result) { show_export_result(result); };
 	track_dialog.on_finished = [this] { close_overlay(); };
+	track_dialog.on_instrument_track_added = [this](TrackId track) {
+		show_plugin_chain();
+		show_instrument_browser(track);
+	};
 	track_dialog.on_rack_added = [this] { set_drum_rack_visible(true); };
 	message_dialog.on_finished = [this] { close_overlay(); };
 	plugin_browser.on_finished = [this] { close_overlay(); };
 	main_view.plugin_chain.on_browse = [this](TrackId track, size_t position) { show_plugin_browser(track, position); };
+	main_view.plugin_chain.on_browse_instruments = [this](TrackId track) { show_instrument_browser(track); };
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
 		if (this->context.project.is_audio_track(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
@@ -376,6 +381,13 @@ void MainWindow::show_plugin_browser(TrackId track, size_t position)
 {
 	overlay.open("Add Effect", plugin_browser, false);
 	plugin_browser.prepare(track, position);
+	command_manager.commandStatusChanged();
+}
+
+void MainWindow::show_instrument_browser(TrackId track)
+{
+	overlay.open("Choose Instrument", plugin_browser, false);
+	plugin_browser.prepare_instrument(track);
 	command_manager.commandStatusChanged();
 }
 

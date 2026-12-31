@@ -12,6 +12,7 @@
 #include "engine/plugins/builtin/overdrive.h"
 #include "engine/plugins/builtin/parametric_eq.h"
 #include "engine/plugins/builtin/reverb.h"
+#include "engine/plugins/builtin/synth.h"
 
 #include <array>
 #include <functional>
@@ -22,12 +23,13 @@ struct BuiltinPlugin
 	const char* identifier;
 	const char* name;
 	std::function<std::shared_ptr<PluginProcessor>()> create;
+	bool is_instrument = false;
 };
 
 inline constexpr auto BUILTIN_FORMAT = "builtin";
 inline constexpr auto BUILTIN_MANUFACTURER = "Voxalibera";
 
-inline const std::array<BuiltinPlugin, 12> BUILTIN_PLUGINS{{
+inline const std::array<BuiltinPlugin, 13> BUILTIN_PLUGINS{{
 	{"noise-gate", "Noise Gate", [] { return std::make_shared<NoiseGate>(); }},
 	{"overdrive", "Overdrive", [] { return std::make_shared<Overdrive>(); }},
 	{"blues-drive", "Blues Drive", [] { return std::make_shared<BluesDrive>(); }},
@@ -40,6 +42,7 @@ inline const std::array<BuiltinPlugin, 12> BUILTIN_PLUGINS{{
 	{"limiter", "Limiter", [] { return std::make_shared<Limiter>(); }},
 	{"reverb", "Reverb", [] { return std::make_shared<Reverb>(); }},
 	{"delay", "Delay", [] { return std::make_shared<Delay>(); }},
+	{"synth", "Synth", [] { return std::make_shared<Synth>(); }, true},
 }};
 
 inline std::shared_ptr<PluginProcessor> create_builtin_plugin(const juce::String& identifier)

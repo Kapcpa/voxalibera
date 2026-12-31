@@ -23,8 +23,11 @@ namespace
 	}
 }
 
-TEST_CASE("every built-in effect makes finite sound and keeps its state")
+TEST_CASE("every built-in plugin makes finite sound and keeps its state")
 {
+	juce::MidiBuffer note;
+	note.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+
 	for (const auto& plugin : BUILTIN_PLUGINS) {
 		INFO(plugin.identifier);
 		auto processor = plugin.create();
@@ -39,6 +42,9 @@ TEST_CASE("every built-in effect makes finite sound and keeps its state")
 				buffer.setSample(0, index, AMPLITUDE * std::sin(phase));
 				buffer.setSample(1, index, AMPLITUDE * std::sin(phase));
 			}
+
+			if (block == 0 && plugin.is_instrument)
+				processor->receive(note, 0, BLOCK);
 
 			processor->process(buffer, BLOCK, {});
 			REQUIRE(is_finite(buffer));

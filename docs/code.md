@@ -24,7 +24,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `clipboard` - copied clips with their tracks, starts relative to the earliest one (a clip on a track with takes brings every take under it); cleared when the project is replaced.
 - `editing/track_editor` - `TrackEditor`: add, change settings, delete, rename, reorder, colour, volume, pan, arm, mute, solo.
 - `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
-- `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects.
+- `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects, choose a track's instrument.
 - `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, comp takes, keep the comp.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
@@ -72,7 +72,8 @@ Application state. `project/` is the song document, `saving/` its file format, `
 `edit.add_sound(rack, sound, position)` / `edit.add_pattern(rack, pattern, position)` / `edit.remove_pattern(id)` / `edit.add_pattern_clip(rack, clip)` / `edit.remove_pattern_clip(id)` - parts of a drum rack; `remove_track` removes a sound, removing a pattern removes its clips.
 `edit.add_clip(track, clip)` / `edit.remove_clip(id)` / `edit.move_clip(id, track)` - adds, removes or moves a clip to another track.
 `edit.add_plugin(track, plugin, position)` / `edit.remove_plugin(id)` / `edit.move_plugin(id, track, position)` - adds, removes or moves an effect, within a chain or to another track.
-`context.library.search(text)` - effects for the browser, ready to pass to `context.chains.add` / `insert`.
+`edit.set_instrument(track, plugin)` - gives an instrument track its instrument; `remove_plugin` takes it away.
+`context.library.search(text, role)` - effects or instruments for the browser, ready to pass to `context.chains.add` / `insert` / `set_instrument`.
 `context.scanner.start(rescan_everything)` / `progress()` / `failures` - plugin scanning for the UI.
 `context.plugins.find_instance(id)` - the running effect for a plugin in the project, or `nullptr` (missing, or no device yet); `is_missing(id)` tells which.
 `context.tracks.add(new_track)` - creates a track below the selected one and selects it.
@@ -109,7 +110,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `time/musical_grid` - `Grid` (snap, adaptive or a fixed note value, triplets) and its math in ticks: step for a zoom level, snapping (restarts every bar, so odd meters work), lines to draw, names like `1/8T`.
 - `playback/passthrough` - the test monitor: input straight to output, bypassing tracks.
 - `plugins/plugin_processor` - `PluginProcessor`, what the engine needs from any effect: prepare, process (with a `PluginPlayhead`), state, latency, tail, its editor, and a change counter (`mark_changed()`) for unsaved changes.
-- `plugins/plugin_chain` - `PluginChain`: a track's effects in order with their bypass flags, immutable once built; sleeps while the input is silent and the tails have ended.
+- `plugins/plugin_chain` - `PluginChain`: a track's instrument and effects in order with their bypass flags, immutable once built; passes notes to the instrument; sleeps while the input is silent, no key is down and the tails have ended.
 - `plugins/builtin/builtin_plugins` - the list of our own effects (format `builtin`) and `create_builtin_plugin(identifier)`.
 - `plugins/builtin/builtin_processor` - `BuiltinProcessor`, the base of our effects: parameters declared with `add_parameter` (a list of `choices` makes a switch), read on the audio thread with `value()`, and files (`add_file`, paths relative to the project) saved as JSON by key.
 - `plugins/builtin/drive_pedal` - `DrivePedal`, the base of the drives: oversampling, signal in volts, DC blocker; a pedal writes only its circuit.
@@ -121,8 +122,9 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `plugins/builtin/limiter` - a lookahead limiter for the master with input gain, ceiling and release: it sees peaks 4 ms early (its latency) and turns down smoothly before them. It limits sample peaks, not true peaks.
 - `plugins/builtin/reverb` - an algorithmic reverb: diffusers, then eight delay lines feeding each other through a matrix that keeps their energy, with a slow drift so the tail doesn't ring. Decay is the time to fall by 60 dB, and a longer one isn't louder.
 - `plugins/builtin/delay` - echoes in milliseconds or note values of the project's tempo, with feedback, low and high cut inside the loop, and ping-pong.
+- `plugins/builtin/synth` - the built-in instrument: four waves, an envelope, a low-pass filter, 16 voices, pitch bend and the sustain pedal.
 - `plugins/builtin/cabinet` - two impulse responses (mic A and B) with blend, B alignment and polarity, then low and high cut, resonance and presence. IRs are read on the message thread and handed to the audio thread through a queue.
-- `dsp/` - building blocks for our effects: filters (`OnePole` for first order, `Svf` for second order, with `magnitude_db` for drawing the response), diode and rail clipping, envelope follower, a delay line readable between samples (`FractionalDelay`), sliding minimum and average, oversampler, impulse response loading.
+- `dsp/` - building blocks for our effects: filters (`OnePole` for first order, `Svf` for second order, with `magnitude_db` for drawing the response), diode and rail clipping, envelope follower, note envelope, a delay line readable between samples (`FractionalDelay`), sliding minimum and average, oversampler, impulse response loading.
 - `plugins/hosted_plugin` - `HostedPlugin`: a VST3 or LV2 plugin behind `PluginProcessor` (channel layout, playhead, state, change notifications, editor).
 
 `transport.play()` / `stop()` / `record()` / `locate(sample)` - safe to call from the UI; applied at the next audio block.
@@ -176,13 +178,13 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `timeline/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
 - `timeline/clip_painter` - draws a clip with its waveform (one band per channel) or its notes.
 - `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
-- `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio track or drum rack, mono or stereo, input.
+- `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio, instrument or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.
-- `plugins/plugin_chain_row` - the track, effect slots, wires with `+` and the branches to its sources and outputs; selecting, opening, dragging effects onto wires.
+- `plugins/plugin_chain_row` - the track, its instrument, effect slots, wires with `+` and the branches to its sources and outputs; selecting, opening, dragging effects onto wires.
 - `routing/route_column`, `routing/route_row` - a column of connections at either end of the chain, and one connection in it: click goes there, drag sets a send's level, right click for pre-fader.
 - `routing/track_routes` - the connections shown for a track, bus or the master, and their menus (input, output, add send, add source).
 - `plugins/plugin_slot` - one effect in a chain: name, format or "not available", bypass and remove buttons, selection.
-- `plugins/plugin_browser` - the Add Effect dialog: search, list, scan progress.
+- `plugins/plugin_browser` - the Add Effect and Choose Instrument dialog: search, list, scan progress.
 - `plugins/plugin_window` - plugin editor windows, one per effect, closed when the effect's instance goes away.
 - `plugins/effect_editor` - `EffectEditor`: the base of our effects' windows, updated every frame.
 - `plugins/builtin_editor` - the window contents for our own effects: a title bar, one knob per parameter, and a gain reduction meter for effects that have one (`reduction_meter()`).

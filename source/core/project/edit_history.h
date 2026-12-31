@@ -118,6 +118,7 @@ public:
 	ClipId add_pattern_clip(TrackId rack, PatternClip clip);
 	void remove_pattern_clip(ClipId id);
 	PluginId add_plugin(TrackId track_id, Plugin plugin, size_t position);
+	PluginId set_instrument(TrackId track_id, Plugin instrument);
 	void remove_plugin(PluginId id);
 	void move_plugin(PluginId id, TrackId target, size_t position);
 	void set_automation(const ParameterAddress& address, const AutomationCurve& curve);

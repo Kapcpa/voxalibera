@@ -75,6 +75,11 @@ namespace
 				return true;
 			});
 
+			if (track.instrument && !(is_usable(*track.instrument) && claim(track.instrument->id.value))) {
+				problems.add("Skipped a broken instrument on track \"" + track.name + "\"");
+				track.instrument.reset();
+			}
+
 			std::erase_if(track.plugins, [&](const Plugin& plugin) {
 				if (is_usable(plugin) && claim(plugin.id.value))
 					return false;

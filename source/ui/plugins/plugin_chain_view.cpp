@@ -15,6 +15,10 @@ namespace
 PluginChainView::PluginChainView(AppContext& context) : context(context)
 {
 	row.on_browse = [this](size_t position) { browse(position); };
+	row.on_browse_instruments = [this] {
+		if (const auto* track = shown_track())
+			on_browse_instruments(track->id);
+	};
 	row.on_open = [this](PluginId id) { open(id); };
 	viewport.setViewedComponent(&row, false);
 	viewport.setScrollBarsShown(false, true);
@@ -49,6 +53,9 @@ size_t PluginChainView::insert_position(const Track& track) const
 {
 	if (context.selection.gap)
 		return *context.selection.gap;
+
+	if (is_instrument(track, context.selection.plugin))
+		return 0;
 
 	for (size_t index = 0; index < track.plugins.size(); ++index)
 		if (track.plugins[index].id == context.selection.plugin)

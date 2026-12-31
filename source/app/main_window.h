@@ -51,6 +51,7 @@ private:
 	void show_new_track_dialog();
 	void show_track_settings(TrackId track);
 	void show_plugin_browser(TrackId track, size_t position);
+	void show_instrument_browser(TrackId track);
 	void close_overlay();
 	void release_focus_outside_text_fields();
 	void import_file();

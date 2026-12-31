@@ -18,6 +18,7 @@ public:
 	float chosen_position(int parameter) const override;
 	int parameter_index(const juce::String& key) const override;
 	void follow_automation(std::span<const ParameterCurve> curves, std::int64_t position) override;
+	void receive(const juce::MidiBuffer& events, int first_sample, int sample_count) override;
 	void process(juce::AudioBuffer<float>& buffer, int sample_count, const PluginPlayhead& playhead) override;
 	juce::MemoryBlock get_state() const override;
 	void set_state(const juce::MemoryBlock& state) override;

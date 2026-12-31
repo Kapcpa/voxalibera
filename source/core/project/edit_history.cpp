@@ -294,6 +294,19 @@ PluginId Edit::add_plugin(TrackId track_id, Plugin plugin, size_t position)
 	return id;
 }
 
+PluginId Edit::set_instrument(TrackId track_id, Plugin instrument)
+{
+	const auto* track = current_project().find_track(track_id);
+
+	if (track == nullptr || track->kind != TrackKind::instrument)
+		return {};
+
+	instrument.id = current_project().allocate_plugin_id();
+	const auto id = instrument.id;
+	set(track_id, &Track::instrument, std::optional(std::move(instrument)));
+	return id;
+}
+
 void Edit::remove_plugin(PluginId id)
 {
 	const auto* track = current_project().find_track_of(id);
@@ -302,6 +315,12 @@ void Edit::remove_plugin(PluginId id)
 		return;
 
 	const auto track_id = track->id;
+
+	if (is_instrument(*track, id)) {
+		set(track_id, &Track::instrument, std::optional<Plugin>{});
+		return;
+	}
+
 	const auto* removed = current_project().find_plugin(id);
 	const auto position = (size_t) (removed - track->plugins.data());
 
@@ -315,7 +334,7 @@ void Edit::move_plugin(PluginId id, TrackId target, size_t position)
 {
 	const auto* source = current_project().find_track_of(id);
 
-	if (source == nullptr || current_project().find_track(target) == nullptr)
+	if (source == nullptr || is_instrument(*source, id) || current_project().find_track(target) == nullptr)
 		return;
 
 	const auto source_id = source->id;

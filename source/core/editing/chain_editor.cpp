@@ -17,6 +17,11 @@ PluginId ChainEditor::insert(TrackId id, const Plugin& plugin, size_t position)
 	return edits.begin("Add " + plugin.name).add_plugin(id, plugin, position);
 }
 
+PluginId ChainEditor::set_instrument(TrackId id, const Plugin& instrument)
+{
+	return edits.begin("Add " + instrument.name).set_instrument(id, instrument);
+}
+
 void ChainEditor::remove(PluginId id)
 {
 	const auto* plugin = project.find_plugin(id);
@@ -35,7 +40,7 @@ void ChainEditor::move(PluginId id, TrackId target, size_t position)
 	const auto* plugin = project.find_plugin(id);
 	const auto* source = project.find_track_of(id);
 
-	if (plugin == nullptr || project.find_track(target) == nullptr)
+	if (plugin == nullptr || is_instrument(*source, id) || project.find_track(target) == nullptr)
 		return;
 
 	const auto current_position = (size_t) (plugin - source->plugins.data());

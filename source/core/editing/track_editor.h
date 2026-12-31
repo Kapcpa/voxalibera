@@ -8,6 +8,7 @@ struct TrackSettings
 	juce::String name;
 	TrackChannels channels = TrackChannels::mono;
 	TrackInput input;
+	TrackKind kind = TrackKind::audio;
 };
 
 class TrackEditor
@@ -28,7 +29,7 @@ public:
 	void set_master_volume(float volume_db);
 	void toggle(TrackId id, bool Track::* flag, const juce::String& action_name);
 	void toggle_selected(bool Track::* flag, const juce::String& action_name);
-	juce::String next_default_name() const;
+	juce::String next_default_name(TrackKind kind = TrackKind::audio) const;
 
 private:
 	size_t insert_position() const;

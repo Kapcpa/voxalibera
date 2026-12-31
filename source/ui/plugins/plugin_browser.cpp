@@ -5,7 +5,8 @@
 
 namespace
 {
-	constexpr auto SEARCH_HINT = "Search effects";
+	constexpr auto EFFECT_HINT = "Search effects";
+	constexpr auto INSTRUMENT_HINT = "Search instruments";
 	constexpr int WIDTH = 520;
 	constexpr int HEIGHT = 420;
 	constexpr int LIST_ROW_HEIGHT = 28;
@@ -18,7 +19,6 @@ namespace
 
 PluginBrowser::PluginBrowser(AppContext& context) : context(context)
 {
-	search_field.setTextToShowWhenEmpty(SEARCH_HINT, theme::DIM_TEXT);
 	search_field.onTextChange = [this] { search(); };
 	search_field.onReturnKey = [this] { choose(list.getSelectedRow()); };
 	search_field.onEscapeKey = [this] { on_finished(); };
@@ -40,8 +40,20 @@ PluginBrowser::PluginBrowser(AppContext& context) : context(context)
 
 void PluginBrowser::prepare(TrackId new_track, size_t new_position)
 {
-	track = new_track;
 	position = new_position;
+	show(new_track, PluginRole::effect);
+}
+
+void PluginBrowser::prepare_instrument(TrackId new_track)
+{
+	show(new_track, PluginRole::instrument);
+}
+
+void PluginBrowser::show(TrackId new_track, PluginRole new_role)
+{
+	track = new_track;
+	role = new_role;
+	search_field.setTextToShowWhenEmpty(role == PluginRole::instrument ? INSTRUMENT_HINT : EFFECT_HINT, theme::DIM_TEXT);
 	search_field.setText({}, juce::dontSendNotification);
 	search();
 	search_field.grabKeyboardFocus();
@@ -63,7 +75,7 @@ void PluginBrowser::search()
 {
 	const auto selected = list.getSelectedRow();
 	const auto previous = selected >= 0 && selected < (int) results.size() ? results[(size_t) selected].identifier : juce::String();
-	results = context.library.search(search_field.getText().trim());
+	results = context.library.search(search_field.getText().trim(), role);
 	list.updateContent();
 
 	auto row = 0;
@@ -80,7 +92,7 @@ void PluginBrowser::search()
 juce::String PluginBrowser::describe_status() const
 {
 	const auto progress = context.scanner.progress();
-	const auto count = juce::String((int) results.size()) + (results.size() == 1 ? " effect" : " effects");
+	const auto count = juce::String((int) results.size()) + (role == PluginRole::instrument ? " instrument" : " effect") + (results.size() == 1 ? "" : "s");
 
 	if (!progress.running)
 		return count;
@@ -93,7 +105,8 @@ void PluginBrowser::choose(int row)
 	if (row < 0 || row >= (int) results.size())
 		return;
 
-	const auto id = context.chains.insert(track, results[(size_t) row], position);
+	const auto& chosen = results[(size_t) row];
+	const auto id = role == PluginRole::instrument ? context.chains.set_instrument(track, chosen) : context.chains.insert(track, chosen, position);
 
 	if (id.is_valid())
 		context.selection.select_only(id);

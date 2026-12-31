@@ -6,16 +6,17 @@
 
 namespace
 {
-	constexpr auto DEFAULT_NAME = "Audio";
+	constexpr auto AUDIO_NAME = "Audio";
+	constexpr auto INSTRUMENT_NAME = "Instrument";
 }
 
 TrackEditor::TrackEditor(Project& project, EditHistory& edits, Selection& selection) : project(project), edits(edits), selection(selection)
 {
 }
 
-juce::String TrackEditor::next_default_name() const
+juce::String TrackEditor::next_default_name(TrackKind kind) const
 {
-	return juce::String(DEFAULT_NAME) + " " + juce::String(project.tracks.size() + 1);
+	return juce::String(kind == TrackKind::instrument ? INSTRUMENT_NAME : AUDIO_NAME) + " " + juce::String(project.tracks.size() + 1);
 }
 
 size_t TrackEditor::insert_position() const
@@ -36,10 +37,12 @@ TrackId TrackEditor::add(const TrackSettings& settings)
 
 TrackId TrackEditor::add(Edit& edit, const TrackSettings& settings)
 {
+	const auto is_instrument = settings.kind == TrackKind::instrument;
 	Track track;
-	track.name = settings.name.isNotEmpty() ? settings.name : next_default_name();
-	track.channels = settings.channels;
-	track.input = settings.input;
+	track.name = settings.name.isNotEmpty() ? settings.name : next_default_name(settings.kind);
+	track.kind = settings.kind;
+	track.channels = is_instrument ? TrackChannels::stereo : settings.channels;
+	track.input = is_instrument ? TrackInput{TrackInput::NONE} : settings.input;
 	track.colour = TRACK_COLOURS[(size_t) project.next_id % TRACK_COLOURS.size()].argb;
 
 	const auto id = edit.add_track(track, insert_position());
