@@ -28,14 +28,21 @@ private:
 		repeat,
 	};
 
+	struct StepVelocity
+	{
+		Step step;
+		float velocity = 0.0f;
+	};
+
 	struct Gesture
 	{
 		GestureKind kind = GestureKind::undecided;
 		Step step;
 		bool turns_on = false;
-		float velocity = 0.0f;
 		int repeats = 1;
 		StepCell reached;
+		std::optional<int> repeat;
+		std::vector<StepVelocity> velocities;
 	};
 
 	const Pattern* find_pattern() const;
@@ -50,6 +57,8 @@ private:
 	void paint_value(juce::Graphics& graphics) const;
 	void choose_kind(const juce::MouseEvent& event);
 	void paint_cells_to(const StepCell& cell);
+	void hold_velocities(const Note& note, float x);
+	void change_velocities(float change);
 	void change_repeats_to(const StepCell& cell, int distance);
 
 	AppContext& context;

@@ -147,6 +147,14 @@ void StepEditor::set_velocity(const Step& step, float velocity)
 	change_note(step, "Step Velocity", "velocity", [&](Note& note) { note.velocity = std::clamp(velocity, MIN_VELOCITY, 1.0f); });
 }
 
+void StepEditor::set_repeat_velocity(const Step& step, int repeat, float velocity)
+{
+	change_note(step, "Repeat Velocity", "velocity", [&](Note& note) {
+		if (repeat >= 0 && repeat < note.repeats)
+			note.accents[(size_t) repeat] = std::clamp(velocity, MIN_VELOCITY, 1.0f) - note.velocity;
+	});
+}
+
 void StepEditor::set_repeats(const Step& step, int repeats)
 {
 	change_note(step, "Step Repeat", "repeat", [&](Note& note) { note.repeats = std::clamp(repeats, 1, Note::MAX_REPEATS); });

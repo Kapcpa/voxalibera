@@ -27,7 +27,7 @@ ClipNotes clip_notes(const Track& rack, const PatternClip& clip)
 					const auto start = pass + repeat_position(note, repeat, pattern->swing);
 
 					if (repeat == 0 || start < clip.length)
-						result.notes.push_back({start, std::min(note.length / note.repeats, clip.length - start), result.rows, note.velocity});
+						result.notes.push_back({start, std::min(note.length / note.repeats, clip.length - start), result.rows, note.velocity_of(repeat)});
 				}
 			}
 

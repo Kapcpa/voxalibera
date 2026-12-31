@@ -19,6 +19,12 @@ namespace
 		object->setProperty("pan", note.pan);
 		object->setProperty("decay", note.decay);
 		object->setProperty("repeats", note.repeats);
+		juce::Array<juce::var> accents;
+
+		for (const auto accent : note.accents)
+			accents.add(accent);
+
+		object->setProperty("accents", accents);
 		return object.get();
 	}
 
@@ -33,6 +39,11 @@ namespace
 		note.pan = std::clamp((float) read(json, "pan", 0.0), -2.0f, 2.0f);
 		note.decay = std::clamp((float) read(json, "decay", 0.0), -1.0f, 1.0f);
 		note.repeats = std::clamp((int) read(json, "repeats", 1), 1, Note::MAX_REPEATS);
+
+		if (const auto* accents = read(json, "accents", {}).getArray())
+			for (size_t index = 0; index < std::min(note.accents.size(), (size_t) accents->size()); ++index)
+				note.accents[index] = std::clamp((float) (*accents)[(int) index], -1.0f, 1.0f);
+
 		return note;
 	}
 }
