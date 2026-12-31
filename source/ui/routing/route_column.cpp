@@ -1,4 +1,4 @@
-#include "ui/plugins/route_column.h"
+#include "ui/routing/route_column.h"
 
 #include "ui/theme.h"
 

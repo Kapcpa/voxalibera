@@ -1,6 +1,6 @@
 #include "ui/timeline/timeline_view.h"
 
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "core/drum_rack/sample_import.h"
 #include "core/media/project_folders.h"
 #include "core/project/takes.h"

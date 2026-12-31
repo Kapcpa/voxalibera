@@ -1,4 +1,4 @@
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 
 #include "engine/playback/levels.h"
 

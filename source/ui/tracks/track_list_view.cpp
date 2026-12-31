@@ -1,6 +1,6 @@
 #include "ui/tracks/track_list_view.h"
 
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "ui/theme.h"
 
 #include <algorithm>

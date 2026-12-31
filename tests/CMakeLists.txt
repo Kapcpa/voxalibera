@@ -23,7 +23,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/editors.cpp
     ${PROJECT_SOURCE_DIR}/source/core/media/sample_pool.cpp
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/automation/automation.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/automation/parameter_automation.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/drum_rack_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
@@ -31,7 +31,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/project/routing.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/takes.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/files/audio_file.cpp
-    ${PROJECT_SOURCE_DIR}/source/engine/playback/automation.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/automation_curve.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/delay_line.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/drum_voices.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/levels.cpp

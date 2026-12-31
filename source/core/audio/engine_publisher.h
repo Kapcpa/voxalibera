@@ -1,6 +1,7 @@
 #pragma once
 
-#include "core/media/playback_files.h"
+#include "core/media/audio_file_pool.h"
+#include "core/media/read_ahead.h"
 #include "core/media/sample_pool.h"
 #include "core/plugins/plugin_pool.h"
 #include "core/project/model.h"

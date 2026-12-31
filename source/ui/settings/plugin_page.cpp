@@ -1,6 +1,6 @@
 #include "ui/settings/plugin_page.h"
 
-#include "ui/settings/settings_parts.h"
+#include "ui/settings/settings_widgets.h"
 
 namespace
 {

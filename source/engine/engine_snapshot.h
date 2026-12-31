@@ -2,7 +2,7 @@
 
 #include "engine/files/audio_file.h"
 #include "engine/files/resampler.h"
-#include "engine/playback/automation.h"
+#include "engine/playback/automation_curve.h"
 #include "engine/playback/delay_line.h"
 #include "engine/playback/drum_voices.h"
 #include "engine/playback/levels.h"

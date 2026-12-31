@@ -1,7 +1,7 @@
 #include "ui/mixer/mixer_strip.h"
 
 #include "core/automation/automatable_parameters.h"
-#include "core/automation/automation.h"
+#include "core/automation/parameter_automation.h"
 #include "engine/playback/levels.h"
 #include "ui/theme.h"
 

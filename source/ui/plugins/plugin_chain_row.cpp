@@ -1,6 +1,6 @@
 #include "ui/plugins/plugin_chain_row.h"
 
-#include "ui/plugins/chain_routes.h"
+#include "ui/routing/track_routes.h"
 #include "ui/theme.h"
 
 namespace
