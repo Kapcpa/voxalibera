@@ -30,7 +30,9 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/saving/drum_rack_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/saving/automation_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/project_file.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/saving/track_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/routing.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/takes.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/files/audio_file.cpp

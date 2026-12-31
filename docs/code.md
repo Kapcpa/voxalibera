@@ -9,6 +9,7 @@ Starting the program, windows, commands and menus.
 - `application` - the JUCE application: creates the log, theme, `AppContext` and the main window; `--list-devices` prints every audio device JUCE can see; `--scan-plugins` is the plugin scanner's child process.
 - `main_window` - the main window; owns commands, the 30 Hz frame loop and the modal overlay. `WindowContent` lays out the menu bar, the main view and the overlay inside it.
 - `commands` - every command id with its name, menu and default shortcut.
+- `command_state` - which commands are available now, and their changing names and ticks.
 - `main_menu` - builds the menu bar from the command table, plus File > Open Recent; `describe_shortcut` turns key presses into readable text (`Ctrl+S`, `Space`).
 - `project_dialogs` - New, Open, Save and Save As with their file choosers, the Save / Don't Save / Cancel question, crash and unsaved-session recovery at startup, and Clean Up Project.
 
@@ -34,6 +35,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.
 - `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
+- `saving/track_json` - tracks, buses and the master with their clips, effects and sends to JSON and back; `saving/automation_json` does curves and shown lanes.
 - `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `session/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
@@ -57,6 +59,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `plugins/plugin_scanner` - finds and scans plugins on a background thread through a child process (`--scan-plugins`), blacklists the ones that crash or hang, reports progress and failures; also the child's side (`run_plugin_scan`).
 - `media/project_folders` - where takes go and how they're named; the temporary folders of unsaved projects.
 - `media/audio_import` - imports an audio file as a new track with one clip; WAV is copied into `audio/`, other formats (FLAC, Ogg, MP3, AIFF) are converted to 24-bit WAV there.
+- `media/impulse_import` - copies an impulse response for the Cabinet into the project's `impulses/`.
 - `media/peaks` - waveform overviews per file for drawing clips (`PeakStore`), and `PeakBuilder`, which builds them on a background thread after opening a project, cached in the project's `cache/` folder.
 - `media/sample_pool` - drum samples loaded into memory, shared between snapshots.
 - `media/audio_file_pool` - `AudioFilePool` opens each audio file once and shares it between snapshots (reopening a take once it's finished).
@@ -163,6 +166,8 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `tracks/track_list_view` - headers and timeline of the tracks, and of the buses and the master when shown, with their automation lanes; the drop line while a track is dragged to a new place.
 - `tracks/track_header` - the name of a track, bus or the master, colour, FX, arm, mute, solo and volume; a chevron at the bottom expands the track to show its take lanes, with their count and Keep Comp, and its automation lanes; it is lit when the track has automation; dragging it moves the track; double-clicking its channels and input opens Track Settings.
 - `timeline/timeline_view` - tracks, take lanes, grid, clips, live takes, playhead; clip selection and dragging, comping on take lanes (click a take, or drag over a range); audio files dropped on it become clips, with a preview of where they land. `TimelineViewport` holds the zoom and scroll state shared by ruler and timeline.
+- `timeline/timeline_layout` - where everything is on the timeline: zoom and scroll, row heights, time to pixels and back, snapping, what is under a point.
+- `timeline/timeline_mouse` - the mouse gestures on the timeline: moving, trimming, fades and gain of clips, selecting time, comping.
 - `automation/automation_lane` - one automation curve under its track: click adds a point, drag moves it, Shift+drag bends a line, double-click deletes.
 - `automation/automation_lane_header` - what the lane automates, its value now, and a button to delete it.
 - `tracks/buses_row` - the button under the last track that shows the buses and the master; its chevron is lit when it hides automation.
@@ -186,6 +191,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `settings/settings_view` - the settings dialog with its sidebar.
 - `settings/audio_page`, `device_picker`, `monitoring_section`, `status_section` - the Audio page.
 - `settings/interface_page` - the interface's hardware controls.
+- `settings/plugin_page` - the Plugins page: scanning and extra plugin folders.
 - `settings/settings_widgets` - shared pieces for settings pages: layout sizes, the page base class, section labels, sidebar buttons.
 
 `TrackAreaView::update()` - refreshes headers only when the project or selection changed; repaints the timeline while playing.
