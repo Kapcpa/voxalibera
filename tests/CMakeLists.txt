@@ -20,7 +20,10 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/pattern_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/clip_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/step_editor.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/editors.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/editing/chain_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/editing/clip_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/editing/route_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/editing/track_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/media/sample_pool.cpp
     ${PROJECT_SOURCE_DIR}/source/core/selection.cpp
     ${PROJECT_SOURCE_DIR}/source/core/automation/parameter_automation.cpp

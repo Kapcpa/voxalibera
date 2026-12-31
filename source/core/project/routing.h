@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/project/edit_history.h"
 #include "core/project/model.h"
 
 #include <functional>
@@ -39,3 +40,4 @@ public:
 private:
 	std::map<TrackId, int> through_bus;
 };
+void detach_bus(const Project& project, Edit& edit, const Track& bus);

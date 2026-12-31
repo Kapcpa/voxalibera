@@ -306,7 +306,7 @@ void PluginChainRow::drop_slot(PluginId id, const juce::MouseEvent& event)
 	if (!gap || !index)
 		return;
 
-	context.tracks.move_plugin(id, track_id, *gap > *index ? *gap - 1 : *gap);
+	context.chains.move(id, track_id, *gap > *index ? *gap - 1 : *gap);
 }
 
 void PluginChainRow::follow_automation()

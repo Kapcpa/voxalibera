@@ -4,7 +4,9 @@
 #include "core/drum_rack/drum_rack_editor.h"
 #include "core/drum_rack/pattern_editor.h"
 #include "core/drum_rack/step_editor.h"
-#include "core/editors.h"
+#include "core/editing/clip_editor.h"
+#include "core/editing/route_editor.h"
+#include "core/editing/track_editor.h"
 #include "core/project/routing.h"
 #include "core/saving/project_file.h"
 #include "engine/playback/mix_renderer.h"
@@ -54,6 +56,7 @@ namespace
 		EditHistory edits{project};
 		Selection selection;
 		TrackEditor tracks{project, edits, selection};
+		RouteEditor routes{project, edits, selection};
 		ClipEditor clips{project, edits, selection};
 		PatternEditor patterns{project, edits, selection};
 		StepEditor steps{project, edits, selection};
@@ -71,7 +74,7 @@ TEST_CASE("a drum rack survives writing and reading back")
 {
 	Beat beat;
 	const auto bus = beat.edits.begin("Add").add_bus({});
-	beat.tracks.add_send({beat.hat}, bus);
+	beat.routes.add_send({beat.hat}, bus);
 
 	const auto loaded = read_project(write_project(beat.project, "test"));
 	REQUIRE(loaded);
@@ -341,8 +344,8 @@ TEST_CASE("racks and sounds can't be armed, moved to a bus or given audio clips"
 	CHECK_FALSE(beat.project.find_track(beat.kick)->armed);
 	CHECK(beat.project.find_track(guitar)->armed);
 
-	beat.tracks.set_output({beat.kick}, MASTER_TRACK);
-	beat.tracks.set_output_to_new_bus({beat.kick});
+	beat.routes.set_output({beat.kick}, MASTER_TRACK);
+	beat.routes.set_output_to_new_bus({beat.kick});
 	CHECK(beat.project.find_track(beat.kick)->output == beat.rack);
 	CHECK(beat.project.buses.empty());
 

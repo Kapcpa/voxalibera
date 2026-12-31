@@ -99,15 +99,15 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::REDO, [this] { this->context.redo(); }},
 		{command::NEW_TRACK, [this] { show_new_track_dialog(); }},
 		{command::GROUP_INTO_BUS, [this] {
-			 this->context.tracks.set_output_to_new_bus(this->context.selection.tracks);
+			 this->context.routes.set_output_to_new_bus(this->context.selection.tracks);
 			 show_plugin_chain();
 		 }},
 		{command::SEND_TO_NEW_BUS, [this] {
-			 this->context.tracks.add_send_to_new_bus(this->context.selection.tracks);
+			 this->context.routes.add_send_to_new_bus(this->context.selection.tracks);
 			 show_plugin_chain();
 		 }},
 		{command::NEW_BUS, [this] {
-			 this->context.tracks.add_bus();
+			 this->context.routes.add_bus();
 			 show_plugin_chain();
 		 }},
 		{command::TRACK_SETTINGS, [this] { show_track_settings(this->context.selection.tracks.front()); }},

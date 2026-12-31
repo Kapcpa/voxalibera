@@ -1,5 +1,5 @@
 #include "core/clipboard.h"
-#include "core/editors.h"
+#include "core/editing/clip_editor.h"
 #include "core/project/takes.h"
 
 #include <catch2/catch_test_macros.hpp>

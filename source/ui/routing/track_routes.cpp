@@ -137,14 +137,14 @@ void show_output_menu(AppContext& context, TrackId id, juce::Component& target)
 
 	const auto edited = edited_tracks(context, id);
 	juce::PopupMenu menu;
-	menu.addItem(context.project.master.name, true, track->output == MASTER_TRACK, [&context, edited] { context.tracks.set_output(edited, MASTER_TRACK); });
+	menu.addItem(context.project.master.name, true, track->output == MASTER_TRACK, [&context, edited] { context.routes.set_output(edited, MASTER_TRACK); });
 
 	for (const auto& bus : context.project.buses)
 		if (can_route(context.project, id, bus.id))
-			menu.addItem(bus.name, true, track->output == bus.id, [&context, edited, bus_id = bus.id] { context.tracks.set_output(edited, bus_id); });
+			menu.addItem(bus.name, true, track->output == bus.id, [&context, edited, bus_id = bus.id] { context.routes.set_output(edited, bus_id); });
 
 	menu.addSeparator();
-	menu.addItem(edited.size() > 1 ? "Group Into New Bus" : "New Bus", [&context, edited] { context.tracks.set_output_to_new_bus(edited); });
+	menu.addItem(edited.size() > 1 ? "Group Into New Bus" : "New Bus", [&context, edited] { context.routes.set_output_to_new_bus(edited); });
 	show(menu, target);
 }
 
@@ -160,12 +160,12 @@ void show_add_send_menu(AppContext& context, TrackId id, juce::Component& target
 
 	for (const auto& bus : context.project.buses)
 		if (can_route(context.project, id, bus.id) && !plays_into(*track, bus.id))
-			menu.addItem(bus.name, [&context, edited, bus_id = bus.id] { context.tracks.add_send(edited, bus_id); });
+			menu.addItem(bus.name, [&context, edited, bus_id = bus.id] { context.routes.add_send(edited, bus_id); });
 
 	if (menu.getNumItems() > 0)
 		menu.addSeparator();
 
-	menu.addItem("New Bus", [&context, edited] { context.tracks.add_send_to_new_bus(edited); });
+	menu.addItem("New Bus", [&context, edited] { context.routes.add_send_to_new_bus(edited); });
 	show(menu, target);
 }
 
@@ -175,7 +175,7 @@ void show_add_source_menu(AppContext& context, TrackId bus, juce::Component& tar
 
 	for (const auto* source : std::as_const(context.project).chain_owners())
 		if (source->id != MASTER_TRACK && !plays_into(*source, bus) && can_route(context.project, source->id, bus))
-			menu.addItem(source->name, [&context, id = source->id, bus] { context.tracks.add_send({id}, bus); });
+			menu.addItem(source->name, [&context, id = source->id, bus] { context.routes.add_send({id}, bus); });
 
 	if (menu.getNumItems() == 0)
 		menu.addItem("No more tracks", false, false, nullptr);

@@ -1,4 +1,5 @@
-#include "core/editors.h"
+#include "core/editing/route_editor.h"
+#include "core/editing/track_editor.h"
 #include "core/project/routing.h"
 #include "core/saving/project_file.h"
 
@@ -12,20 +13,21 @@ namespace
 		EditHistory edits{project};
 		Selection selection;
 		TrackEditor tracks{project, edits, selection};
+		RouteEditor routes{project, edits, selection};
 		TrackId drums = tracks.add({"Drums", TrackChannels::stereo, {}});
 		TrackId guitar = tracks.add({"Guitar", TrackChannels::mono, {}});
-		TrackId group = tracks.add_bus();
-		TrackId reverb = tracks.add_bus();
+		TrackId group = routes.add_bus();
+		TrackId reverb = routes.add_bus();
 	};
 }
 
 TEST_CASE("buses can't be routed in a circle")
 {
 	Song song;
-	song.tracks.set_output({song.group}, song.reverb);
-	song.tracks.set_output({song.reverb}, song.group);
-	song.tracks.add_send({song.reverb}, song.group);
-	song.tracks.set_output({song.guitar}, song.drums);
+	song.routes.set_output({song.group}, song.reverb);
+	song.routes.set_output({song.reverb}, song.group);
+	song.routes.add_send({song.reverb}, song.group);
+	song.routes.set_output({song.guitar}, song.drums);
 
 	CHECK(song.project.find_track(song.group)->output == song.reverb);
 	CHECK(song.project.find_track(song.reverb)->output == MASTER_TRACK);
@@ -37,9 +39,9 @@ TEST_CASE("buses can't be routed in a circle")
 TEST_CASE("deleting a bus reconnects what fed it and undo brings the routes back")
 {
 	Song song;
-	song.tracks.set_output({song.drums}, song.group);
-	song.tracks.set_output({song.group}, song.reverb);
-	song.tracks.add_send({song.guitar}, song.group);
+	song.routes.set_output({song.drums}, song.group);
+	song.routes.set_output({song.group}, song.reverb);
+	song.routes.add_send({song.guitar}, song.group);
 	song.selection.select_only(song.group);
 	song.tracks.remove_selected();
 
@@ -56,8 +58,8 @@ TEST_CASE("deleting a bus reconnects what fed it and undo brings the routes back
 TEST_CASE("solo keeps the whole path of the soloed track and nothing else")
 {
 	Song song;
-	song.tracks.set_output({song.drums}, song.group);
-	song.tracks.add_send({song.guitar}, song.reverb);
+	song.routes.set_output({song.drums}, song.group);
+	song.routes.add_send({song.guitar}, song.reverb);
 
 	CHECK(SoloRouting(song.project).is_heard(song.guitar, MASTER_TRACK));
 
@@ -80,8 +82,8 @@ TEST_CASE("solo keeps the whole path of the soloed track and nothing else")
 TEST_CASE("a track is early enough for its slowest path to the master")
 {
 	Song song;
-	song.tracks.set_output({song.group}, song.reverb);
-	song.tracks.add_send({song.guitar}, song.group);
+	song.routes.set_output({song.group}, song.reverb);
+	song.routes.add_send({song.guitar}, song.group);
 
 	const RouteLatencies latencies(song.project, [&](const Track& bus) { return bus.id == song.group ? 10 : 100; });
 	CHECK(latencies.after(*song.project.find_track(song.guitar)) == 110);
@@ -92,10 +94,10 @@ TEST_CASE("a track is early enough for its slowest path to the master")
 TEST_CASE("buses and sends survive saving, broken routes fall back to the master")
 {
 	Song song;
-	song.tracks.set_output({song.drums}, song.group);
-	song.tracks.add_send({song.guitar}, song.reverb);
-	song.tracks.set_send_level(song.guitar, song.reverb, -7.5f);
-	song.tracks.toggle_send_pre_fader(song.guitar, song.reverb);
+	song.routes.set_output({song.drums}, song.group);
+	song.routes.add_send({song.guitar}, song.reverb);
+	song.routes.set_send_level(song.guitar, song.reverb, -7.5f);
+	song.routes.toggle_send_pre_fader(song.guitar, song.reverb);
 
 	const auto loaded = read_project(write_project(song.project, "test"));
 	REQUIRE(loaded);
@@ -117,8 +119,8 @@ TEST_CASE("buses and sends survive saving, broken routes fall back to the master
 TEST_CASE("grouping tracks keeps the bus they already shared")
 {
 	Song song;
-	song.tracks.set_output({song.drums, song.guitar}, song.group);
-	song.tracks.set_output_to_new_bus({song.drums, song.guitar});
+	song.routes.set_output({song.drums, song.guitar}, song.group);
+	song.routes.set_output_to_new_bus({song.drums, song.guitar});
 
 	const auto inner = song.project.buses.back().id;
 	CHECK(song.selection.contains(inner));
