@@ -26,8 +26,10 @@ struct KitSound
 {
 	KitPiece piece = KitPiece::unknown;
 	SoundCharacter character;
+	int named_height = 0;
 };
 
 KitPiece kit_piece_of(const juce::String& name);
+int named_height_of(const juce::String& name);
 SoundCharacter character_of(const SampleData& sample);
 std::vector<float> kit_pans(const std::vector<KitSound>& sounds);
