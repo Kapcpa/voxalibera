@@ -184,7 +184,11 @@ TEST_CASE("no played note hangs")
 	SECTION("the note is deleted")
 	{
 		stage.snapshot.tracks[0].notes.clear();
-		stage.run(100000 / BLOCK);
+	}
+
+	SECTION("the note is cut before the playhead")
+	{
+		stage.snapshot.tracks[0].notes[0].end = 500;
 	}
 
 	SECTION("rebuilt chain")
@@ -203,6 +207,20 @@ TEST_CASE("the first note isn't lost when notes are read ahead")
 	stage.transport.play();
 	stage.run(5);
 	CHECK(stage.listener->heard == std::vector<Heard>{{0, C4, true}, {900, E4, true}, {1400, E4, false}, {1900, C4, false}});
+}
+
+TEST_CASE("a sounding note follows its new end and ignores other edits")
+{
+	Stage stage({{0, 100000, C4, 100}});
+	stage.transport.play();
+	stage.run(1);
+	stage.snapshot.tracks[0].notes = {{0, 100000, C4, 100}, {5000, 6000, E4, 100}};
+	stage.run(1);
+	CHECK(stage.listener->heard.size() == 1);
+
+	stage.snapshot.tracks[0].notes = {{0, 1000, C4, 100}};
+	stage.run(1);
+	CHECK(stage.listener->heard == std::vector<Heard>{{0, C4, true}, {1000, C4, false}});
 }
 
 TEST_CASE("playing from the middle doesn't start older notes")
@@ -338,12 +356,12 @@ TEST_CASE("MIDI clips survive writing and reading back")
 	CHECK(broken->project.tracks.front().midi_clips.empty());
 }
 
-TEST_CASE("a clip shows its notes from the highest down")
+TEST_CASE("a clip shows its notes from the highest down, on the same rows when trimmed")
 {
 	Song song;
 	song.clips.set_midi_start(song.clip, 5 * BEAT);
 	const auto shown = clip_notes(song.midi_clips()[0]);
-	CHECK(shown.rows == G4 - E4 + 1);
+	CHECK(shown.rows == G4 - C4 + 1);
 	REQUIRE(shown.notes.size() == 2);
 	CHECK(shown.notes[0].start == 0);
 	CHECK(shown.notes[0].row == G4 - E4);

@@ -31,7 +31,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
 - `log` - the log file under `~/.local/state/voxalibera/`, and `XrunWatch`, which logs dropouts at most every two seconds.
 - `project/model` - the whole project as plain data: `Project` (tempo, tracks, buses, the master, folder, change counter), `Track` (the master is one too, with the id `MASTER_TRACK`, so its effects use the same code as any track's), `Clip`, `Plugin`, the drum rack's `DrumSample`, `Pattern`, `Note` and `PatternClip`, `MidiClip`, the id types, the track colour palette, and the solo rules.
-- `project/clip_notes` - the notes of a pattern or MIDI clip for drawing it, a row per sound or pitch.
+- `project/clip_notes` - the notes of a pattern or MIDI clip for drawing it, a row per sound or pitch; trimmed notes count, so cutting a clip doesn't change its scale.
 - `project/routing` - outputs and sends between tracks and buses: allowed routes, bus order, what solo lets through, latency on the way to the master.
 - `project/edit_history` - `Edit` and `EditHistory`: every change to the project, with undo and redo.
 - `automation/parameter_automation` - `ParameterAddress` (a track's volume, pan or send, or an effect's parameter) and reading and storing the curve behind one, the lanes a track shows, and converting values to fader and knob positions.

@@ -34,8 +34,10 @@ private:
 		return silent;
 	}
 
+	void follow_edits(std::span<const NoteEvent> notes, std::int64_t position);
 	void end_note(size_t pitch, juce::MidiBuffer& events, int sample);
 
 	std::array<std::int64_t, PITCHES> ends = silent_pitches();
+	std::array<std::int64_t, PITCHES> starts{};
 	std::int64_t next_position = 0;
 };

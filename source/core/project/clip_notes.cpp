@@ -43,11 +43,10 @@ ClipNotes clip_notes(const MidiClip& clip)
 	auto lowest = Note::MAX_PITCH;
 	auto highest = 0;
 
-	for (const auto& note : clip.notes)
-		if (clip.plays(note)) {
-			lowest = std::min(lowest, note.pitch);
-			highest = std::max(highest, note.pitch);
-		}
+	for (const auto& note : clip.notes) {
+		lowest = std::min(lowest, note.pitch);
+		highest = std::max(highest, note.pitch);
+	}
 
 	for (const auto& note : clip.notes)
 		if (clip.plays(note))
