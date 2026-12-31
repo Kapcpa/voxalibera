@@ -22,10 +22,10 @@ namespace
 		return (float) std::pow(DECAYED_LEVEL, 1.0 / (seconds * sample_rate));
 	}
 
-	DrumEvent hit_of(const Note& note, const DrumSample& sample, double sample_rate, double file_rate)
+	DrumEvent hit_of(const Note& note, float velocity, const DrumSample& sample, double sample_rate, double file_rate)
 	{
 		const auto pan = stereo_balance_gains(std::clamp(note.pan, -1.0f, 1.0f));
-		const auto level = note.velocity * note.velocity;
+		const auto level = velocity * velocity;
 
 		DrumEvent event;
 		event.is_hit = true;
@@ -61,20 +61,20 @@ std::int64_t repeat_position(const Note& note, int repeat, float swing)
 
 DrumEvent audition_of(const DrumSample& sample, double sample_rate, double file_rate)
 {
-	return hit_of({}, sample, sample_rate, file_rate);
+	return hit_of({}, 1.0f, sample, sample_rate, file_rate);
 }
 
 std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const Tempo& tempo, double sample_rate, double file_rate)
 {
 	std::vector<DrumEvent> events;
 
-	const auto add_note = [&](const Note& note, std::int64_t tick) {
+	const auto add_note = [&](const Note& note, int repeat, std::int64_t tick) {
 		const auto is_hit = note.pitch == sound.sample.pitch;
 
 		if (!is_hit && !chokes(rack, sound.sample, note.pitch))
 			return;
 
-		auto event = is_hit ? hit_of(note, sound.sample, sample_rate, file_rate) : DrumEvent{};
+		auto event = is_hit ? hit_of(note, note.velocity_of(repeat), sound.sample, sample_rate, file_rate) : DrumEvent{};
 		event.position = ticks_to_samples(tick, tempo, sample_rate);
 		events.push_back(event);
 	};
@@ -90,7 +90,7 @@ std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const 
 				if (const auto tick = pass + note.position; note.position < pattern->length && tick >= clip.start && tick < clip.end())
 					for (int repeat = 0; repeat < note.repeats; ++repeat)
 						if (const auto hit = pass + repeat_position(note, repeat, pattern->swing); repeat == 0 || hit < clip.end())
-							add_note(note, hit);
+							add_note(note, repeat, hit);
 	}
 
 	std::ranges::stable_sort(events, [](const DrumEvent& first, const DrumEvent& second) { return first.position != second.position ? first.position < second.position : first.is_hit < second.is_hit; });

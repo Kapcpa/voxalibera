@@ -41,7 +41,7 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
 - `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay and choke group. Name, volume, pan, delete go through `TrackEditor` like on any track.
 - `drum_rack/pattern_editor` - `PatternEditor`: adds patterns, puts them on the track or in the selected clips, trims pattern clips. Moving, copying, splitting and deleting is in `ClipEditor`, together with audio clips.
-- `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, repeats, settings of the selected steps, the pattern's swing, length and grid; `step_cells` lays out the cells of a row, `playing_position` is where the playhead is in a pattern.
+- `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, repeats and their velocities, settings of the selected steps, the pattern's swing, length and grid; `step_cells` lays out the cells of a row, `playing_position` is where the playhead is in a pattern.
 - `drum_rack/clip_notes` - the notes of a pattern clip for drawing it, a row per sound the pattern uses.
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.

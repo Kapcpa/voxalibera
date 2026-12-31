@@ -152,7 +152,7 @@ void StepRow::paint_note(juce::Graphics& graphics, const Note& note) const
 		graphics.setColour(theme::PANEL_BORDER.interpolatedWith(shown, UNFILLED_ALPHA));
 		graphics.fillRoundedRectangle(part, CORNER_RADIUS);
 		graphics.setColour(shown);
-		graphics.fillRoundedRectangle(part.withTop(part.getBottom() - part.getHeight() * note.velocity), CORNER_RADIUS);
+		graphics.fillRoundedRectangle(part.withTop(part.getBottom() - part.getHeight() * note.velocity_of(repeat)), CORNER_RADIUS);
 	}
 
 	graphics.setColour(theme::TEXT);
@@ -179,7 +179,7 @@ void StepRow::paint_value(juce::Graphics& graphics) const
 		graphics.fillRoundedRectangle(area, CORNER_RADIUS);
 	}
 
-	const auto value = gesture->kind == GestureKind::repeat ? "x " + juce::String(note->repeats) : juce::String(juce::roundToInt(note->velocity * PERCENT)) + " %";
+	const auto value = gesture->kind == GestureKind::repeat ? "x " + juce::String(note->repeats) : juce::String(juce::roundToInt((gesture->repeat ? note->velocity_of(*gesture->repeat) : note->velocity) * PERCENT)) + " %";
 	graphics.setColour(theme::TEXT);
 	graphics.setFont(juce::FontOptions(VALUE_FONT_SIZE));
 	graphics.drawText(value, area, juce::Justification::centred, false);
@@ -202,15 +202,50 @@ void StepRow::mouseDown(const juce::MouseEvent& event)
 		return;
 	}
 
-	context.selection.clear_steps();
+	const auto drags_selected = !edits_repeats && note != nullptr && context.selection.contains(step_at(note->position));
+
+	if (!drags_selected)
+		context.selection.clear_steps();
+
 	context.steps.begin_stroke();
 
 	if (note != nullptr) {
-		gesture = Gesture{GestureKind::undecided, step_at(note->position), false, note->velocity, note->repeats, cell};
+		gesture = Gesture{GestureKind::undecided, step_at(note->position), false, note->repeats, cell, {}, {}};
+		hold_velocities(*note, (float) event.x);
 	} else if (!edits_repeats) {
-		gesture = Gesture{GestureKind::paint, step_at(cell.start), true, 0.0f, 1, cell};
+		gesture = Gesture{GestureKind::paint, step_at(cell.start), true, 1, cell, {}, {}};
 		context.steps.set_step(gesture->step, true, cell.length);
 	}
+}
+
+void StepRow::hold_velocities(const Note& note, float x)
+{
+	if (!context.selection.steps.empty()) {
+		for (const auto& step : context.selection.steps)
+			if (const auto* selected = find_note(context.project, step))
+				gesture->velocities.push_back({step, selected->velocity});
+
+		return;
+	}
+
+	auto velocity = note.velocity;
+
+	if (note.repeats > 1) {
+		const auto repeat = (tick_at(x) - note.position) * note.repeats / std::max<std::int64_t>(1, shown_length(note));
+		gesture->repeat = (int) std::clamp<std::int64_t>(repeat, 0, note.repeats - 1);
+		velocity = note.velocity_of(*gesture->repeat);
+	}
+
+	gesture->velocities.push_back({gesture->step, velocity});
+}
+
+void StepRow::change_velocities(float change)
+{
+	for (const auto& [step, velocity] : gesture->velocities)
+		if (gesture->repeat)
+			context.steps.set_repeat_velocity(step, *gesture->repeat, velocity + change);
+		else
+			context.steps.set_velocity(step, velocity + change);
 }
 
 void StepRow::choose_kind(const juce::MouseEvent& event)
@@ -221,6 +256,7 @@ void StepRow::choose_kind(const juce::MouseEvent& event)
 		gesture->kind = GestureKind::velocity;
 	else {
 		gesture->kind = GestureKind::paint;
+		context.selection.clear_steps();
 		context.steps.set_step(gesture->step, false);
 	}
 }
@@ -245,7 +281,7 @@ void StepRow::mouseDrag(const juce::MouseEvent& event)
 	else if (gesture->kind == GestureKind::repeat)
 		change_repeats_to(cell, distance);
 	else
-		context.steps.set_velocity(gesture->step, gesture->velocity + (float) distance * VELOCITY_PER_PIXEL);
+		change_velocities((float) distance * VELOCITY_PER_PIXEL);
 }
 
 void StepRow::paint_cells_to(const StepCell& cell)
@@ -289,8 +325,10 @@ void StepRow::change_repeats_to(const StepCell& cell, int distance)
 
 void StepRow::mouseUp(const juce::MouseEvent&)
 {
-	if (gesture && gesture->kind == GestureKind::undecided && !edits_repeats)
+	if (gesture && gesture->kind == GestureKind::undecided && !edits_repeats) {
+		context.selection.clear_steps();
 		context.steps.set_step(gesture->step, false);
+	}
 
 	gesture.reset();
 	repaint();

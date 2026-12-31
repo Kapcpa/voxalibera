@@ -3,6 +3,7 @@
 #include "engine/automation.h"
 #include "engine/musical_grid.h"
 
+#include <algorithm>
 #include <juce_core/juce_core.h>
 
 #include <array>
@@ -69,7 +70,9 @@ struct Note
 	float pan = 0.0f;
 	float decay = 0.0f;
 	int repeats = 1;
+	std::array<float, MAX_REPEATS> accents{};
 
+	float velocity_of(int repeat) const { return repeats == 1 ? velocity : std::clamp(velocity + accents[(size_t) repeat], 0.0f, 1.0f); }
 	bool operator==(const Note&) const = default;
 };
 

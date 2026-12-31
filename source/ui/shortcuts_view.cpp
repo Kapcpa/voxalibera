@@ -67,6 +67,8 @@ namespace
 			 {"+ next to the patterns", "Copy the pattern into a new one"},
 			 {"Click or drag across steps", "Turn steps on or off"},
 			 {"Drag a step up or down", "Velocity, or repeats when Repeat is on"},
+			 {"Drag one hit of a repeated step", "Velocity of that hit"},
+			 {"Drag a selected step up or down", "Velocity of all selected steps"},
 			 {"Drag across with Repeat on", "Give every step the same repeats"},
 			 {"Shift+Click a step", "Select it, the knobs change only selected steps"},
 			 {"Delete", "Remove the selected steps"},

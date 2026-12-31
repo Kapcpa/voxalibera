@@ -9,6 +9,7 @@
 #include "core/project/routing.h"
 #include "engine/mix_renderer.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -655,4 +656,39 @@ TEST_CASE("a repeated step plays evenly inside its length")
 	beat.steps.set_repeats({beat.verse, 36, 0}, 100);
 	CHECK(find_note(beat.project, {beat.verse, 36, 0})->repeats == Note::MAX_REPEATS);
 	CHECK(read_project(write_project(beat.project, "test"))->project.find_pattern(beat.verse)->notes == beat.project.find_pattern(beat.verse)->notes);
+}
+
+TEST_CASE("each hit of a repeated step has its own velocity and the step's velocity moves them together")
+{
+	Beat beat;
+	const Step step{beat.verse, 36, 0};
+	beat.patterns.set_clip_start(beat.clip, 0);
+	beat.steps.set_velocity(step, 0.8f);
+	beat.steps.set_repeats(step, 3);
+	beat.steps.set_repeat_velocity(step, 0, 0.4f);
+	beat.steps.set_repeat_velocity(step, 1, 0.6f);
+	beat.steps.set_repeat_velocity(step, 3, 0.1f);
+
+	const auto* note = find_note(beat.project, step);
+	CHECK(note->velocity_of(0) == Catch::Approx(0.4f));
+	CHECK(note->velocity_of(1) == Catch::Approx(0.6f));
+	CHECK(note->velocity_of(2) == Catch::Approx(0.8f));
+
+	const auto events = drum_events(beat.drum_track(), beat.drum_track().sounds[0], {}, RATE, RATE);
+	REQUIRE(events.size() >= 3);
+	CHECK(events[1].gains.left / events[0].gains.left == Catch::Approx(2.25f));
+	CHECK(events[2].gains.left / events[0].gains.left == Catch::Approx(4.0f));
+
+	const auto loaded = read_project(write_project(beat.project, "test"));
+	REQUIRE(loaded);
+	const auto* loaded_note = find_note(loaded->project, step);
+	REQUIRE(loaded_note != nullptr);
+	CHECK(loaded_note->velocity_of(0) == Catch::Approx(0.4f));
+	CHECK(loaded_note->velocity_of(1) == Catch::Approx(0.6f));
+
+	beat.steps.set_velocity(step, 0.6f);
+	note = find_note(beat.project, step);
+	CHECK(note->velocity_of(0) == Catch::Approx(0.2f));
+	CHECK(note->velocity_of(1) == Catch::Approx(0.4f));
+	CHECK(note->velocity_of(2) == Catch::Approx(0.6f));
 }
