@@ -89,6 +89,7 @@ public:
 	void duplicate_selected();
 
 private:
+	bool can_land(int track_offset) const;
 	std::vector<ClipId> add_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset);
 	void select_only(std::vector<ClipId> ids);
 	void forget_inactive();

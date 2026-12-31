@@ -215,6 +215,7 @@ namespace
 		object->setProperty("plugins", plugins);
 
 		if (track.kind == TrackKind::drum_rack) {
+			object->setProperty("shows-sounds", track.shows_sounds);
 			object->setProperty("sounds", write_list(track.sounds, write_sound));
 			object->setProperty("patterns", write_list(track.patterns, write_pattern));
 			object->setProperty("pattern-clips", write_list(track.pattern_clips, write_pattern_clip));
@@ -344,6 +345,7 @@ namespace
 
 		auto rack = read_bus(json);
 		rack.kind = TrackKind::drum_rack;
+		rack.shows_sounds = (bool) read(json, "shows-sounds", true);
 		rack.sounds = read_list(json, "sounds", read_sound);
 		rack.patterns = read_list(json, "patterns", read_pattern);
 		rack.pattern_clips = read_list(json, "pattern-clips", read_pattern_clip);

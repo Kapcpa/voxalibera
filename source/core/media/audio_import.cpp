@@ -8,13 +8,6 @@ namespace
 	constexpr int BITS_PER_SAMPLE = 24;
 	constexpr auto WAV_EXTENSION = ".wav";
 
-	std::unique_ptr<juce::AudioFormatReader> open_reader(const juce::File& file)
-	{
-		juce::AudioFormatManager formats;
-		formats.registerBasicFormats();
-		return std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(file));
-	}
-
 	bool convert_to_wav(juce::AudioFormatReader& reader, const juce::File& target)
 	{
 		std::unique_ptr<juce::OutputStream> stream = target.createOutputStream();
@@ -50,39 +43,44 @@ bool is_importable_audio(const juce::File& file)
 	return file.existsAsFile() && formats.findFormatForFileExtension(file.getFileExtension()) != nullptr;
 }
 
-bool import_audio_file(AppContext& context, const juce::File& file, ImportPlace import_place)
+std::unique_ptr<juce::AudioFormatReader> open_audio(const juce::File& file)
 {
-	auto source_reader = open_reader(file);
+	juce::AudioFormatManager formats;
+	formats.registerBasicFormats();
+	return std::unique_ptr<juce::AudioFormatReader>(formats.createReaderFor(file));
+}
 
-	if (source_reader == nullptr)
-		return false;
-
-	auto& project = context.project;
-
+juce::String copy_audio_into_project(Project& project, const juce::File& file, juce::AudioFormatReader& reader)
+{
 	if (project.folder == juce::File())
 		project.folder = new_unsaved_project_folder();
 
 	const auto target = project.folder.getChildFile(AUDIO_FOLDER).getNonexistentChildFile(file.getFileNameWithoutExtension(), WAV_EXTENSION);
 
-	if (!place_in_project(file, *source_reader, target)) {
-		target.deleteFile();
+	if (place_in_project(file, reader, target) && open_audio(target) != nullptr)
+		return relative_media_path(project.folder, target);
+
+	target.deleteFile();
+	return {};
+}
+
+bool import_audio_file(AppContext& context, const juce::File& file, ImportPlace import_place)
+{
+	auto& project = context.project;
+	const auto source_reader = open_audio(file);
+	const auto imported = source_reader != nullptr ? copy_audio_into_project(project, file, *source_reader) : juce::String();
+
+	if (imported.isEmpty())
 		return false;
-	}
 
-	const auto reader = open_reader(target);
-
-	if (reader == nullptr) {
-		target.deleteFile();
-		return false;
-	}
-
+	const auto reader = open_audio(project.folder.getChildFile(imported));
 	const auto timeline = timeline_rate(project, context.engine.sample_rate.load());
 
 	if (project.sample_rate <= 0.0)
 		project.sample_rate = timeline;
 
 	Clip clip;
-	clip.file = relative_media_path(project.folder, target);
+	clip.file = imported;
 	clip.length = convert_samples(reader->lengthInSamples, reader->sampleRate, timeline);
 	clip.source_length = clip.length;
 	clip.start = import_place.start;
@@ -91,7 +89,7 @@ bool import_audio_file(AppContext& context, const juce::File& file, ImportPlace 
 	auto edit = context.edits.begin("Import");
 
 	TrackId track;
-	if (import_place.track && project.find_track(*import_place.track)) {
+	if (import_place.track && project.is_audio_track(*import_place.track)) {
 		track = *import_place.track;
 	} else {
 		track = context.tracks.add(edit, {file.getFileNameWithoutExtension(), channels, TrackInput{TrackInput::NONE}});

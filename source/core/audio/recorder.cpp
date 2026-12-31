@@ -55,7 +55,7 @@ std::vector<TrackId> Recorder::tracks_to_record()
 	auto edit = edits.begin("Arm Track");
 
 	for (const auto id : selection.tracks)
-		if (!project.is_bus(id))
+		if (project.is_audio_track(id))
 			edit.set(id, &Track::armed, true);
 
 	edit.commit();

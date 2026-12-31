@@ -143,6 +143,8 @@ void EnginePublisher::add_drums(TrackPlayback& playback, const Track& rack, cons
 	const auto existing = state.drum_voices.find(sound.id);
 	const auto reusable = existing != state.drum_voices.end() && existing->second->sample_data() == sample;
 	playback.drum_voices = used.drum_voices[sound.id] = reusable ? existing->second : std::make_shared<DrumVoices>(sample, pitch_kernels(resampler_taps));
+	playback.sound = sound.id.value;
+	playback.audition = audition_of(sound.sample, rate, sample->rate);
 	playback.drum_events = drum_events(rack, sound, project.tempo, rate, sample->rate);
 }
 

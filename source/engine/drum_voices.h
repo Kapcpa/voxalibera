@@ -56,6 +56,7 @@ public:
 	void render(std::span<const DrumEvent> events, std::int64_t position, juce::AudioBuffer<float>& target, int offset, int count);
 	void ring(juce::AudioBuffer<float>& target, int offset, int count);
 	void cut();
+	void strike(const DrumEvent& event);
 	const std::shared_ptr<const SampleData>& sample_data() const { return sample; }
 
 private:

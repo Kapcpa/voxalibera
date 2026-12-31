@@ -54,6 +54,14 @@ namespace
 
 void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* const* outputs, int output_count, int sample_count, Transport::Block block, int buffer_offset)
 {
+	const auto just_stopped = was_playing && !block.playing;
+	was_playing = block.playing;
+
+	if (just_stopped && !snapshot.drums_ring_after_stop)
+		cut_drums(snapshot);
+
+	strike_auditions(snapshot);
+
 	for (int offset = 0; offset < sample_count; offset += CHUNK_SAMPLES) {
 		const auto chunk = std::min(CHUNK_SAMPLES, sample_count - offset);
 		auto chunk_block = block;
@@ -63,6 +71,23 @@ void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* c
 		render_chunk(snapshot, inputs, buffer_offset + offset, chunk, chunk_block);
 		write_outputs(outputs, output_count, buffer_offset + offset, chunk);
 	}
+}
+
+void MixRenderer::cut_drums(const EngineSnapshot& snapshot)
+{
+	for (const auto& track : snapshot.tracks)
+		if (track.drum_voices != nullptr)
+			track.drum_voices->cut();
+}
+
+void MixRenderer::strike_auditions(const EngineSnapshot& snapshot)
+{
+	int sound = 0;
+
+	while (auditions.pop(sound))
+		for (const auto& track : snapshot.tracks)
+			if (track.drum_voices != nullptr && track.sound == sound)
+				track.drum_voices->strike(track.audition);
 }
 
 void MixRenderer::render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block)
@@ -112,9 +137,6 @@ void MixRenderer::render_track(const TrackPlayback& track, Inputs inputs, int of
 		if (before_loop_end < sample_count)
 			add_sources(track, block.loop.start, sample_count - before_loop_end, before_loop_end);
 	} else if (track.drum_voices != nullptr) {
-		if (!snapshot.drums_ring_after_stop)
-			track.drum_voices->cut();
-
 		track.drum_voices->ring(track_buffer, 0, sample_count);
 	}
 

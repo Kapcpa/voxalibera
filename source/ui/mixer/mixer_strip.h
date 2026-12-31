@@ -30,6 +30,7 @@ public:
 
 private:
 	void show_menu();
+	bool is_sound() const { return context.project.find_rack_of(id) != nullptr; }
 	void follow_automation();
 	void show_pan(float position);
 	void set_volume(float volume_db);

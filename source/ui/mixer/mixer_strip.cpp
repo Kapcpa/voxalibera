@@ -252,7 +252,7 @@ void MixerStrip::resized()
 void MixerStrip::show_menu()
 {
 	juce::PopupMenu menu;
-	menu.addItem("Show automation", [strip = juce::Component::SafePointer<MixerStrip>(this)] {
+	menu.addItem("Show automation", !is_sound(), false, [strip = juce::Component::SafePointer<MixerStrip>(this)] {
 		if (strip != nullptr && strip->on_show_automation)
 			strip->on_show_automation(strip->id);
 	});

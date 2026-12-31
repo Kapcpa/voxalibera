@@ -61,6 +61,14 @@ namespace
 			 {"Click colour strip", "Change colour"},
 			 {"Double-click fader, pan or knob", "Reset"},
 		 }},
+		{"Drum rack",
+		 {
+			 {"Double-click a rack on the timeline", "Open the drum rack"},
+			 {"Drop audio files", "Add them as sounds"},
+			 {"Drop a file on a sound's name", "Replace its sample"},
+			 {"Click a sound", "Select and play it"},
+			 {"Right-click a sound", "Rename, replace, delete"},
+		 }},
 		{"Effect chain",
 		 {
 			 {"Click effect, click again", "Select, then open its window"},

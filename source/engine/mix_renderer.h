@@ -2,6 +2,7 @@
 
 #include "engine/engine_snapshot.h"
 #include "engine/levels.h"
+#include "engine/lock_free.h"
 #include "engine/transport.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -13,6 +14,7 @@ class MixRenderer
 public:
 	static constexpr int CHUNK_SAMPLES = 2048;
 	static constexpr size_t MAX_TRACK_METERS = 256;
+	static constexpr size_t AUDITION_CAPACITY = 32;
 	static constexpr int RESAMPLE_SAMPLES = (int) (CHUNK_SAMPLES * ResamplingKernel::MAX_STEP) + ResamplingKernel::MAX_TAPS + 2;
 
 	struct Inputs
@@ -25,8 +27,11 @@ public:
 
 	std::array<LevelMeter, MAX_TRACK_METERS> track_meters;
 	LevelMeter master_meter;
+	LockFreeQueue<int, AUDITION_CAPACITY> auditions;
 
 private:
+	static void cut_drums(const EngineSnapshot& snapshot);
+	void strike_auditions(const EngineSnapshot& snapshot);
 	void render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block);
 	void render_track(const TrackPlayback& track, Inputs inputs, int offset, int sample_count, Transport::Block block, const EngineSnapshot& snapshot);
 	void add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination);
@@ -45,6 +50,7 @@ private:
 	void write_outputs(float* const* outputs, int output_count, int offset, int sample_count);
 	void apply_fades(const ClipPlayback& clip, std::int64_t from, int count, int destination);
 
+	bool was_playing = false;
 	juce::AudioBuffer<float> track_buffer{2, CHUNK_SAMPLES};
 	juce::AudioBuffer<float> clip_buffer{2, CHUNK_SAMPLES};
 	juce::AudioBuffer<float> route_buffer{2, CHUNK_SAMPLES};

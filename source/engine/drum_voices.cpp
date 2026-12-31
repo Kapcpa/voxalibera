@@ -51,10 +51,7 @@ void DrumVoices::render(std::span<const DrumEvent> events, std::int64_t position
 		const auto until = (int) (event->position - position);
 		ring(target, offset + done, until - done);
 		done = until;
-		cut();
-
-		if (event->is_hit)
-			hit(*event);
+		strike(*event);
 	}
 
 	ring(target, offset + done, count - done);
@@ -72,6 +69,14 @@ void DrumVoices::cut()
 	for (auto& voice : voices)
 		if (voice.active && voice.cut_remaining == 0)
 			voice.cut_remaining = CUT_SAMPLES;
+}
+
+void DrumVoices::strike(const DrumEvent& event)
+{
+	cut();
+
+	if (event.is_hit)
+		hit(event);
 }
 
 void DrumVoices::hit(const DrumEvent& event)

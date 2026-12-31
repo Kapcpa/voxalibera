@@ -39,6 +39,8 @@ Application state. `project/` is the song document and its files, `audio/` talks
 - `project/recent_projects` - the last opened projects, in `~/.local/state/voxalibera/recent.json`.
 - `audio/device_session` - opening devices, borrowing them from PipeWire, PipeWire properties for JACK, re-applying saved interface settings (input source, hardware monitor).
 - `audio/engine_publisher` - turns the project into engine snapshots when it changes: solo, gains, pan, opened files, meter slots, project positions converted to device samples, resamplers; `build_snapshot` also builds the export's snapshot at another rate with its own plugin chains.
+- `drum_rack/drum_rack_editor` - `DrumRackEditor`: a new rack with its first pattern and clip, new sounds, their sample, tuning, decay and choke group. Name, volume, pan, delete go through `TrackEditor` like on any track.
+- `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them into clips.
@@ -129,8 +131,12 @@ Linux specifics. The only place that includes ALSA, sd-bus or PipeWire.
 
 Views. They read state every frame and call into `core/` on user input; they never change the project directly.
 
-- `main_view` - the main window's zones: transport bar, tracks area, mixer.
-- `mixer/mixer_view` - the master strip on the left, then one strip per track and per bus, scrolling sideways.
+- `main_view` - the main window's zones: transport bar, tracks area, effect chain or drum rack, mixer.
+- `drum_rack/drum_rack_view` - the drum rack panel above the mixer, in the same place as the effect chain: the sounds of the selected (or last shown) rack, adding and replacing samples from a file dialog or by dropping files.
+- `drum_rack/sound_row` - one sound: name, mute, solo; a click plays it.
+- `drum_rack/sound_controls` - tune, decay and choke group of the selected sound; its volume and pan are on its mixer strip.
+- `mixer/mixer_view` - the master strip on the left, then one strip per track (a rack's sounds follow it unless folded) and per bus, scrolling sideways.
+- `mixer/fold_button` - the narrow bar right of a rack's strip that folds its sounds.
 - `mixer/mixer_strip` - pan, values, fader with meter, FX, mute, solo and a colour name plate; the master keeps the same sections so all faders line up, and has its own FX button; a dot marks automation.
 - `shortcuts_view` - the Keyboard Shortcuts dialog: the commands with keys, and the mouse gestures.
 - `export_dialog` - the Export Mix dialog: file, format, range (whole song or the loop range), length, progress.
@@ -153,7 +159,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `tracks/ruler_view` - bar numbers, grid ticks, the current grid step and the loop range; click to move the playhead (and clear the range), drag to select a range, drag its edges to change it.
 - `tracks/clip_painter` - draws a clip with its waveform (one band per channel).
 - `tracks/input_choices` - the inputs a track can record from, for Track Settings and the chain.
-- `tracks/track_dialog` - the New Track and Track Settings dialog: name, mono or stereo, input.
+- `tracks/track_dialog` - the New Track and Track Settings dialog: name, audio track or drum rack, mono or stereo, input.
 - `plugins/plugin_chain_view` - the effect chain panel above the mixer, for the selected track or the master: the chain row in a sideways scroll, the side menu (Add, Open, Remove, Bypass), and the plugin windows.
 - `plugins/plugin_chain_row` - the track, effect slots, wires with `+` and the branches to its sources and outputs; selecting, opening, dragging effects onto wires.
 - `plugins/route_column`, `plugins/route_row` - a column of connections at either end of the chain, and one connection in it: click goes there, drag sets a send's level, right click for pre-fader.

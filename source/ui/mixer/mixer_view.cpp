@@ -2,6 +2,8 @@
 
 #include "ui/theme.h"
 
+#include <algorithm>
+
 namespace
 {
 	constexpr int BUS_GAP = 8;
@@ -38,8 +40,13 @@ std::vector<const Track*> MixerView::shown_tracks() const
 {
 	std::vector<const Track*> shown;
 
-	for (const auto& track : context.project.tracks)
+	for (const auto& track : context.project.tracks) {
 		shown.push_back(&track);
+
+		if (track.shows_sounds)
+			for (const auto& sound : track.sounds)
+				shown.push_back(&sound);
+	}
 
 	for (const auto& bus : context.project.buses)
 		shown.push_back(&bus);
@@ -53,6 +60,7 @@ void MixerView::update()
 		shown_project_revision = context.project.revision;
 		shown_selection_revision = context.selection.revision;
 		sync_strips();
+		sync_fold_buttons();
 		layout_strips();
 	}
 
@@ -64,9 +72,10 @@ void MixerView::update()
 
 void MixerView::sync_strips()
 {
-	std::erase_if(strips, [&](const auto& entry) { return context.project.find_track(entry.first) == nullptr; });
+	const auto shown_strips = shown_tracks();
+	std::erase_if(strips, [&](const auto& entry) { return std::ranges::find(shown_strips, entry.first, &Track::id) == shown_strips.end(); });
 
-	for (const auto* shown : shown_tracks()) {
+	for (const auto* shown : shown_strips) {
 		const auto& track = *shown;
 		auto& strip = strips[track.id];
 
@@ -83,16 +92,51 @@ void MixerView::sync_strips()
 	master.show_master(context.project.master, context.project.master_volume_db, context.selection.master, &context.engine.mixer.master_meter);
 }
 
+void MixerView::sync_fold_buttons()
+{
+	std::erase_if(fold_buttons, [&](const auto& entry) {
+		const auto* rack = context.project.find_track(entry.first);
+		return rack == nullptr || rack->sounds.empty();
+	});
+
+	for (const auto& track : context.project.tracks) {
+		if (track.sounds.empty())
+			continue;
+
+		auto& button = fold_buttons[track.id];
+
+		if (button == nullptr) {
+			button = std::make_unique<FoldButton>();
+			button->onClick = [this, id = track.id] { context.tracks.toggle(id, &Track::shows_sounds, "Show Sounds"); };
+			strip_row.addAndMakeVisible(*button);
+		}
+
+		button->show(track.shows_sounds);
+	}
+}
+
 void MixerView::layout_strips()
 {
-	const auto shown = shown_tracks();
-	const auto track_count = context.project.tracks.size();
-	const auto left_of = [&](size_t position) { return (int) position * MixerStrip::WIDTH + (position >= track_count ? BUS_GAP : 0); };
-	strip_row.setSize(left_of(shown.size()), viewport.getMaximumVisibleHeight());
+	const auto height = viewport.getMaximumVisibleHeight();
+	const auto& buses = context.project.buses;
+	auto x = 0;
 
-	for (size_t position = 0; position < shown.size(); ++position)
-		if (const auto strip = strips.find(shown[position]->id); strip != strips.end())
-			strip->second->setBounds(left_of(position), 0, MixerStrip::WIDTH, strip_row.getHeight());
+	for (const auto* track : shown_tracks()) {
+		if (!buses.empty() && track->id == buses.front().id)
+			x += BUS_GAP;
+
+		if (const auto strip = strips.find(track->id); strip != strips.end())
+			strip->second->setBounds(x, 0, MixerStrip::WIDTH, height);
+
+		x += MixerStrip::WIDTH;
+
+		if (const auto button = fold_buttons.find(track->id); button != fold_buttons.end()) {
+			button->second->setBounds(x, 0, FoldButton::WIDTH, height);
+			x += FoldButton::WIDTH;
+		}
+	}
+
+	strip_row.setSize(x, height);
 }
 
 void MixerView::paint(juce::Graphics& graphics)

@@ -48,6 +48,11 @@ std::int64_t swung_position(std::int64_t position, float swing)
 	return pair_start + std::llround(swung * SWING_PAIR_TICKS);
 }
 
+DrumEvent audition_of(const DrumSample& sample, double sample_rate, double file_rate)
+{
+	return hit_of({}, sample, sample_rate, file_rate);
+}
+
 std::vector<DrumEvent> drum_events(const Track& rack, const Track& sound, const Tempo& tempo, double sample_rate, double file_rate)
 {
 	std::vector<DrumEvent> events;

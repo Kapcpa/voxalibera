@@ -1,5 +1,6 @@
 #include "ui/tracks/timeline_view.h"
 
+#include "core/drum_rack/sample_import.h"
 #include "core/media/project_folders.h"
 #include "core/project/automation.h"
 #include "core/project/takes.h"
@@ -68,6 +69,11 @@ void TimelineView::filesDropped(const juce::StringArray& files, int x, int y)
 	const auto place = import_place_at(x, y);
 	drop_place.reset();
 	repaint();
+
+	if (const auto* track = place.track ? context.project.find_track(*place.track) : nullptr; track != nullptr && track->kind == TrackKind::drum_rack) {
+		import_samples(context, track->id, files);
+		return;
+	}
 
 	for (const auto& path : files)
 		import_audio_file(context, juce::File(path), place);
@@ -253,6 +259,14 @@ void TimelineView::mouseUp(const juce::MouseEvent& event)
 	mouse.up(event);
 	setMouseCursor(mouse.cursor_at(event.getPosition()));
 	repaint();
+}
+
+void TimelineView::mouseDoubleClick(const juce::MouseEvent& event)
+{
+	const auto index = layout.track_index_at(event.y);
+
+	if (index >= 0 && index < (int) context.project.tracks.size() && context.project.tracks[(size_t) index].kind == TrackKind::drum_rack && on_open_rack)
+		on_open_rack(context.project.tracks[(size_t) index].id);
 }
 
 void TimelineView::mouseMove(const juce::MouseEvent& event)

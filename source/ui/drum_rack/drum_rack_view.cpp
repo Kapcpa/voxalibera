@@ -1,0 +1,244 @@
+#include "ui/drum_rack/drum_rack_view.h"
+
+#include "core/drum_rack/sample_import.h"
+#include "core/media/audio_import.h"
+#include "ui/theme.h"
+
+#include <algorithm>
+
+namespace
+{
+	constexpr auto NO_RACK_TEXT = "Select a drum rack, or add one with Ctrl+T";
+	constexpr auto NO_SOUNDS_TEXT = "Drop samples here";
+	constexpr float HINT_FONT_SIZE = 13.0f;
+	constexpr float TITLE_FONT_SIZE = 14.0f;
+	constexpr int HEADER_HEIGHT = 34;
+	constexpr int HEADER_PADDING = 5;
+	constexpr int ADD_BUTTON_MARGIN = 4;
+}
+
+DrumRackView::DrumRackView(AppContext& context) : context(context), controls(context)
+{
+	title.setFont(juce::FontOptions(TITLE_FONT_SIZE, juce::Font::bold));
+	title.setInterceptsMouseClicks(false, false);
+	add_button.setWantsKeyboardFocus(false);
+	add_button.setColour(juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+	add_button.setColour(juce::TextButton::textColourOffId, theme::DIM_TEXT.brighter(0.5f));
+	add_button.onClick = [this] { choose_files("Add Sounds", true, [this](const juce::StringArray& paths) { add_files(paths); }); };
+	viewport.setViewedComponent(&list, false);
+	viewport.setScrollBarsShown(true, false);
+
+	addAndMakeVisible(title);
+	list.addAndMakeVisible(add_button);
+	addAndMakeVisible(viewport);
+	addChildComponent(controls);
+}
+
+const Track* DrumRackView::find_rack() const
+{
+	const auto& project = std::as_const(context.project);
+	const auto is_rack = [](const Track* track) { return track != nullptr && track->kind == TrackKind::drum_rack; };
+
+	if (!context.selection.tracks.empty()) {
+		const auto selected = context.selection.tracks.front();
+
+		if (const auto* rack = project.find_rack_of(selected))
+			return rack;
+
+		if (const auto* track = project.find_track(selected); is_rack(track))
+			return track;
+	}
+
+	if (const auto* track = project.find_track(shown_rack); is_rack(track))
+		return track;
+
+	const auto first = std::ranges::find(project.tracks, TrackKind::drum_rack, &Track::kind);
+	return first == project.tracks.end() ? nullptr : &*first;
+}
+
+const Track* DrumRackView::selected_sound() const
+{
+	if (context.selection.tracks.empty())
+		return nullptr;
+
+	const auto id = context.selection.tracks.front();
+	return context.project.find_rack_of(id) == nullptr ? nullptr : std::as_const(context.project).find_track(id);
+}
+
+void DrumRackView::update()
+{
+	if (!isVisible()) {
+		shown_project_revision = -1;
+		return;
+	}
+
+	if (context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision) {
+		shown_project_revision = context.project.revision;
+		shown_selection_revision = context.selection.revision;
+		refresh();
+	}
+}
+
+void DrumRackView::refresh()
+{
+	const auto* rack = find_rack();
+	shown_rack = rack != nullptr ? rack->id : TrackId{};
+	title.setText(rack != nullptr ? rack->name : juce::String(), juce::dontSendNotification);
+	viewport.setVisible(rack != nullptr);
+	controls.show(selected_sound());
+
+	if (rack != nullptr)
+		sync_rows(*rack);
+	else
+		rows.clear();
+
+	layout_rows();
+	repaint();
+}
+
+void DrumRackView::sync_rows(const Track& rack)
+{
+	std::erase_if(rows, [&](const auto& entry) { return std::ranges::find(rack.sounds, entry.first, &Track::id) == rack.sounds.end(); });
+
+	for (const auto& sound : rack.sounds) {
+		auto& row = rows[sound.id];
+
+		if (row == nullptr) {
+			row = std::make_unique<SoundRow>(context, sound.id);
+			row->on_replace = [this](TrackId id) {
+				choose_files("Replace Sample", false, [this, id](const juce::StringArray& paths) { replace(id, juce::File(paths[0])); });
+			};
+			list.addAndMakeVisible(*row);
+		}
+
+		row->show(sound, context.selection.contains(sound.id));
+	}
+}
+
+void DrumRackView::layout_rows()
+{
+	const auto* rack = std::as_const(context.project).find_track(shown_rack);
+
+	if (rack == nullptr)
+		return;
+
+	const auto rows_height = (int) rack->sounds.size() * SoundRow::HEIGHT;
+	list.setSize(viewport.getMaximumVisibleWidth(), rows_height + SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN);
+	add_button.setBounds(juce::Rectangle<int>(0, rows_height, SoundRow::NAME_WIDTH, SoundRow::HEIGHT + 2 * ADD_BUTTON_MARGIN).reduced(ADD_BUTTON_MARGIN));
+
+	for (size_t position = 0; position < rack->sounds.size(); ++position)
+		if (const auto row = rows.find(rack->sounds[position].id); row != rows.end())
+			row->second->setBounds(0, (int) position * SoundRow::HEIGHT, list.getWidth(), SoundRow::HEIGHT);
+}
+
+void DrumRackView::add_files(const juce::StringArray& paths)
+{
+	if (!shown_rack.is_valid())
+		return;
+
+	if (const auto unreadable = import_samples(context, shown_rack, paths); !unreadable.isEmpty() && on_unreadable_files)
+		on_unreadable_files(unreadable);
+}
+
+void DrumRackView::replace(TrackId sound, const juce::File& file)
+{
+	if (!replace_sample(context, sound, file) && on_unreadable_files)
+		on_unreadable_files({file.getFileName()});
+}
+
+void DrumRackView::choose_files(const juce::String& chooser_title, bool several, const std::function<void(const juce::StringArray&)>& on_chosen)
+{
+	file_chooser = std::make_unique<juce::FileChooser>(chooser_title, juce::File::getSpecialLocation(juce::File::userHomeDirectory), importable_audio_wildcard());
+	const auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | (several ? juce::FileBrowserComponent::canSelectMultipleItems : 0);
+
+	file_chooser->launchAsync(flags, [on_chosen](const juce::FileChooser& chooser) {
+		juce::StringArray paths;
+
+		for (const auto& file : chooser.getResults())
+			paths.add(file.getFullPathName());
+
+		if (!paths.isEmpty())
+			on_chosen(paths);
+	});
+}
+
+bool DrumRackView::isInterestedInFileDrag(const juce::StringArray& files)
+{
+	return shown_rack.is_valid() && std::ranges::any_of(files, [](const auto& path) { return is_importable_audio(juce::File(path)); });
+}
+
+TrackId DrumRackView::sound_under(int x, int y) const
+{
+	const auto position = list.getLocalPoint(this, juce::Point(x, y));
+
+	if (!viewport.isVisible() || !viewport.getBounds().contains(x, y) || position.x >= SoundRow::NAME_WIDTH)
+		return {};
+
+	for (const auto& [id, row] : rows)
+		if (row->getBounds().contains(position))
+			return id;
+
+	return {};
+}
+
+void DrumRackView::show_drop(bool dragging, TrackId target)
+{
+	files_dragged = dragging && !target.is_valid();
+
+	for (const auto& [id, row] : rows)
+		row->show_drop_target(id == target);
+
+	repaint();
+}
+
+void DrumRackView::fileDragMove(const juce::StringArray& files, int x, int y)
+{
+	show_drop(true, files.size() == 1 ? sound_under(x, y) : TrackId{});
+}
+
+void DrumRackView::fileDragExit(const juce::StringArray&)
+{
+	show_drop(false, {});
+}
+
+void DrumRackView::filesDropped(const juce::StringArray& files, int x, int y)
+{
+	const auto target = files.size() == 1 ? sound_under(x, y) : TrackId{};
+	show_drop(false, {});
+
+	if (target.is_valid())
+		replace(target, juce::File(files[0]));
+	else
+		add_files(files);
+}
+
+void DrumRackView::paint(juce::Graphics& graphics)
+{
+	graphics.fillAll(theme::WINDOW_BACKGROUND);
+	graphics.setColour(theme::PANEL_BORDER);
+	graphics.drawHorizontalLine(0, 0.0f, (float) getWidth());
+
+	if (files_dragged) {
+		graphics.setColour(theme::DROP_TARGET);
+		graphics.fillRect(getLocalBounds());
+	}
+
+	if (!rows.empty())
+		return;
+
+	graphics.setColour(theme::DIM_TEXT);
+	graphics.setFont(juce::FontOptions(HINT_FONT_SIZE, juce::Font::bold));
+	graphics.drawText(shown_rack.is_valid() ? NO_SOUNDS_TEXT : NO_RACK_TEXT, getLocalBounds(), juce::Justification::centred, false);
+}
+
+void DrumRackView::resized()
+{
+	auto area = getLocalBounds().withTrimmedTop(1);
+	controls.setBounds(area.removeFromRight(SoundControls::WIDTH));
+
+	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_PADDING);
+	title.setBounds(header);
+
+	viewport.setBounds(area);
+	layout_rows();
+}

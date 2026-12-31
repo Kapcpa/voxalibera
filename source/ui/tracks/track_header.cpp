@@ -27,6 +27,7 @@ namespace
 	constexpr double MAX_VOLUME_DB = 6.0;
 	constexpr double VOLUME_STEP_DB = 0.1;
 	constexpr double VOLUME_SKEW_CENTRE_DB = -12.0;
+	constexpr auto DRUM_RACK_DETAILS = "Drum rack";
 	constexpr auto BUS_DETAILS = "Bus";
 	constexpr auto MASTER_DETAILS = "Main output";
 }
@@ -72,7 +73,7 @@ TrackHeader::TrackHeader(AppContext& context, TrackId id) : context(context), id
 	for (auto* child : std::initializer_list<juce::Component*>{&name, &details, &plugins_button, &arm_button, &mute_button, &solo_button, &volume, &takes_count, &keep_comp_button})
 		addAndMakeVisible(child);
 
-	arm_button.setVisible(is_track());
+	arm_button.setVisible(is_audio_track());
 	mute_button.setVisible(!is_master());
 	solo_button.setVisible(!is_master());
 }
@@ -81,6 +82,9 @@ juce::String TrackHeader::describe_details(const Track& track) const
 {
 	if (is_master())
 		return MASTER_DETAILS;
+
+	if (track.kind == TrackKind::drum_rack)
+		return DRUM_RACK_DETAILS;
 
 	return is_track() ? describe_channels(track.channels) + " · " + describe_input(track.input, track.channels) : juce::String(BUS_DETAILS);
 }

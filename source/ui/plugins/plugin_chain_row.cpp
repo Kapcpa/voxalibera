@@ -74,7 +74,7 @@ void PluginChainRow::show_routes(const Track& track)
 
 void PluginChainRow::rebuild(const Track& track)
 {
-	has_sources = track.id == MASTER_TRACK || context.project.is_bus(track.id);
+	has_sources = track.id == MASTER_TRACK || context.project.is_bus(track.id) || track.kind == TrackKind::drum_rack;
 	track_id = track.id;
 	slots.clear();
 	hovered_gap.reset();

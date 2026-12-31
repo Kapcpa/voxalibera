@@ -190,7 +190,7 @@ void TrackEditor::set_pan(TrackId id, float pan)
 void TrackEditor::connect_outputs(Edit& edit, const std::vector<TrackId>& ids, TrackId target)
 {
 	for (const auto id : ids)
-		if (const auto* track = project.find_track(id); track != nullptr && track->output != target && can_route(project, id, target))
+		if (const auto* track = project.find_track(id); track != nullptr && project.find_rack_of(id) == nullptr && track->output != target && can_route(project, id, target))
 			edit.set(id, &Track::output, target);
 }
 
@@ -202,6 +202,8 @@ void TrackEditor::set_output(const std::vector<TrackId>& ids, TrackId target)
 
 void TrackEditor::set_output_to_new_bus(std::vector<TrackId> ids)
 {
+	std::erase_if(ids, [this](TrackId id) { return project.find_rack_of(id) != nullptr; });
+
 	if (ids.empty())
 		return;
 
@@ -307,7 +309,10 @@ void TrackEditor::toggle_selected(bool Track::* flag, const juce::String& action
 		targets = {MASTER_TRACK};
 
 	if (flag == &Track::armed)
-		std::erase_if(targets, [this](TrackId id) { return project.is_bus(id); });
+		std::erase_if(targets, [this](TrackId id) { return !project.is_audio_track(id); });
+
+	if (flag == &Track::expanded)
+		std::erase_if(targets, [this](TrackId id) { return project.find_rack_of(id) != nullptr; });
 
 	if (targets.empty())
 		return;
@@ -372,6 +377,14 @@ ClipEditor::ClipEditor(Project& project, EditHistory& edits, Selection& selectio
 {
 }
 
+bool ClipEditor::can_land(int track_offset) const
+{
+	return std::ranges::all_of(selection.clips, [&](ClipId id) {
+		const auto* track = project.find_track_of(id);
+		return track == nullptr || project.is_audio_track(project.tracks[(size_t) (project.index_of(track->id) + track_offset)].id);
+	});
+}
+
 ClipMove ClipEditor::limit_move(ClipMove move) const
 {
 	auto earliest_start = std::numeric_limits<std::int64_t>::max();
@@ -396,6 +409,10 @@ ClipMove ClipEditor::limit_move(ClipMove move) const
 
 	move.delta = std::max(move.delta, -earliest_start);
 	move.track_offset = std::clamp(move.track_offset, -lowest_track, (int) project.tracks.size() - 1 - highest_track);
+
+	while (move.track_offset != 0 && !can_land(move.track_offset))
+		move.track_offset += move.track_offset > 0 ? -1 : 1;
+
 	return move;
 }
 
