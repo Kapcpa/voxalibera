@@ -1,5 +1,6 @@
 #include "ui/drum_rack/step_row.h"
 
+#include "core/audio/drum_events.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -33,19 +34,27 @@ StepRow::StepRow(AppContext& context) : context(context)
 {
 }
 
-void StepRow::show(const Pattern* shown, const Track& sound, StepMode shown_mode)
+void StepRow::show(const Pattern* shown, const Track& sound, bool drags_repeats)
 {
 	pattern = shown != nullptr ? shown->id : PatternId{};
 	length = shown != nullptr ? shown->length : 0;
-	cell_length = shown != nullptr ? step_length(*shown, context.project.tempo.signature) : STEP_TICKS;
+	swing = shown != nullptr ? shown->swing : Pattern::NO_SWING;
 	pitch = sound.sample.pitch;
-	mode = shown_mode;
+	cells = shown != nullptr ? step_cells(*shown, pitch, context.project.tempo.signature) : std::vector<StepCell>{};
+	edits_repeats = drags_repeats;
 	colour = juce::Colour(sound.colour);
 	repaint();
 }
 
-void StepRow::show_playing(std::optional<std::int64_t> cell)
+void StepRow::show_playing(std::optional<std::int64_t> position)
 {
+	std::optional<StepCell> cell;
+
+	if (position)
+		for (const auto& candidate : cells)
+			if (swung_position(candidate.start, swing) <= *position)
+				cell = candidate;
+
 	if (playing == cell)
 		return;
 
@@ -58,9 +67,16 @@ const Pattern* StepRow::find_pattern() const
 	return std::as_const(context.project).find_pattern(pattern);
 }
 
+const StepCell& StepRow::cell_of(std::int64_t position) const
+{
+	const auto after = std::ranges::upper_bound(cells, position, {}, &StepCell::start);
+	return after == cells.begin() ? cells.front() : *std::prev(after);
+}
+
 std::int64_t StepRow::shown_length(const Note& note) const
 {
-	return note.repeats > 1 ? note.length : std::min(note.length, cell_length);
+	const auto& cell = cell_of(note.position);
+	return note.repeats == 1 && cell.start == note.position ? cell.length : std::min(note.length, cell.length);
 }
 
 juce::Rectangle<float> StepRow::area_of(std::int64_t start, std::int64_t ticks) const
@@ -70,10 +86,10 @@ juce::Rectangle<float> StepRow::area_of(std::int64_t start, std::int64_t ticks) 
 	return juce::Rectangle<float>((float) start * pixels_per_tick, 0.0f, width, (float) getHeight()).reduced(std::min(WIDEST_GAP, width * GAP_SHARE), VERTICAL_MARGIN);
 }
 
-std::int64_t StepRow::cell_at(float x) const
+std::int64_t StepRow::tick_at(float x) const
 {
 	const auto tick = (std::int64_t) (x / (float) std::max(1, getWidth()) * (float) length);
-	return std::clamp<std::int64_t>(tick, 0, length - 1) / cell_length * cell_length;
+	return std::clamp<std::int64_t>(tick, 0, std::max<std::int64_t>(0, length - 1));
 }
 
 const Note* StepRow::note_at(float x) const
@@ -83,21 +99,21 @@ const Note* StepRow::note_at(float x) const
 	if (shown == nullptr)
 		return nullptr;
 
-	const auto tick = (std::int64_t) (x / (float) std::max(1, getWidth()) * (float) length);
+	const auto tick = tick_at(x);
 	const Note* found = nullptr;
 
 	for (const auto& note : shown->notes)
 		if (note.pitch == pitch && note.position <= tick && tick < note.position + shown_length(note))
 			found = &note;
 
-	return found != nullptr ? found : find_note(context.project, step_at(cell_at(x)));
+	return found != nullptr ? found : find_note(context.project, step_at(cell_of(tick).start));
 }
 
 void StepRow::paint(juce::Graphics& graphics)
 {
 	const auto* shown = find_pattern();
 
-	if (shown == nullptr || length <= 0)
+	if (shown == nullptr || cells.empty())
 		return;
 
 	paint_cells(graphics);
@@ -112,16 +128,16 @@ void StepRow::paint(juce::Graphics& graphics)
 
 void StepRow::paint_cells(juce::Graphics& graphics) const
 {
-	for (std::int64_t cell = 0; cell < length; cell += cell_length) {
-		const auto empty = cell / TICKS_PER_BEAT % 2 == 0 ? theme::PANEL_BORDER : theme::PANEL_BORDER.brighter(OTHER_BEAT_BRIGHTNESS);
+	for (const auto& cell : cells) {
+		const auto empty = cell.start / TICKS_PER_BEAT % 2 == 0 ? theme::PANEL_BORDER : theme::PANEL_BORDER.brighter(OTHER_BEAT_BRIGHTNESS);
 		graphics.setColour(playing == cell ? empty.brighter(PLAYING_BRIGHTNESS) : empty);
-		graphics.fillRoundedRectangle(area_of(cell, cell_length), CORNER_RADIUS);
+		graphics.fillRoundedRectangle(area_of(cell.start, cell.length), CORNER_RADIUS);
 	}
 }
 
 void StepRow::paint_note(juce::Graphics& graphics, const Note& note) const
 {
-	const auto is_playing = playing && note.position >= *playing && note.position < *playing + cell_length;
+	const auto is_playing = playing && note.position >= playing->start && note.position < playing->end();
 	const auto shown = colour.brighter(is_playing ? PLAYING_BRIGHTNESS : 0.0f);
 	const auto area = area_of(note.position, shown_length(note));
 
@@ -173,10 +189,10 @@ void StepRow::mouseDown(const juce::MouseEvent& event)
 {
 	gesture.reset();
 
-	if (length <= 0 || event.mods.isPopupMenu())
+	if (cells.empty() || event.mods.isPopupMenu())
 		return;
 
-	const auto cell = cell_at((float) event.x);
+	const auto cell = cell_of(tick_at((float) event.x));
 	const auto* note = note_at((float) event.x);
 
 	if (event.mods.isShiftDown()) {
@@ -191,17 +207,15 @@ void StepRow::mouseDown(const juce::MouseEvent& event)
 
 	if (note != nullptr) {
 		gesture = Gesture{GestureKind::undecided, step_at(note->position), false, note->velocity, note->repeats, cell};
-	} else if (mode == StepMode::steps) {
-		gesture = Gesture{GestureKind::paint, step_at(cell), true, 0.0f, 1, cell};
-		context.steps.set_step(gesture->step, true, cell_length);
+	} else if (!edits_repeats) {
+		gesture = Gesture{GestureKind::paint, step_at(cell.start), true, 0.0f, 1, cell};
+		context.steps.set_step(gesture->step, true, cell.length);
 	}
 }
 
 void StepRow::choose_kind(const juce::MouseEvent& event)
 {
-	if (mode == StepMode::velocity)
-		gesture->kind = GestureKind::velocity;
-	else if (mode == StepMode::repeat)
+	if (edits_repeats)
 		gesture->kind = GestureKind::repeat;
 	else if (std::abs(event.getDistanceFromDragStartY()) > std::abs(event.getDistanceFromDragStartX()))
 		gesture->kind = GestureKind::velocity;
@@ -223,54 +237,59 @@ void StepRow::mouseDrag(const juce::MouseEvent& event)
 		choose_kind(event);
 	}
 
-	const auto cell = cell_at((float) event.x);
+	const auto cell = cell_of(tick_at((float) event.x));
+	const auto distance = -event.getDistanceFromDragStartY();
 
 	if (gesture->kind == GestureKind::paint)
 		paint_cells_to(cell);
+	else if (gesture->kind == GestureKind::repeat)
+		change_repeats_to(cell, distance);
 	else
-		change_values_to(mode == StepMode::steps ? gesture->reached : cell, -event.getDistanceFromDragStartY());
+		context.steps.set_velocity(gesture->step, gesture->velocity + (float) distance * VELOCITY_PER_PIXEL);
 }
 
-void StepRow::paint_cells_to(std::int64_t cell)
+void StepRow::paint_cells_to(const StepCell& cell)
 {
-	const auto [first, last] = std::minmax(gesture->reached, cell);
+	const auto first = std::min(gesture->reached.start, cell.start);
+	const auto end = std::max(gesture->reached.end(), cell.end());
 
-	if (gesture->turns_on)
-		for (auto painted = first; painted <= last; painted += cell_length)
-			context.steps.set_step(step_at(painted), true, cell_length);
-	else if (cell != gesture->reached)
-		context.steps.remove_steps(pattern, pitch, first, last + cell_length);
+	if (gesture->turns_on) {
+		for (const auto& painted : cells)
+			if (painted.start >= first && painted.start < end)
+				context.steps.set_step(step_at(painted.start), true, painted.length);
+	} else if (cell != gesture->reached) {
+		context.steps.remove_steps(pattern, pitch, first, end);
+	}
 
 	gesture->reached = cell;
 }
 
-void StepRow::change_values_to(std::int64_t cell, int distance)
+void StepRow::change_repeats_to(const StepCell& cell, int distance)
 {
-	const auto [first, last] = std::minmax(gesture->reached, cell);
-	const auto velocity = gesture->velocity + (float) distance * VELOCITY_PER_PIXEL;
 	const auto repeats = gesture->repeats + distance / PIXELS_PER_REPEAT;
 	std::vector<Step> changed{gesture->step};
 
-	if (cell != gesture->reached)
+	if (cell != gesture->reached) {
+		const auto first = std::min(gesture->reached.start, cell.start);
+		const auto end = std::max(gesture->reached.end(), cell.end());
+
 		for (const auto& note : find_pattern()->notes)
-			if (note.pitch == pitch && note.position >= first && note.position < last + cell_length)
+			if (note.pitch == pitch && note.position >= first && note.position < end)
 				changed.push_back(step_at(note.position));
 
-	for (const auto& step : changed)
-		if (gesture->kind == GestureKind::velocity)
-			context.steps.set_velocity(step, velocity);
-		else
-			context.steps.set_repeats(step, repeats);
+		if (find_note(context.project, step_at(cell.start)) != nullptr)
+			gesture->step = step_at(cell.start);
+	}
 
-	if (cell != gesture->reached && find_note(context.project, step_at(cell)) != nullptr)
-		gesture->step = step_at(cell);
+	for (const auto& step : changed)
+		context.steps.set_repeats(step, repeats);
 
 	gesture->reached = cell;
 }
 
 void StepRow::mouseUp(const juce::MouseEvent&)
 {
-	if (gesture && gesture->kind == GestureKind::undecided && mode == StepMode::steps)
+	if (gesture && gesture->kind == GestureKind::undecided && !edits_repeats)
 		context.steps.set_step(gesture->step, false);
 
 	gesture.reset();

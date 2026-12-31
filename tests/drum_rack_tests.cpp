@@ -552,15 +552,35 @@ TEST_CASE("whole clips follow the length of their pattern up to the next clip")
 		CHECK(samples_to_ticks(position, {}, RATE) % 1920 == 0);
 }
 
-TEST_CASE("the playing step follows swing, offset and the shown pattern")
+TEST_CASE("the playing position follows the offset of the clip and the shown pattern")
 {
 	Beat beat;
 	const auto& rack = beat.drum_track();
-	CHECK_FALSE(playing_step(rack, beat.verse, {}, 0));
-	CHECK(playing_step(rack, beat.verse, {}, 3840) == 960);
-	CHECK(playing_step(rack, beat.verse, {}, 3840 + 2880) == 0);
-	CHECK(playing_step(rack, beat.verse, {}, 3840 + 245) == 960);
-	CHECK(playing_step(rack, beat.verse, {}, 3840 + 275) == 960 + STEP_TICKS);
+	CHECK_FALSE(playing_position(rack, beat.verse, 0));
+	CHECK(playing_position(rack, beat.verse, 3840) == 960);
+	CHECK(playing_position(rack, beat.verse, 3840 + 2880) == 0);
+}
+
+TEST_CASE("quarters with notes off the grid keep cells that fit them")
+{
+	Pattern pattern;
+	pattern.length = 3840;
+	pattern.notes = {{960 + 320, 320, 36}, {960 + 640, 320, 36}, {1920, 240, 36}};
+
+	const auto mixed = step_cells(pattern, 36, {});
+	REQUIRE(mixed.size() == 4 + 3 + 4 + 4);
+	CHECK(mixed[3] == StepCell{720, 240});
+	CHECK(mixed[4] == StepCell{960, 320});
+	CHECK(mixed[6] == StepCell{1600, 320});
+	CHECK(mixed[7] == StepCell{1920, 240});
+	CHECK(step_cells(pattern, 42, {}).size() == 16);
+
+	pattern.division = GridDivision::eighth;
+	CHECK(step_cells(pattern, 36, {}).size() == 2 + 3 + 2 + 2);
+
+	pattern.length = 2 * 3360;
+	const auto seven_eighths = step_cells(pattern, 42, {7, 8});
+	CHECK(seven_eighths.back().end() == pattern.length);
 }
 
 TEST_CASE("a new sound doesn't take over the notes of a deleted one")
@@ -596,8 +616,8 @@ TEST_CASE("the loop goes to the selected clip, then the looped one, then the one
 TEST_CASE("triplets and sixteenths mix in one pattern and swing leaves triplets alone")
 {
 	Beat beat;
-	beat.steps.set_grid(beat.verse, GridDivision::eighth, true);
-	const auto length = step_length(*beat.project.find_pattern(beat.verse), {});
+	beat.steps.set_grid(beat.verse, {GridDivision::eighth, true});
+	const auto length = step_length({GridDivision::eighth, true}, {});
 	CHECK(length == 320);
 
 	beat.steps.set_step({beat.verse, 36, 320}, true, length);

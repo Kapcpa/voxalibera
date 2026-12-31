@@ -20,36 +20,17 @@ namespace
 	constexpr int SWING_DRAG_SENSITIVITY = 150;
 	constexpr std::array<int, 3> LENGTHS{1, 2, 4};
 	constexpr int GRID_WIDTH = 72;
-	constexpr int STEPS_WIDTH = 50;
-	constexpr int VELOCITY_WIDTH = 62;
 	constexpr int REPEAT_WIDTH = 56;
-
-	struct StepGrid
-	{
-		GridDivision division = GridDivision::sixteenth;
-		bool triplets = false;
-	};
-
-	constexpr std::array<StepGrid, 7> GRIDS{{
-		{GridDivision::quarter, false},
-		{GridDivision::eighth, false},
-		{GridDivision::eighth, true},
-		{GridDivision::sixteenth, false},
-		{GridDivision::sixteenth, true},
-		{GridDivision::thirty_second, false},
-		{GridDivision::thirty_second, true},
-	}};
 }
 
 PatternBar::PatternBar(AppContext& context) : context(context)
 {
 	set_up_buttons();
-	set_up_modes();
 	set_up_length();
 	set_up_grid();
 	set_up_swing();
 
-	for (auto* child : std::initializer_list<juce::Component*>{&add_button, &remove_button, &steps_button, &velocity_button, &repeat_button, &length_box, &grid_box, &swing, &loop_button, &track_button}) {
+	for (auto* child : std::initializer_list<juce::Component*>{&add_button, &remove_button, &repeat_button, &length_box, &grid_box, &swing, &loop_button, &track_button}) {
 		child->setWantsKeyboardFocus(false);
 		addAndMakeVisible(child);
 	}
@@ -62,41 +43,25 @@ void PatternBar::set_up_buttons()
 			choose(added);
 	};
 	remove_button.onClick = [this] { remove_shown(); };
+	repeat_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
+	repeat_button.setClickingTogglesState(true);
+	repeat_button.onClick = [this] {
+		if (on_mode_changed)
+			on_mode_changed();
+	};
 	loop_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
 	loop_button.onClick = [this] { toggle_loop(); };
 	track_button.onClick = [this] { add_to_track(); };
 }
 
-void PatternBar::set_up_modes()
-{
-	for (auto* button : {&steps_button, &velocity_button, &repeat_button})
-		button->setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
-
-	steps_button.onClick = [this] { set_mode(StepMode::steps); };
-	velocity_button.onClick = [this] { set_mode(StepMode::velocity); };
-	repeat_button.onClick = [this] { set_mode(StepMode::repeat); };
-	steps_button.setToggleState(true, juce::dontSendNotification);
-}
-
-void PatternBar::set_mode(StepMode chosen)
-{
-	mode = chosen;
-	steps_button.setToggleState(mode == StepMode::steps, juce::dontSendNotification);
-	velocity_button.setToggleState(mode == StepMode::velocity, juce::dontSendNotification);
-	repeat_button.setToggleState(mode == StepMode::repeat, juce::dontSendNotification);
-
-	if (on_mode_changed)
-		on_mode_changed();
-}
-
 void PatternBar::set_up_grid()
 {
-	for (size_t index = 0; index < GRIDS.size(); ++index)
-		grid_box.addItem(grid_division_name(GRIDS[index].division) + (GRIDS[index].triplets ? "T" : ""), (int) index + 1);
+	for (size_t index = 0; index < STEP_GRIDS.size(); ++index)
+		grid_box.addItem(grid_division_name(STEP_GRIDS[index].division) + (STEP_GRIDS[index].triplets ? "T" : ""), (int) index + 1);
 
 	grid_box.onChange = [this] {
 		if (const auto chosen = grid_box.getSelectedId(); chosen > 0)
-			context.steps.set_grid(shown, GRIDS[(size_t) chosen - 1].division, GRIDS[(size_t) chosen - 1].triplets);
+			context.steps.set_grid(shown, STEP_GRIDS[(size_t) chosen - 1]);
 	};
 }
 
@@ -105,8 +70,8 @@ void PatternBar::show_grid(const Pattern* pattern)
 	if (pattern == nullptr)
 		return;
 
-	const auto found = std::ranges::find_if(GRIDS, [&](const StepGrid& grid) { return grid.division == pattern->division && grid.triplets == pattern->triplets; });
-	grid_box.setSelectedId(found == GRIDS.end() ? 0 : (int) (found - GRIDS.begin()) + 1, juce::dontSendNotification);
+	const auto found = std::ranges::find(STEP_GRIDS, StepGrid{pattern->division, pattern->triplets});
+	grid_box.setSelectedId(found == STEP_GRIDS.end() ? 0 : (int) (found - STEP_GRIDS.begin()) + 1, juce::dontSendNotification);
 }
 
 void PatternBar::set_up_length()
@@ -188,7 +153,7 @@ void PatternBar::show_length(const Pattern* pattern)
 	if (is_offered)
 		length_box.setSelectedId((int) (pattern->length / bar), juce::dontSendNotification);
 	else
-		length_box.setText(juce::String(pattern->length / step_length(*pattern, context.project.tempo.signature)) + " steps", juce::dontSendNotification);
+		length_box.setText(juce::String(pattern->length / step_length({pattern->division, pattern->triplets}, context.project.tempo.signature)) + " steps", juce::dontSendNotification);
 }
 
 void PatternBar::show_loop()
@@ -263,10 +228,6 @@ void PatternBar::resized()
 	length_box.setBounds(area.removeFromRight(LENGTH_WIDTH));
 	area.removeFromRight(GROUP_GAP);
 	repeat_button.setBounds(area.removeFromRight(REPEAT_WIDTH));
-	area.removeFromRight(GAP);
-	velocity_button.setBounds(area.removeFromRight(VELOCITY_WIDTH));
-	area.removeFromRight(GAP);
-	steps_button.setBounds(area.removeFromRight(STEPS_WIDTH));
 	area.removeFromRight(GROUP_GAP);
 
 	const auto pattern_width = std::min(BUTTON_WIDTH, area.getWidth() / ((int) order.size() + 2) - GAP);

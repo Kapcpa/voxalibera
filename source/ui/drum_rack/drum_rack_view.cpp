@@ -105,13 +105,13 @@ void DrumRackView::show_playing_step()
 {
 	const auto* rack = std::as_const(context.project).find_track(shown_rack);
 	const auto& transport = context.engine.transport;
-	std::optional<std::int64_t> step;
+	std::optional<std::int64_t> position;
 
 	if (rack != nullptr && transport.is_playing())
-		step = playing_step(*rack, shown_pattern, context.project.tempo.signature, samples_to_ticks(transport.position(), context.project.tempo, context.engine.sample_rate.load()));
+		position = playing_position(*rack, shown_pattern, samples_to_ticks(transport.position(), context.project.tempo, context.engine.sample_rate.load()));
 
 	for (const auto& [id, row] : rows)
-		row->show_playing(step);
+		row->show_playing(position);
 }
 
 void DrumRackView::update()
@@ -174,7 +174,7 @@ void DrumRackView::sync_rows(const Track& rack)
 			list.addAndMakeVisible(*row);
 		}
 
-		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), pattern_bar.step_mode(), context.selection.contains(sound.id));
+		row->show(sound, std::as_const(context.project).find_pattern(shown_pattern), pattern_bar.edits_repeats(), context.selection.contains(sound.id));
 	}
 }
 

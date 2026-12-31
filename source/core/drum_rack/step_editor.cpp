@@ -23,16 +23,50 @@ namespace
 	}
 }
 
-std::int64_t step_length(const Pattern& pattern, const TimeSignature& signature)
+std::int64_t step_length(const StepGrid& step_grid, const TimeSignature& signature)
 {
 	Grid grid;
 	grid.adaptive = false;
-	grid.division = pattern.division;
-	grid.triplets = pattern.triplets;
+	grid.division = step_grid.division;
+	grid.triplets = step_grid.triplets;
 	return grid_step_ticks(grid, signature, 0.0);
 }
 
-std::optional<std::int64_t> playing_step(const Track& rack, PatternId id, const TimeSignature& signature, std::int64_t tick)
+std::vector<StepCell> step_cells(const Pattern& pattern, int pitch, const TimeSignature& signature)
+{
+	std::vector<StepCell> cells;
+	const auto bar = ticks_per_bar(signature);
+	const auto quarter = step_length({GridDivision::quarter, false}, signature);
+	const auto chosen = step_length({pattern.division, pattern.triplets}, signature);
+
+	const auto length_between = [&](std::int64_t start, std::int64_t end) {
+		const auto fits = [&](std::int64_t length) { return std::ranges::all_of(pattern.notes, [&](const Note& note) { return note.pitch != pitch || note.position < start || note.position >= end || (note.position - start) % length == 0; }); };
+
+		if (fits(chosen))
+			return chosen;
+
+		for (const auto& grid : STEP_GRIDS)
+			if (const auto length = step_length(grid, signature); fits(length))
+				return length;
+
+		return chosen;
+	};
+
+	for (std::int64_t start = 0; start < pattern.length;) {
+		const auto bar_end = (start / bar + 1) * bar;
+		const auto end = std::min({start + quarter, bar_end, pattern.length});
+		const auto length = length_between(start, end);
+
+		for (auto cell = start; cell < end; cell += length)
+			cells.push_back({cell, std::min(length, end - cell)});
+
+		start = end;
+	}
+
+	return cells;
+}
+
+std::optional<std::int64_t> playing_position(const Track& rack, PatternId id, std::int64_t tick)
 {
 	const auto pattern = std::ranges::find(rack.patterns, id, &Pattern::id);
 	const auto clip = std::ranges::find_if(rack.pattern_clips, [&](const PatternClip& candidate) { return candidate.pattern == id && tick >= candidate.start && tick < candidate.end(); });
@@ -40,15 +74,7 @@ std::optional<std::int64_t> playing_step(const Track& rack, PatternId id, const 
 	if (pattern == rack.patterns.end() || clip == rack.pattern_clips.end() || pattern->length <= 0)
 		return std::nullopt;
 
-	const auto position = (tick - clip->start + clip->offset) % pattern->length;
-	const auto length = step_length(*pattern, signature);
-	const auto step = position / length * length;
-	const auto next = step + length;
-
-	if (position < swung_position(step, pattern->swing))
-		return step - length;
-
-	return next < pattern->length && position >= swung_position(next, pattern->swing) ? next : step;
+	return (tick - clip->start + clip->offset) % pattern->length;
 }
 
 StepEditor::StepEditor(Project& project, EditHistory& edits, Selection& selection) : project(project), edits(edits), selection(selection)
@@ -126,15 +152,15 @@ void StepEditor::set_repeats(const Step& step, int repeats)
 	change_note(step, "Step Repeat", "repeat", [&](Note& note) { note.repeats = std::clamp(repeats, 1, Note::MAX_REPEATS); });
 }
 
-void StepEditor::set_grid(PatternId id, GridDivision division, bool triplets)
+void StepEditor::set_grid(PatternId id, const StepGrid& grid)
 {
 	auto* pattern = project.find_pattern(id);
 
-	if (pattern == nullptr || (pattern->division == division && pattern->triplets == triplets))
+	if (pattern == nullptr || grid == StepGrid{pattern->division, pattern->triplets})
 		return;
 
-	pattern->division = division;
-	pattern->triplets = triplets;
+	pattern->division = grid.division;
+	pattern->triplets = grid.triplets;
 	edits.mark_changed_without_undo();
 }
 
