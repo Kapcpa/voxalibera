@@ -2,6 +2,7 @@
 
 #include "core/app_context.h"
 #include "core/media/audio_import.h"
+#include "ui/drum_rack/pattern_waveforms.h"
 #include "ui/tracks/timeline_layout.h"
 #include "ui/tracks/timeline_mouse.h"
 
@@ -18,7 +19,6 @@ public:
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
-	void mouseDoubleClick(const juce::MouseEvent& event) override;
 	void mouseMove(const juce::MouseEvent& event) override;
 
 	bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -28,11 +28,10 @@ public:
 
 	double playhead_beat() const;
 
-	std::function<void(TrackId)> on_open_rack;
-
 private:
 	ImportPlace import_place_at(int x, int y) const;
 	void paint_clips(juce::Graphics& graphics);
+	void paint_pattern_clips(juce::Graphics& graphics);
 	void paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area);
 	void paint_comp_gesture(juce::Graphics& graphics);
 	void paint_live_takes(juce::Graphics& graphics);
@@ -46,5 +45,6 @@ private:
 	const TimelineViewport& viewport;
 	TimelineLayout layout;
 	TimelineMouse mouse;
+	PatternWaveforms waveforms{context};
 	std::optional<ImportPlace> drop_place;
 };

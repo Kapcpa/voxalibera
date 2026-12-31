@@ -86,6 +86,7 @@ void TimelineView::paint(juce::Graphics& graphics)
 	paint_grid(graphics);
 	paint_loop_range(graphics);
 	paint_clips(graphics);
+	paint_pattern_clips(graphics);
 	paint_live_takes(graphics);
 	paint_comp_gesture(graphics);
 	paint_drop_place(graphics);
@@ -203,6 +204,37 @@ void TimelineView::paint_clips(juce::Graphics& graphics)
 		}
 }
 
+void TimelineView::paint_pattern_clips(juce::Graphics& graphics)
+{
+	const auto rate = layout.sample_rate();
+
+	if (rate <= 0.0)
+		return;
+
+	const auto& tracks = context.project.tracks;
+	const auto& gesture = mouse.gesture();
+	const auto moved_ticks = gesture && gesture->zone == ClipZone::body ? samples_to_ticks(gesture->move.delta, context.project.tempo, rate) : 0;
+
+	for (size_t index = 0; index < tracks.size(); ++index)
+		for (const auto& clip : tracks[index].pattern_clips) {
+			const auto selected = context.selection.contains(clip.id);
+			const auto area = layout.pattern_clip_area(index, clip.start + (selected ? moved_ticks : 0), clip.length);
+
+			if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
+				continue;
+
+			ClipAppearance shown;
+			shown.name = context.project.find_pattern(clip.pattern)->name;
+			shown.colour = juce::Colour(tracks[index].colour);
+			shown.peaks = &waveforms.get(tracks[index], clip, rate);
+			shown.length = ticks_to_samples(clip.length, context.project.tempo, rate);
+			shown.timeline_rate = rate;
+			shown.selected = selected;
+			shown.has_fades = false;
+			paint_clip(graphics, area, shown);
+		}
+}
+
 void TimelineView::paint_take(juce::Graphics& graphics, const Track& track, const Clip& clip, juce::Rectangle<float> area)
 {
 	if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
@@ -259,14 +291,6 @@ void TimelineView::mouseUp(const juce::MouseEvent& event)
 	mouse.up(event);
 	setMouseCursor(mouse.cursor_at(event.getPosition()));
 	repaint();
-}
-
-void TimelineView::mouseDoubleClick(const juce::MouseEvent& event)
-{
-	const auto index = layout.track_index_at(event.y);
-
-	if (index >= 0 && index < (int) context.project.tracks.size() && context.project.tracks[(size_t) index].kind == TrackKind::drum_rack && on_open_rack)
-		on_open_rack(context.project.tracks[(size_t) index].id);
 }
 
 void TimelineView::mouseMove(const juce::MouseEvent& event)

@@ -105,7 +105,7 @@ void Selection::clear()
 void Selection::forget_missing(const Project& project)
 {
 	const auto removed_tracks = std::erase_if(tracks, [&](TrackId id) { return project.find_track(id) == nullptr; });
-	const auto removed_clips = std::erase_if(clips, [&](ClipId id) { return project.find_clip(id) == nullptr; });
+	const auto removed_clips = std::erase_if(clips, [&](ClipId id) { return !project.has_clip(id); });
 
 	if (removed_tracks + removed_clips > 0)
 		clear_chain();

@@ -66,13 +66,13 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::CLEAN_UP_PROJECT, [this] { project_dialogs.clean_up(); }},
 		{command::IMPORT_FILE, [this] { import_file(); }},
 		{command::EXPORT_MIX, [this] { show_export_dialog(); }},
-		{command::COPY, [this] { this->context.clipboard.copy(this->context.selection, this->context.project); }},
+		{command::COPY, [this] { this->context.clipboard.copy(this->context.selection, this->context.project, this->context.engine.sample_rate.load()); }},
 		{command::PASTE, [this] {
 			 this->context.clips.paste_clips(this->context.clipboard, this->context.engine.transport.position(), this->context.engine.sample_rate.load());
 		 }},
-		{command::DUPLICATE, [this] { this->context.clips.duplicate_selected(); }},
+		{command::DUPLICATE, [this] { this->context.clips.duplicate_selected(this->context.engine.sample_rate.load()); }},
 		{command::CUT, [this] {
-			 this->context.clipboard.copy(this->context.selection, this->context.project);
+			 this->context.clipboard.copy(this->context.selection, this->context.project, this->context.engine.sample_rate.load());
 			 this->context.clips.remove_selected();
 		 }},
 		{command::TOGGLE_MIXER, [this] { toggle_mixer(); }},
@@ -149,9 +149,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	main_view.plugin_chain.on_browse = [this](TrackId track, size_t position) { show_plugin_browser(track, position); };
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
-		if (this->context.project.find_track(track)->kind == TrackKind::drum_rack)
-			set_drum_rack_visible(true);
-		else if (is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
+		if (this->context.project.is_audio_track(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
 			show_track_settings(track);
 	};
 	main_view.drum_rack.on_unreadable_files = [this](const juce::StringArray& files) {

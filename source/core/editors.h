@@ -5,6 +5,7 @@
 
 struct Clipboard;
 struct CopiedClip;
+struct CopiedPatternClip;
 
 struct TrackSettings
 {
@@ -73,8 +74,8 @@ class ClipEditor
 public:
 	ClipEditor(Project& project, EditHistory& edits, Selection& selection);
 
-	ClipMove limit_move(ClipMove move) const;
-	void move_selected(ClipMove move);
+	ClipMove limit_move(ClipMove move, double device_rate) const;
+	void move_selected(ClipMove move, double device_rate);
 	void remove_selected();
 	void split_selected(std::int64_t position, double device_rate);
 	void comp(TrackId track, int lane, std::int64_t start, std::int64_t end);
@@ -86,11 +87,12 @@ public:
 	void set_trim_left(ClipId id, std::int64_t trim_left);
 	void set_trim_right(ClipId id, std::int64_t trim_right);
 	void paste_clips(const Clipboard& clipboard, std::int64_t position, double device_rate);
-	void duplicate_selected();
+	void duplicate_selected(double device_rate);
 
 private:
 	bool can_land(int track_offset) const;
 	std::vector<ClipId> add_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset);
+	std::vector<ClipId> add_pattern_copies(Edit& edit, const std::vector<CopiedPatternClip>& copies, std::int64_t tick_offset);
 	void select_only(std::vector<ClipId> ids);
 	void forget_inactive();
 

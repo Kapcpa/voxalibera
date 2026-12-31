@@ -22,6 +22,7 @@ struct ClipAppearance
 	float gain_db = 0.0f;
 	std::int64_t fade_in = 0;
 	std::int64_t fade_out = 0;
+	bool has_fades = true;
 };
 
 struct FadeHandles

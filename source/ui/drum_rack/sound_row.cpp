@@ -90,35 +90,10 @@ void SoundRow::resized()
 
 void SoundRow::mouseDown(const juce::MouseEvent& event)
 {
-	if (event.mods.isPopupMenu()) {
-		context.selection.select_only(id);
-		show_menu();
-		return;
-	}
-
 	context.selection.select_only(id);
-	context.audition(id);
-}
 
-void SoundRow::show_menu()
-{
-	const auto with_row = [row = juce::Component::SafePointer<SoundRow>(this)](void (*action)(SoundRow&)) {
-		return [row, action] {
-			if (row != nullptr)
-				action(*row);
-		};
-	};
-
-	juce::PopupMenu menu;
-	menu.addItem("Rename", with_row([](SoundRow& row) { row.name.showEditor(); }));
-	menu.addItem("Replace Sample...", with_row([](SoundRow& row) {
-					 if (row.on_replace)
-						 row.on_replace(row.id);
-				 }));
-	menu.addSeparator();
-	menu.addItem("Delete Sound", with_row([](SoundRow& row) {
-					 row.context.selection.select_only(row.id);
-					 row.context.tracks.remove_selected();
-				 }));
-	menu.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
+	if (event.getNumberOfClicks() == 2 && name.getBounds().contains(event.getPosition()))
+		name.showEditor();
+	else
+		context.audition(id);
 }

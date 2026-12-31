@@ -63,11 +63,13 @@ namespace
 		 }},
 		{"Drum rack",
 		 {
-			 {"Double-click a rack on the timeline", "Open the drum rack"},
+			 {"Click a pattern", "Show it, use it in the selected clips"},
+			 {"+ next to the patterns", "Copy the pattern into a new one"},
+			 {"Add to Track", "Put the pattern on the track at the playhead"},
 			 {"Drop audio files", "Add them as sounds"},
 			 {"Drop a file on a sound's name", "Replace its sample"},
 			 {"Click a sound", "Select and play it"},
-			 {"Right-click a sound", "Rename, replace, delete"},
+			 {"Double-click a sound's name", "Rename"},
 		 }},
 		{"Effect chain",
 		 {

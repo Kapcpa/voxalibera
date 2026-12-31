@@ -4,8 +4,6 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <functional>
-
 class SoundRow : public juce::Component
 {
 public:
@@ -21,10 +19,7 @@ public:
 	void resized() override;
 	void mouseDown(const juce::MouseEvent& event) override;
 
-	std::function<void(TrackId)> on_replace;
-
 private:
-	void show_menu();
 	void style_toggle(juce::TextButton& button, juce::Colour on_colour);
 
 	AppContext& context;

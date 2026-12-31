@@ -179,10 +179,18 @@ void ProjectSession::replace_project(Project next)
 
 void ProjectSession::request_missing_peaks()
 {
-	for (const auto& track : project.tracks)
+	const auto request = [this](const juce::String& needed) {
+		if (needed.isNotEmpty() && peaks.find(needed) == nullptr)
+			peak_builder.request(project.folder, needed);
+	};
+
+	for (const auto& track : project.tracks) {
 		for (const auto& clip : track.clips)
-			if (peaks.find(clip.file) == nullptr)
-				peak_builder.request(project.folder, clip.file);
+			request(clip.file);
+
+		for (const auto& sound : track.sounds)
+			request(sound.sample.file);
+	}
 }
 
 juce::Result ProjectSession::save()

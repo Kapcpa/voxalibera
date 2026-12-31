@@ -157,7 +157,7 @@ void paint_clip(juce::Graphics& graphics, juce::Rectangle<float> bounds, const C
 	waveform.colour = colour;
 	paint_waveform(graphics, content, waveform);
 
-	if (!clip.recording && clip.length > 0) {
+	if (clip.has_fades && !clip.recording && clip.length > 0) {
 		const auto handles = fade_handles(bounds, clip.length, clip.fade_in, clip.fade_out);
 		paint_fade(graphics, content, bounds.getX(), handles.fade_in_x);
 		paint_fade(graphics, content, bounds.getRight(), handles.fade_out_x);

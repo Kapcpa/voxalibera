@@ -6,7 +6,6 @@ namespace
 {
 	constexpr auto DEFAULT_NAME = "Drums";
 	constexpr auto FIRST_PATTERN_NAME = "A";
-	constexpr int NEW_CLIP_BARS = 4;
 
 	int free_pitch(const Track& rack)
 	{
@@ -45,7 +44,7 @@ TrackId DrumRackEditor::add_rack(const juce::String& name, std::int64_t start)
 	PatternClip clip;
 	clip.pattern = edit.add_pattern(rack, pattern, 0);
 	clip.start = start / bar * bar;
-	clip.length = NEW_CLIP_BARS * bar;
+	clip.length = pattern.length;
 	edit.add_pattern_clip(rack, clip);
 	return rack;
 }

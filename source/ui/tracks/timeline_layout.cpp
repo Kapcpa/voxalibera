@@ -152,6 +152,13 @@ juce::Rectangle<float> TimelineLayout::clip_area(size_t track_index, std::int64_
 	return {left, top, (float) sample_to_x(start + length) - left, (float) TimelineViewport::TRACK_HEIGHT - 2.0f * CLIP_MARGIN};
 }
 
+juce::Rectangle<float> TimelineLayout::pattern_clip_area(size_t track_index, std::int64_t start, std::int64_t length) const
+{
+	const auto top = (float) track_top(track_index) + CLIP_MARGIN;
+	const auto left = tick_to_x(start);
+	return {left, top, tick_to_x(start + length) - left, (float) TimelineViewport::TRACK_HEIGHT - 2.0f * CLIP_MARGIN};
+}
+
 juce::Rectangle<float> TimelineLayout::lane_clip_area(size_t track_index, int lane, std::int64_t start, std::int64_t length) const
 {
 	const auto top = (float) lane_top(track_index, lane) + CLIP_MARGIN;
@@ -166,6 +173,11 @@ std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) cons
 	for (size_t index = 0; index < tracks.size(); ++index)
 		for (const auto& clip : tracks[index].clips)
 			if (const auto area = clip_area(index, clip.start, clip.length); clip.active && area.contains(position.toFloat()))
+				return ClipUnder{clip.id, area};
+
+	for (size_t index = 0; index < tracks.size(); ++index)
+		for (const auto& clip : tracks[index].pattern_clips)
+			if (const auto area = pattern_clip_area(index, clip.start, clip.length); area.contains(position.toFloat()))
 				return ClipUnder{clip.id, area};
 
 	return std::nullopt;
