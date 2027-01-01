@@ -7,12 +7,10 @@
 
 namespace
 {
-	constexpr float STEM_WIDTH = 3.0f;
-	constexpr float TOP_WIDTH = 3.0f;
-	constexpr float BODY_ALPHA = 0.3f;
+	constexpr float STEM_WIDTH = 2.0f;
+	constexpr float HEAD_SIZE = 7.0f;
 	constexpr float UNTOUCHED_ALPHA = 0.3f;
 	constexpr float POINTED_BRIGHTNESS = 0.5f;
-	constexpr float NOTE_MARGIN = 0.5f;
 	constexpr float GRAB_DISTANCE = 4.0f;
 	constexpr float SAME_START_DISTANCE = 2.0f;
 	constexpr float PAINT_STEP = 2.0f;
@@ -20,10 +18,6 @@ namespace
 	constexpr float HALF = 0.5f;
 	constexpr float PERCENT = 100.0f;
 	constexpr float OUTSIDE_ALPHA = 0.7f;
-	constexpr float VALUE_WIDTH = 76.0f;
-	constexpr float VALUE_HEIGHT = 16.0f;
-	constexpr float VALUE_GAP = 4.0f;
-	constexpr float VALUE_FONT_SIZE = 12.0f;
 }
 
 VelocityLane::VelocityLane(AppContext& context, const NoteLayout& layout) : context(context), layout(layout), audition(context)
@@ -112,14 +106,14 @@ void VelocityLane::paint(juce::Graphics& graphics)
 	graphics.setColour(theme::TAKE_LANES.withAlpha(OUTSIDE_ALPHA));
 	graphics.fillRect(area.withRight(std::clamp(layout.time.tick_to_x(clip->start), 0.0f, area.getRight())));
 	graphics.fillRect(area.withLeft(std::clamp(layout.time.tick_to_x(clip->end()), 0.0f, area.getRight())));
-	paint_value(graphics, *clip);
 }
 
 void VelocityLane::paint_bar(juce::Graphics& graphics, const MidiClip& clip, const Track& track, const Note& note) const
 {
-	const auto bar = layout.area_of(clip, note).reduced(NOTE_MARGIN, 0.0f).withTop(top_of(note.velocity)).withBottom((float) getHeight());
+	const auto x = layout.time.tick_to_x(clip.song_tick(note));
+	const auto top = top_of(note.velocity);
 
-	if (!bar.intersects(getLocalBounds().toFloat()))
+	if (x < -HEAD_SIZE || x > (float) getWidth() + HEAD_SIZE)
 		return;
 
 	const auto is_pointed = std::ranges::find(pointed, note.id) != pointed.end();
@@ -130,31 +124,22 @@ void VelocityLane::paint_bar(juce::Graphics& graphics, const MidiClip& clip, con
 	else if (has_group() && !is_selected(note))
 		colour = colour.withMultipliedAlpha(UNTOUCHED_ALPHA);
 
-	graphics.setColour(colour.withMultipliedAlpha(BODY_ALPHA));
-	graphics.fillRect(bar);
+	const auto stem = juce::Rectangle<float>(x, top, STEM_WIDTH, (float) getHeight() - top);
 	graphics.setColour(colour);
-	graphics.fillRect(bar.withWidth(std::min(STEM_WIDTH, bar.getWidth())));
-	graphics.fillRect(bar.withHeight(std::min(TOP_WIDTH, bar.getHeight())));
+	graphics.fillRect(stem);
+	graphics.fillEllipse(juce::Rectangle<float>(HEAD_SIZE, HEAD_SIZE).withCentre({stem.getCentreX(), top}));
 }
 
-void VelocityLane::paint_value(juce::Graphics& graphics, const MidiClip& clip) const
+juce::String VelocityLane::describe_pointed() const
 {
-	const auto* note = pointed.empty() ? nullptr : clip.find_note(pointed.front());
+	const auto* clip = layout.clip();
+	const auto* note = clip == nullptr || pointed.empty() ? nullptr : clip->find_note(pointed.front());
 
 	if (note == nullptr)
-		return;
+		return "Velocity";
 
-	const auto name = pointed.size() == 1 ? pitch_name(note->pitch) : juce::String((int) pointed.size()) + " notes";
-	const auto text = name + "  " + juce::String(juce::roundToInt(note->velocity * PERCENT)) + " %";
-	const auto bar = layout.area_of(clip, *note);
-	const auto area = getLocalBounds().toFloat();
-	const auto y = note->velocity < HALF ? VALUE_GAP : area.getBottom() - VALUE_HEIGHT;
-	const auto value = juce::Rectangle<float>(bar.getX() + VALUE_GAP, y, VALUE_WIDTH, VALUE_HEIGHT).constrainedWithin(area);
-	graphics.setColour(theme::MENU_BACKGROUND);
-	graphics.fillRect(value);
-	graphics.setColour(theme::TEXT);
-	graphics.setFont(juce::FontOptions(VALUE_FONT_SIZE));
-	graphics.drawText(text, value, juce::Justification::centred, false);
+	const auto name = pointed.size() == 1 ? pitch_name(note->pitch) : juce::String((int) pointed.size()) + "x";
+	return name + "  " + juce::String(juce::roundToInt(note->velocity * PERCENT)) + " %";
 }
 
 void VelocityLane::point_at(float x)

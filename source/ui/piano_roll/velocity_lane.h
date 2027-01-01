@@ -15,6 +15,8 @@ public:
 	VelocityLane(AppContext& context, const NoteLayout& layout);
 
 	std::function<void(const std::vector<NoteId>&)> on_point;
+	juce::String describe_pointed() const;
+	bool is_pointing() const { return !pointed.empty(); }
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
@@ -47,7 +49,6 @@ private:
 	void paint_to(juce::Point<float> position);
 	void play_pointed();
 	void paint_bar(juce::Graphics& graphics, const MidiClip& clip, const Track& track, const Note& note) const;
-	void paint_value(juce::Graphics& graphics, const MidiClip& clip) const;
 
 	AppContext& context;
 	const NoteLayout& layout;

@@ -27,6 +27,7 @@ private:
 	void set_up_slides();
 	void set_up_strength();
 	void show_slides();
+	void show_velocity();
 	void show_clip(ClipId id);
 	void fit_to_clip(const MidiClip& clip);
 	void follow_playhead();

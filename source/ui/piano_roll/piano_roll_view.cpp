@@ -37,11 +37,12 @@ PianoRollView::PianoRollView(AppContext& context) : context(context), layout(con
 	quantize_button.onClick = [this] { quantize(); };
 	set_up_slides();
 	set_up_strength();
-	velocity_label.setText("Velocity", juce::dontSendNotification);
 	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
-	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
 	velocity_label.setTooltip("How hard each note is hit. Drag across the bars to set them, with several notes selected they move together");
-	velocities.on_point = [this](const std::vector<NoteId>& notes) { grid.point_at(notes); };
+	velocities.on_point = [this](const std::vector<NoteId>& notes) {
+		grid.point_at(notes);
+		show_velocity();
+	};
 
 	for (auto* child : std::initializer_list<juce::Component*>{&title, &slide_button, &bend_range, &quantize_button, &strength, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
 		addAndMakeVisible(child);
@@ -92,6 +93,12 @@ void PianoRollView::show_slides()
 	const auto reaches_too_far = std::ranges::any_of(slides, [track](const NoteSlide& slide) { return std::abs(slide.to) > (float) track->bend_range; });
 	bend_range.setValue(track->bend_range, juce::dontSendNotification);
 	bend_range.setColour(juce::Slider::textBoxTextColourId, reaches_too_far ? theme::BYPASS : theme::TEXT);
+}
+
+void PianoRollView::show_velocity()
+{
+	velocity_label.setText(velocities.describe_pointed(), juce::dontSendNotification);
+	velocity_label.setColour(juce::Label::textColourId, velocities.is_pointing() ? theme::TEXT : theme::DIM_TEXT);
 }
 
 void PianoRollView::set_up_strength()
@@ -237,6 +244,7 @@ void PianoRollView::refresh()
 		child->setVisible(has_clip);
 
 	show_slides();
+	show_velocity();
 	repaint();
 }
 
