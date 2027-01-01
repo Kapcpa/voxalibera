@@ -4,7 +4,7 @@ Rough development plan. Each milestone ends with something usable, so the app is
 
 ## Where we are
 
-Milestones 1 to 5 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, exporting the mix to WAV, buses, groups and sends, automation, and our own reverb, delay, compressor, limiter and EQs, and the drum rack. Of milestone 6 (MIDI), instrument tracks, MIDI input, clips and recording are done; the piano roll is in progress.
+Milestones 1 to 5 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, exporting the mix to WAV, buses, groups and sends, automation, and our own reverb, delay, compressor, limiter and EQs, and the drum rack. Of milestone 6 (MIDI), instrument tracks, MIDI input, clips, recording and the piano roll are done; takes come after the first release.
 
 ## Architecture to settle before milestone 1
 
