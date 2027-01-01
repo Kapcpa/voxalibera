@@ -129,6 +129,8 @@ struct MidiClip
 	std::int64_t length = 0;
 	std::vector<Note> notes;
 	int velocity_offset = 0;
+	int lane = 0;
+	bool active = true;
 
 	std::int64_t end() const { return start + length; }
 	int velocity_of(const Note& note) const { return std::clamp((int) std::lround(note.velocity * MAX_VELOCITY) + velocity_offset, 1, MAX_VELOCITY); }

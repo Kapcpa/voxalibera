@@ -40,8 +40,8 @@ struct CompGesture
 {
 	size_t track_index = 0;
 	int lane = 0;
-	std::int64_t grab_sample = 0;
-	std::int64_t current_sample = 0;
+	std::int64_t grab = 0;
+	std::int64_t current = 0;
 };
 
 class TimelineMouse
@@ -62,6 +62,7 @@ private:
 	ClipZone zone_at(juce::Point<int> position, const ClipUnder& clip) const;
 	void select_track_at(const juce::MouseEvent& event);
 	std::int64_t start_of(ClipId clip) const;
+	void open_notes(ClipId id);
 	bool start_comp(const juce::MouseEvent& event);
 	void finish_comp(const juce::MouseEvent& event);
 	void drag_time_selection(const juce::MouseEvent& event);

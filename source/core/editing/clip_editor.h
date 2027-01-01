@@ -5,7 +5,6 @@
 
 struct Clipboard;
 struct CopiedClips;
-struct CopiedClip;
 
 struct ClipMove
 {
@@ -41,7 +40,6 @@ public:
 private:
 	bool can_land(int track_offset) const;
 	std::vector<ClipId> add_copies(Edit& edit, const CopiedClips& copies, std::int64_t offset, std::int64_t tick_offset);
-	std::vector<ClipId> add_audio_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset);
 	void select_only(std::vector<ClipId> ids);
 	void forget_inactive();
 

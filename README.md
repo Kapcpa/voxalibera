@@ -1,6 +1,6 @@
 # Voxalibera
 
-A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song can be recorded, edited, mixed and exported, audio only for now.
+A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song with audio, drums and MIDI can be recorded, edited, mixed and exported.
 
 ## What works
 
@@ -9,6 +9,9 @@ A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song
 - audio import (WAV, FLAC, Ogg, MP3, AIFF), drag and drop
 - clip editing: move, trim, split, fades, gain, copy and paste across tracks
 - grid and snap, loop range, cycle recording into take lanes with comping
+- drum rack with a step sequencer, patterns and swing
+- instrument tracks: a simple synth of our own or VST3 and LV2 instruments, played and recorded from a MIDI keyboard, with takes
+- piano roll with velocity, quantize and slides
 - automation lanes on tracks, buses and the master: volume, pan, sends and any effect parameter
 - mixer with buses, groups and sends, reordering tracks
 - VST3 and LV2 effects on tracks and the master: scanning, browser, chains, plugin windows, bypass, latency compensation
@@ -16,7 +19,7 @@ A DAW for Linux, in C++20 on JUCE 8 with its own audio engine. Pre-alpha: a song
 - export to WAV (16-bit with dither, 24-bit, 32-bit float), whole song or loop range
 - projects saved as JSON folders, undo and redo, autosave and crash recovery
 
-Next up: beats. See [docs/plan.md](docs/plan.md).
+Next up: Windows and the first release. See [docs/plan.md](docs/plan.md).
 
 ## Build
 

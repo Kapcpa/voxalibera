@@ -148,6 +148,11 @@ std::int64_t TimelineLayout::sample_at(int x, const juce::ModifierKeys& modifier
 	return std::llround(std::max(0.0, snap(viewport.x_to_beat(x), modifiers)) * samples_per_beat(context.project.tempo, sample_rate()));
 }
 
+std::int64_t TimelineLayout::clip_position_at(size_t track_index, int x, const juce::ModifierKeys& modifiers) const
+{
+	return context.project.tracks[track_index].kind == TrackKind::instrument ? tick_at(x, modifiers) : sample_at(x, modifiers);
+}
+
 int TimelineLayout::track_top(size_t track_index) const
 {
 	const auto tracks = shown_tracks(context.project);
@@ -195,8 +200,10 @@ juce::Rectangle<float> TimelineLayout::note_clip_area(size_t track_index, std::i
 juce::Rectangle<float> TimelineLayout::lane_clip_area(size_t track_index, int lane, std::int64_t start, std::int64_t length) const
 {
 	const auto top = (float) lane_top(track_index, lane) + CLIP_MARGIN;
-	const auto left = (float) sample_to_x(start);
-	return {left, top, (float) sample_to_x(start + length) - left, (float) TimelineViewport::LANE_HEIGHT - 2.0f * CLIP_MARGIN};
+	const auto in_ticks = context.project.tracks[track_index].kind == TrackKind::instrument;
+	const auto to_x = [&](std::int64_t position) { return in_ticks ? tick_to_x(position) : (float) sample_to_x(position); };
+	const auto left = to_x(start);
+	return {left, top, to_x(start + length) - left, (float) TimelineViewport::LANE_HEIGHT - 2.0f * CLIP_MARGIN};
 }
 
 std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) const
@@ -215,7 +222,7 @@ std::optional<ClipUnder> TimelineLayout::clip_at(juce::Point<int> position) cons
 
 	for (size_t index = 0; index < tracks.size(); ++index)
 		for (const auto& clip : tracks[index].midi_clips)
-			if (const auto area = note_clip_area(index, clip.start, clip.length); area.contains(position.toFloat()))
+			if (const auto area = note_clip_area(index, clip.start, clip.length); clip.active && area.contains(position.toFloat()))
 				return ClipUnder{clip.id, area};
 
 	return std::nullopt;
@@ -228,11 +235,16 @@ std::optional<ClipUnder> TimelineLayout::lane_clip_at(juce::Point<int> position)
 	if (!lane)
 		return std::nullopt;
 
-	for (const auto& clip : context.project.tracks[lane->track_index].clips)
-		if (const auto area = lane_clip_area(lane->track_index, clip.lane, clip.start, clip.length); clip.lane == lane->lane && area.contains(position.toFloat()))
-			return ClipUnder{clip.id, area};
+	const auto under = [&](const auto& clips) -> std::optional<ClipUnder> {
+		for (const auto& clip : clips)
+			if (const auto area = lane_clip_area(lane->track_index, clip.lane, clip.start, clip.length); clip.lane == lane->lane && area.contains(position.toFloat()))
+				return ClipUnder{clip.id, area};
 
-	return std::nullopt;
+		return std::nullopt;
+	};
+
+	const auto& track = context.project.tracks[lane->track_index];
+	return track.kind == TrackKind::instrument ? under(track.midi_clips) : under(track.clips);
 }
 
 std::optional<LaneUnder> TimelineLayout::lane_at(int y) const

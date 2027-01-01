@@ -24,7 +24,10 @@ CopiedClips copies_of(const Selection& selection, const Project& project)
 	for (const auto id : selection.clips) {
 		const auto* track = project.find_track_of(id);
 
-		if (const auto* clip = project.find_clip(id); clip != nullptr && !has_takes(*track))
+		if (track != nullptr && has_takes(*track))
+			continue;
+
+		if (const auto* clip = project.find_clip(id))
 			copies.clips.push_back({track->id, *clip});
 		else if (const auto* midi_clip = project.find_midi_clip(id))
 			copies.midi_clips.push_back({track->id, *midi_clip});
@@ -32,9 +35,15 @@ CopiedClips copies_of(const Selection& selection, const Project& project)
 			copies.pattern_clips.push_back({project.find_track_of(pattern_clip->pattern)->id, *pattern_clip});
 	}
 
-	for (const auto& range : comp_ranges(project, selection.clips))
-		for (const auto& clip : takes_in_range(*project.find_track(range.track), range.start, range.end))
+	for (const auto& range : comp_ranges(project, selection.clips)) {
+		const auto& track = *project.find_track(range.track);
+
+		for (const auto& clip : takes_in_range<Clip>(track, range.start, range.end))
 			copies.clips.push_back({range.track, clip});
+
+		for (const auto& clip : takes_in_range<MidiClip>(track, range.start, range.end))
+			copies.midi_clips.push_back({range.track, clip});
+	}
 
 	return copies;
 }

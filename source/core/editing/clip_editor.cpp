@@ -19,21 +19,61 @@ namespace
 		return (std::int64_t) samples_per_beat(project.tempo, project.sample_rate);
 	}
 
-	ClipId split_midi_clip(Edit& edit, const Project& project, ClipId id, std::int64_t tick)
+	bool is_silent(const Project& project, ClipId id)
 	{
-		const auto* clip = project.find_midi_clip(id);
+		const auto* clip = project.find_clip(id);
+		const auto* midi_clip = project.find_midi_clip(id);
+		return !project.has_clip(id) || (clip != nullptr && !clip->active) || (midi_clip != nullptr && !midi_clip->active);
+	}
 
-		if (clip == nullptr || tick <= clip->start || tick >= clip->end())
-			return {};
+	ClipId add_copy(Edit& edit, TrackId track, const Clip& clip)
+	{
+		return edit.add_clip(track, clip);
+	}
 
-		const auto left_length = tick - clip->start;
-		auto right = *clip;
-		right.start = tick;
-		right.offset += left_length;
-		right.length -= left_length;
+	ClipId add_copy(Edit& edit, TrackId track, const MidiClip& clip)
+	{
+		return edit.add_midi_clip(track, clip);
+	}
 
-		edit.set(id, &MidiClip::length, left_length);
-		return edit.add_midi_clip(project.find_track_of(id)->id, right);
+	template <typename Copied>
+	std::vector<ClipId> add_track_copies(Edit& edit, const Project& project, const std::vector<Copied>& copies, std::int64_t offset)
+	{
+		std::vector<TrackId> tracks;
+
+		for (const auto& entry : copies)
+			if (std::ranges::find(tracks, entry.track) == tracks.end())
+				tracks.push_back(entry.track);
+
+		std::vector<ClipId> added;
+
+		for (const auto track_id : tracks) {
+			const auto* track = project.find_track(track_id);
+
+			if (track == nullptr)
+				continue;
+
+			std::vector<decltype(Copied::clip)> clips;
+
+			for (const auto& entry : copies)
+				if (entry.track == track_id)
+					clips.push_back(entry.clip);
+
+			for (auto& clip : clips)
+				clip.start += offset;
+
+			const auto is_comp = has_takes(*track) || std::ranges::any_of(clips, [](const auto& clip) { return clip.lane > 0 || !clip.active; });
+
+			if (is_comp) {
+				std::ranges::copy(add_comp(edit, project, track_id, clips), std::back_inserter(added));
+				continue;
+			}
+
+			for (const auto& clip : clips)
+				added.push_back(add_copy(edit, track_id, clip));
+		}
+
+		return added;
 	}
 
 	ClipId split_any_clip(Edit& edit, const Project& project, ClipId id, std::int64_t position, std::int64_t tick)
@@ -41,10 +81,7 @@ namespace
 		if (project.find_pattern_clip(id) != nullptr)
 			return split_pattern_clip(edit, project, id, tick);
 
-		if (project.find_midi_clip(id) != nullptr)
-			return split_midi_clip(edit, project, id, tick);
-
-		return split_clip(edit, project, id, position);
+		return split_clip(edit, project, id, project.find_midi_clip(id) != nullptr ? tick : position);
 	}
 }
 
@@ -192,13 +229,12 @@ void ClipEditor::comp(TrackId track, int lane, std::int64_t start, std::int64_t 
 
 void ClipEditor::choose_take(ClipId id)
 {
-	const auto* clip = project.find_clip(id);
 	const auto* track = project.find_track_of(id);
 
-	if (clip == nullptr || track == nullptr)
-		return;
-
-	comp(track->id, clip->lane, clip->start, clip->end());
+	if (const auto* clip = project.find_clip(id))
+		comp(track->id, clip->lane, clip->start, clip->end());
+	else if (const auto* midi_clip = project.find_midi_clip(id))
+		comp(track->id, midi_clip->lane, midi_clip->start, midi_clip->end());
 }
 
 void ClipEditor::keep_comp(TrackId track)
@@ -211,10 +247,7 @@ void ClipEditor::keep_comp(TrackId track)
 
 void ClipEditor::forget_inactive()
 {
-	const auto removed = std::erase_if(selection.clips, [this](ClipId id) {
-		const auto* clip = project.find_clip(id);
-		return !project.has_clip(id) || (clip != nullptr && !clip->active);
-	});
+	const auto removed = std::erase_if(selection.clips, [this](ClipId id) { return is_silent(project, id); });
 
 	if (removed > 0)
 		++selection.revision;
@@ -340,7 +373,7 @@ void ClipEditor::duplicate_selected(double device_rate)
 
 std::vector<ClipId> ClipEditor::add_copies(Edit& edit, const CopiedClips& copies, std::int64_t offset, std::int64_t tick_offset)
 {
-	auto added = add_audio_copies(edit, copies.clips, offset);
+	auto added = add_track_copies(edit, project, copies.clips, offset);
 
 	for (const auto& entry : copies.pattern_clips) {
 		auto clip = entry.clip;
@@ -348,60 +381,14 @@ std::vector<ClipId> ClipEditor::add_copies(Edit& edit, const CopiedClips& copies
 		added.push_back(edit.add_pattern_clip(entry.rack, clip));
 	}
 
-	for (const auto& entry : copies.midi_clips) {
-		auto clip = entry.clip;
-		clip.start += tick_offset;
-		added.push_back(edit.add_midi_clip(entry.track, std::move(clip)));
-	}
-
-	return added;
-}
-
-std::vector<ClipId> ClipEditor::add_audio_copies(Edit& edit, const std::vector<CopiedClip>& copies, std::int64_t offset)
-{
-	std::vector<TrackId> tracks;
-
-	for (const auto& entry : copies)
-		if (std::ranges::find(tracks, entry.track) == tracks.end())
-			tracks.push_back(entry.track);
-
-	std::vector<ClipId> added;
-
-	for (const auto track_id : tracks) {
-		const auto* track = project.find_track(track_id);
-
-		if (track == nullptr)
-			continue;
-
-		std::vector<Clip> clips;
-
-		for (const auto& entry : copies)
-			if (entry.track == track_id)
-				clips.push_back(entry.clip);
-
-		for (auto& clip : clips)
-			clip.start += offset;
-
-		const auto is_comp = has_takes(*track) || std::ranges::any_of(clips, [](const Clip& clip) { return clip.lane > 0 || !clip.active; });
-
-		if (is_comp) {
-			std::ranges::copy(add_comp(edit, project, track_id, clips), std::back_inserter(added));
-			continue;
-		}
-
-		for (const auto& clip : clips)
-			added.push_back(edit.add_clip(track_id, clip));
-	}
+	std::ranges::copy(add_track_copies(edit, project, copies.midi_clips, tick_offset), std::back_inserter(added));
 
 	return added;
 }
 
 void ClipEditor::select_only(std::vector<ClipId> ids)
 {
-	std::erase_if(ids, [this](ClipId id) {
-		const auto* clip = project.find_clip(id);
-		return !project.has_clip(id) || (clip != nullptr && !clip->active);
-	});
+	std::erase_if(ids, [this](ClipId id) { return is_silent(project, id); });
 
 	if (ids.empty())
 		return;

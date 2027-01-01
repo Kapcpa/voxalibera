@@ -124,6 +124,9 @@ ClipId PianoRollView::find_clip() const
 		if (project.find_midi_clip(id) != nullptr)
 			return id;
 
+	if (const auto* shown = project.find_midi_clip(shown_clip); shown != nullptr && !shown->active)
+		return playing_over(*shown);
+
 	const auto selected = context.selection.tracks.empty() ? TrackId{} : context.selection.tracks.front();
 
 	if (project.find_midi_clip(shown_clip) != nullptr && (selected == followed_track || !project.is_instrument_track(selected)))
@@ -134,12 +137,27 @@ ClipId PianoRollView::find_clip() const
 
 	const auto& clips = project.find_track(selected)->midi_clips;
 	const auto tick = playhead_tick();
-	const auto under_playhead = std::ranges::find_if(clips, [tick](const MidiClip& clip) { return tick >= clip.start && tick < clip.end(); });
+	const auto under_playhead = std::ranges::find_if(clips, [tick](const MidiClip& clip) { return clip.active && tick >= clip.start && tick < clip.end(); });
 
 	if (under_playhead != clips.end())
 		return under_playhead->id;
 
-	return clips.empty() ? ClipId{} : std::ranges::min_element(clips, {}, &MidiClip::start)->id;
+	auto first = clips.end();
+
+	for (auto clip = clips.begin(); clip != clips.end(); ++clip)
+		if (clip->active && (first == clips.end() || clip->start < first->start))
+			first = clip;
+
+	return first == clips.end() ? ClipId{} : first->id;
+}
+
+ClipId PianoRollView::playing_over(const MidiClip& silent) const
+{
+	for (const auto& clip : context.project.find_track_of(silent.id)->midi_clips)
+		if (clip.active && clip.start < silent.end() && silent.start < clip.end())
+			return clip.id;
+
+	return {};
 }
 
 TrackId PianoRollView::find_track() const

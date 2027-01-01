@@ -57,6 +57,7 @@ struct TimelineLayout
 	std::vector<GridLine> visible_grid_lines(int width) const;
 	double sample_to_x(std::int64_t sample) const;
 	std::int64_t sample_at(int x, const juce::ModifierKeys& modifiers) const;
+	std::int64_t clip_position_at(size_t track_index, int x, const juce::ModifierKeys& modifiers) const;
 	int track_top(size_t track_index) const;
 	int tracks_bottom() const;
 	int lane_top(size_t track_index, int lane) const;

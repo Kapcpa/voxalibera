@@ -40,12 +40,12 @@ namespace
 		 {
 			 {"Click a take", "Play that take there"},
 			 {"Drag over a range", "Play that take over the range"},
+			 {"Double-click a MIDI take", "Play it and open its notes"},
 			 {"Chevron in track header", "Show or hide the takes"},
 		 }},
 		{"Automation",
 		 {
 			 {"Chevron in track header", "Show or hide the automation"},
-			 {"Right-click a mixer strip", "Show its automation"},
 			 {"Click", "Add a point"},
 			 {"Drag a point", "Move it, snapped to the grid"},
 			 {"Shift+Drag a line", "Bend it"},
@@ -79,6 +79,15 @@ namespace
 			 {"Drop a file on a sound's name", "Replace its sample"},
 			 {"Click a sound", "Select and play it"},
 			 {"Double-click a sound's name", "Rename"},
+		 }},
+		{"Piano roll",
+		 {
+			 {"Double-click a MIDI clip", "Open its notes"},
+			 {"Click", "Add a note, drag to set its length"},
+			 {"Double-click a note", "Delete it"},
+			 {"Drag a note or its edge", "Move or resize all selected"},
+			 {"Shift+Drag", "Select with a frame"},
+			 {"Drag across the velocity lines", "Set velocity, selected notes move together"},
 		 }},
 		{"Effect chain",
 		 {

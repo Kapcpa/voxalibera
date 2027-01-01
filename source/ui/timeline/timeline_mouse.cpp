@@ -96,15 +96,22 @@ void TimelineMouse::down(const juce::MouseEvent& event)
 	if (!context.selection.contains(clip->id))
 		context.selection.select_only(clip->id);
 
-	if (event.getNumberOfClicks() == 2 && context.project.find_midi_clip(clip->id) != nullptr && on_open_notes) {
-		context.selection.select_only(clip->id);
-		on_open_notes();
+	if (event.getNumberOfClicks() == 2 && context.project.find_midi_clip(clip->id) != nullptr) {
+		open_notes(clip->id);
 		return;
 	}
 
 	const auto* model_clip = context.project.find_clip(clip->id);
 	const auto* midi_clip = context.project.find_midi_clip(clip->id);
 	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, start_of(clip->id), layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip != nullptr ? model_clip->gain_db : 0.0f, midi_clip != nullptr ? midi_clip->velocity_offset : 0, {}};
+}
+
+void TimelineMouse::open_notes(ClipId id)
+{
+	context.selection.select_only(id);
+
+	if (on_open_notes)
+		on_open_notes();
 }
 
 std::int64_t TimelineMouse::start_of(ClipId id) const
@@ -125,8 +132,8 @@ bool TimelineMouse::start_comp(const juce::MouseEvent& event)
 	if (!lane || layout.sample_rate() <= 0.0)
 		return false;
 
-	const auto sample = layout.sample_at(event.x, event.mods);
-	comp = CompGesture{lane->track_index, lane->lane, sample, sample};
+	const auto position = layout.clip_position_at(lane->track_index, event.x, event.mods);
+	comp = CompGesture{lane->track_index, lane->lane, position, position};
 	return true;
 }
 
@@ -138,13 +145,20 @@ void TimelineMouse::finish_comp(const juce::MouseEvent& event)
 	if (gesture.track_index >= context.project.tracks.size())
 		return;
 
-	if (event.mouseWasDraggedSinceMouseDown() && gesture.current_sample != gesture.grab_sample) {
-		context.clips.comp(context.project.tracks[gesture.track_index].id, gesture.lane, gesture.grab_sample, gesture.current_sample);
+	if (event.mouseWasDraggedSinceMouseDown() && gesture.current != gesture.grab) {
+		context.clips.comp(context.project.tracks[gesture.track_index].id, gesture.lane, gesture.grab, gesture.current);
 		return;
 	}
 
-	if (const auto clip = layout.lane_clip_at(event.getPosition()))
-		context.clips.choose_take(clip->id);
+	const auto clip = layout.lane_clip_at(event.getPosition());
+
+	if (!clip)
+		return;
+
+	context.clips.choose_take(clip->id);
+
+	if (event.getNumberOfClicks() == 2 && context.project.find_midi_clip(clip->id) != nullptr)
+		open_notes(clip->id);
 }
 
 void TimelineMouse::select_track_at(const juce::MouseEvent& event)
@@ -166,7 +180,9 @@ void TimelineMouse::select_track_at(const juce::MouseEvent& event)
 void TimelineMouse::drag(const juce::MouseEvent& event)
 {
 	if (comp) {
-		comp->current_sample = layout.sample_at(event.x, event.mods);
+		if (comp->track_index < context.project.tracks.size())
+			comp->current = layout.clip_position_at(comp->track_index, event.x, event.mods);
+
 		return;
 	}
 
