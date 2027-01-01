@@ -20,6 +20,10 @@ public:
 	void mouseUp(const juce::MouseEvent& event) override;
 
 private:
+	juce::Rectangle<float> area_of(int pitch) const;
+	std::optional<int> key_at(juce::Point<float> position) const;
+	void paint_key(juce::Graphics& graphics, int pitch) const;
+
 	const NoteLayout& layout;
 	KeyAudition audition;
 	std::optional<int> hovered;

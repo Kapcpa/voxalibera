@@ -6,10 +6,8 @@
 namespace
 {
 	constexpr int OCTAVE = 12;
-	constexpr int F_IN_OCTAVE = 5;
 	constexpr float BLACK_KEY_SHARE = 0.6f;
 	constexpr float FONT_SIZE = 10.0f;
-	constexpr float NAME_PADDING = 4.0f;
 }
 
 PianoKeys::PianoKeys(AppContext& context, const NoteLayout& layout) : layout(layout), audition(context)
@@ -33,39 +31,64 @@ void PianoKeys::paint(juce::Graphics& graphics)
 	const auto lowest = std::max(0, layout.pitch_at((float) getHeight()));
 	const auto highest = std::min(Note::MAX_PITCH, layout.pitch_at(0.0f));
 
-	for (int pitch = lowest; pitch <= highest; ++pitch) {
-		const auto row = juce::Rectangle<float>(0.0f, layout.top_of(pitch), (float) getWidth(), (float) NoteLayout::ROW_HEIGHT);
-		const auto is_pressed = audition.pitch() == pitch;
-		const auto is_marked = is_pressed || hovered == pitch;
+	for (const auto black : {false, true})
+		for (int pitch = lowest - 1; pitch <= highest + 1; ++pitch)
+			if (pitch >= 0 && pitch <= Note::MAX_PITCH && is_black_key(pitch) == black)
+				paint_key(graphics, pitch);
+}
 
-		if (is_black_key(pitch)) {
-			graphics.setColour(is_marked ? theme::ACCENT : theme::GROOVE);
-			graphics.fillRect(row.withWidth(row.getWidth() * BLACK_KEY_SHARE));
-			graphics.setColour(theme::FADER_CAP_LINE);
-			graphics.fillRect(row.withTrimmedLeft(row.getWidth() * BLACK_KEY_SHARE).withSizeKeepingCentre(row.getWidth() * (1.0f - BLACK_KEY_SHARE), 1.0f));
-		} else if (is_marked) {
-			graphics.setColour(theme::ACCENT);
-			graphics.fillRect(row);
-		}
+juce::Rectangle<float> PianoKeys::area_of(int pitch) const
+{
+	constexpr auto HALF_ROW = (float) NoteLayout::ROW_HEIGHT / 2.0f;
+	const auto row = juce::Rectangle<float>(0.0f, layout.top_of(pitch), (float) getWidth(), (float) NoteLayout::ROW_HEIGHT);
 
-		if (pitch % OCTAVE == 0 || pitch % OCTAVE == F_IN_OCTAVE) {
-			graphics.setColour(theme::FADER_CAP_LINE);
-			graphics.fillRect(row.withTop(row.getBottom() - 1.0f));
-		}
+	if (is_black_key(pitch))
+		return row.withWidth(row.getWidth() * BLACK_KEY_SHARE);
 
-		if (pitch % OCTAVE == 0 || is_marked) {
-			graphics.setColour(is_marked ? theme::ACCENT_TEXT : theme::WINDOW_BACKGROUND);
-			graphics.drawText(pitch_name(pitch), row.reduced(NAME_PADDING, 0.0f), is_black_key(pitch) ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
-		}
+	const auto above = pitch < Note::MAX_PITCH && is_black_key(pitch + 1) ? HALF_ROW : 0.0f;
+	const auto below = pitch > 0 && is_black_key(pitch - 1) ? HALF_ROW : 0.0f;
+	return row.withTop(row.getY() - above).withBottom(row.getBottom() + below);
+}
+
+std::optional<int> PianoKeys::key_at(juce::Point<float> position) const
+{
+	const auto row = layout.pitch_at(position.y);
+
+	for (const auto pitch : {row, row + 1, row - 1})
+		if (pitch >= 0 && pitch <= Note::MAX_PITCH && area_of(pitch).contains(juce::jlimit(0.0f, (float) getWidth() - 1.0f, position.x), position.y))
+			return pitch;
+
+	return std::nullopt;
+}
+
+void PianoKeys::paint_key(juce::Graphics& graphics, int pitch) const
+{
+	const auto area = area_of(pitch);
+	const auto is_black = is_black_key(pitch);
+	const auto is_marked = audition.pitch() == pitch || hovered == pitch;
+
+	graphics.setColour(is_marked ? theme::ACCENT : is_black ? theme::GROOVE
+															: theme::FADER_CAP);
+	graphics.fillRect(area);
+
+	if (!is_black) {
+		graphics.setColour(theme::FADER_CAP_LINE);
+		graphics.fillRect(area.withTop(area.getBottom() - 1.0f));
 	}
+
+	if (pitch % OCTAVE != 0 && !is_marked)
+		return;
+
+	graphics.setColour(is_marked ? theme::ACCENT_TEXT : theme::WINDOW_BACKGROUND);
+	graphics.drawText(pitch_name(pitch), is_black ? area : area.withTrimmedLeft(area.getWidth() * BLACK_KEY_SHARE), juce::Justification::centred, false);
 }
 
 void PianoKeys::mouseDown(const juce::MouseEvent& event)
 {
-	const auto pitch = layout.pitch_at(event.position.y);
+	const auto pitch = key_at(event.position);
 
-	if (const auto* track = layout.track(); track != nullptr && !event.mods.isPopupMenu() && pitch >= 0 && pitch <= Note::MAX_PITCH)
-		audition.press(track->id, pitch, NoteEditor::NEW_VELOCITY);
+	if (const auto* track = layout.track(); track != nullptr && pitch && !event.mods.isPopupMenu())
+		audition.press(track->id, *pitch, NoteEditor::NEW_VELOCITY);
 
 	repaint();
 }
