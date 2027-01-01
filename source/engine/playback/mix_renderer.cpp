@@ -220,10 +220,16 @@ void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int o
 void MixRenderer::play_notes(const TrackPlayback& track, int sample_count, Transport::Block block, std::int64_t source_position, int before_loop_end)
 {
 	auto& played = track.keys->played;
-	played.play(track.notes, source_position, before_loop_end, notes, 0, block.starts ? block.start : source_position);
+	const auto play = [&](std::int64_t position, int count, int sample, std::int64_t late_from) {
+		played.turn_wheel(track.bends, position, count, notes, sample);
+		played.play(track.notes, position, count, notes, sample, late_from);
+		played.bend_voices(track.bends, position, count, notes, sample);
+	};
+
+	play(source_position, before_loop_end, 0, block.starts ? block.start : source_position);
 
 	if (before_loop_end < sample_count)
-		played.play(track.notes, block.loop.start, sample_count - before_loop_end, notes, before_loop_end, block.loop.start);
+		play(block.loop.start, sample_count - before_loop_end, before_loop_end, block.loop.start);
 }
 
 void MixRenderer::add_sources(const TrackPlayback& track, std::int64_t position, int sample_count, int destination)

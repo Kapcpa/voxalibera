@@ -15,6 +15,10 @@ namespace
 		object->setProperty("length", (juce::int64) note.length);
 		object->setProperty("pitch", note.pitch);
 		object->setProperty("velocity", note.velocity);
+
+		if (note.is_slide)
+			object->setProperty("slide", true);
+
 		return object.get();
 	}
 
@@ -25,6 +29,7 @@ namespace
 		note.length = std::max<std::int64_t>(1, read_samples(json, "length"));
 		note.pitch = (int) read(json, "pitch", -1);
 		note.velocity = std::clamp((float) read(json, "velocity", 1.0), 0.0f, 1.0f);
+		note.is_slide = (bool) read(json, "slide", false);
 		return note;
 	}
 }

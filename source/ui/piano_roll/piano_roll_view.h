@@ -24,7 +24,9 @@ private:
 	ClipId find_clip() const;
 	TrackId find_track() const;
 	std::int64_t playhead_tick() const;
+	void set_up_slides();
 	void set_up_strength();
+	void show_slides();
 	void show_clip(ClipId id);
 	void fit_to_clip(const MidiClip& clip);
 	void follow_playhead();
@@ -38,6 +40,8 @@ private:
 	TrackId followed_track;
 	NoteLayout layout;
 	juce::Label title;
+	juce::TextButton slide_button{"Slide"};
+	juce::Slider bend_range{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};
 	juce::TextButton quantize_button{"Quantize"};
 	juce::Slider strength{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};
 	juce::TextButton new_clip_button{"+ New Clip"};

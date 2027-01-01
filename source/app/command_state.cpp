@@ -54,6 +54,7 @@ bool is_available(juce::CommandID id, const AppContext& context)
 		case command::MOVE_NOTES_DOWN:
 		case command::MOVE_NOTES_OCTAVE_UP:
 		case command::MOVE_NOTES_OCTAVE_DOWN:
+		case command::TOGGLE_SLIDES:
 		case command::MOVE_NOTES_LEFT:
 		case command::MOVE_NOTES_RIGHT:
 			return !context.selection.notes.empty();

@@ -1,5 +1,6 @@
 #include "ui/piano_roll/note_grid.h"
 
+#include "core/project/note_slides.h"
 #include "ui/theme.h"
 
 #include <algorithm>
@@ -13,6 +14,8 @@ namespace
 	constexpr int SIDEWAYS_THRESHOLD = 8;
 	constexpr float CORNER_RADIUS = 2.0f;
 	constexpr float SELECTED_BORDER = 1.5f;
+	constexpr float SLIDE_BORDER = 1.0f;
+	constexpr float SLIDE_LINE = 1.5f;
 	constexpr float NOTE_MARGIN = 0.5f;
 	constexpr float PLAYHEAD_WIDTH = 1.5f;
 	constexpr float OUTSIDE_ALPHA = 0.7f;
@@ -32,6 +35,7 @@ void NoteGrid::paint(juce::Graphics& graphics)
 
 	if (clip != nullptr && track != nullptr) {
 		paint_notes(graphics, *clip, *track);
+		paint_slides(graphics, *clip);
 		paint_outside(graphics, *clip);
 	}
 
@@ -85,14 +89,29 @@ void NoteGrid::paint_notes(juce::Graphics& graphics, const MidiClip& clip, const
 		if (!area.intersects(visible))
 			continue;
 
-		graphics.setColour(note_colour(track, note.velocity));
+		graphics.setColour(note.is_slide ? theme::WINDOW_BACKGROUND : note_colour(track, note.velocity));
 		graphics.fillRoundedRectangle(area, CORNER_RADIUS);
+
+		if (note.is_slide) {
+			graphics.setColour(juce::Colour(track.colour));
+			graphics.drawRoundedRectangle(area, CORNER_RADIUS, SLIDE_BORDER);
+		}
 
 		if (context.selection.contains(ClipNoteId{clip.id, note.id})) {
 			graphics.setColour(theme::TEXT);
 			graphics.drawRoundedRectangle(area, CORNER_RADIUS, SELECTED_BORDER);
 		}
 	}
+}
+
+void NoteGrid::paint_slides(juce::Graphics& graphics, const MidiClip& clip) const
+{
+	const auto middle = [this](float pitch) { return layout.top_of(0) - pitch * (float) NoteLayout::ROW_HEIGHT + (float) NoteLayout::ROW_HEIGHT / 2.0f; };
+	const auto to_x = [&](std::int64_t position) { return layout.time.tick_to_x(clip.start + position - clip.offset); };
+	graphics.setColour(theme::TEXT);
+
+	for (const auto& slide : note_slides(clip))
+		graphics.drawLine(to_x(slide.start), middle((float) slide.note_pitch + slide.from), to_x(slide.end), middle((float) slide.note_pitch + slide.to), SLIDE_LINE);
 }
 
 void NoteGrid::paint_outside(juce::Graphics& graphics, const MidiClip& clip) const

@@ -31,6 +31,7 @@ namespace
 		{command::MOVE_NOTES_OCTAVE_DOWN, "Octave Down", "Notes", juce::KeyPress::downKey, SHIFT},
 		{command::MOVE_NOTES_LEFT, "Grid Step Left", "Notes", juce::KeyPress::leftKey, NO_MODIFIERS},
 		{command::MOVE_NOTES_RIGHT, "Grid Step Right", "Notes", juce::KeyPress::rightKey, NO_MODIFIERS},
+		{command::TOGGLE_SLIDES, "Slide", "Notes", 's', SHIFT},
 		{command::QUANTIZE, "Quantize", "Notes", 'q', NO_MODIFIERS},
 		{command::TOGGLE_SNAP, "Snap", "Grid", '4', CONTROL},
 		{command::ADAPTIVE_GRID, "Adaptive", "Grid", '5', CONTROL},

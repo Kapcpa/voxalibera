@@ -274,8 +274,10 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 	playback.plugins = chain_for(track);
 	playback.effects = chain_automation(track, playback.plugins.get(), rate);
 
-	if (rate > 0.0)
+	if (rate > 0.0) {
 		playback.notes = note_events(track.midi_clips, project.tempo, rate);
+		playback.bends = note_bends(track.midi_clips, project.tempo, rate, bends_by_wheel(track) ? track.bend_range : 0);
+	}
 
 	for (const auto& clip : track.clips) {
 		if (!clip.active)

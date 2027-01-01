@@ -26,7 +26,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
 - `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects, choose a track's instrument.
 - `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, for audio and MIDI clips, comp takes, keep the comp.
-- `editing/note_editor` - `NoteEditor`: add a MIDI clip, draw, move, resize, quantize, duplicate, paste and delete its notes, change their velocity.
+- `editing/note_editor` - `NoteEditor`: add a MIDI clip, draw, move, resize, quantize, duplicate, paste and delete its notes, change their velocity, turn them into slides.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
@@ -39,6 +39,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `saving/project_file` - the `.vxl` format: a project to JSON and back; skips broken parts instead of refusing the file.
 - `saving/track_json` - tracks, buses and the master with their clips, effects and sends to JSON and back; `saving/automation_json` does curves and shown lanes.
 - `saving/drum_rack_json` - the drum rack's samples, patterns and pattern clips to JSON and back; `saving/project_json` has the helpers it shares with `project_file`.
+- `project/note_slides` - which note each slide pulls, from what pitch to what.
 - `saving/midi_clip_json` - MIDI clips and their notes to JSON and back.
 - `project/takes` - take lanes and comping: a new take goes to the lane under everything it covers, comping makes a range play from one lane (splitting clips at its edges, short fades where takes meet); keeping the comp removes the takes that don't play. Lanes show only when a track has more than one. Also copying, deleting and pasting whole comps, and removing empty lanes.
 - `session/project_session` - the open project's file: new, open, save, save as (moves or copies the recordings), backups, unsaved changes.
@@ -54,7 +55,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `drum_rack/step_editor` - `StepEditor`: turns steps on and off, velocity, repeats and their velocities, offset, settings of the selected steps, the pattern's swing, length and grid; `step_cells` lays out the cells of a row, `playing_position` is where the playhead is in a pattern.
 - `drum_rack/sample_import` - copies audio files into the project as new sounds, or as another sample of a sound.
 - `audio/drum_events` - the hits and chokes of a drum rack sound in device samples, from its patterns, clips and swing.
-- `audio/note_events` - the notes of MIDI clips in device samples.
+- `audio/note_events` - the notes and slides of MIDI clips in device samples.
 - `audio/mix_export` - `MixExport`: renders an export snapshot to a WAV file on its own thread (pre-roll for plugin latency, effect tail, instruments ringing out, dither at 16 bit), with progress, cancel and the result.
 - `audio/recorder` - runs a recording: arms, creates take files, hands them to the engine, turns them and the played notes into clips.
 - `audio/midi_take` - `MidiTake`: recorded MIDI events to a clip, placed where they were heard.
@@ -104,6 +105,7 @@ Everything the audio thread touches. Nothing here allocates, locks or touches fi
 - `playback/drum_voices` - `DrumVoices` plays the hits of one sound with pitch, decay and short cuts; `SampleData` is a sample in memory, `PitchKernels` the resampling filters for any pitch.
 - `playback/midi_queue` - `MidiQueue`: MIDI messages from the input threads to the audio thread, placed in the block by arrival time.
 - `playback/held_keys` - `HeldKeys`: which keys are down, and the events that let them go.
+- `playback/note_bends` - glides in samples, as pitch wheel for plugins or a bend per note for our synth.
 - `playback/played_notes` - `PlayedNotes`: note ons and offs for a block from the notes of clips.
 - `playback/ramped_gain` - `RampedGain`: a gain that glides to a new fader position, or follows automation from step to step.
 - `playback/automation_curve` - `AutomationCurve`: points with bends and the value at any position; used by the model in ticks and by the engine in samples.

@@ -76,6 +76,7 @@ struct Note
 	std::array<float, MAX_REPEATS> accents{};
 	std::int64_t offset = 0;
 	NoteId id = {};
+	bool is_slide = false;
 
 	std::int64_t end() const { return position + length; }
 	std::int64_t limited_offset(std::int64_t wanted) const { return std::clamp(wanted, std::max(-position, -length / 2), length / 2); }
@@ -255,6 +256,8 @@ struct Track
 {
 	static constexpr float MIN_VOLUME_DB = -60.0f;
 	static constexpr float MAX_VOLUME_DB = 6.0f;
+	static constexpr int DEFAULT_BEND_RANGE = 2;
+	static constexpr int MAX_BEND_RANGE = 48;
 
 	TrackId id;
 	TrackKind kind = TrackKind::audio;
@@ -284,12 +287,14 @@ struct Track
 	std::vector<Pattern> patterns;
 	std::vector<PatternClip> pattern_clips;
 	std::vector<MidiClip> midi_clips;
+	int bend_range = DEFAULT_BEND_RANGE;
 };
 
 Track master_track();
 std::vector<Plugin*> plugins_of(Track& track);
 std::vector<const Plugin*> plugins_of(const Track& track);
 bool is_instrument(const Track& track, PluginId id);
+bool bends_by_wheel(const Track& track);
 int channel_count(TrackChannels channels);
 juce::String describe_channels(TrackChannels channels);
 juce::String describe_input(const TrackInput& input, TrackChannels channels);

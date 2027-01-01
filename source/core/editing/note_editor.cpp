@@ -3,6 +3,8 @@
 #include "core/clipboard.h"
 
 #include <algorithm>
+#include <cmath>
+#include <iterator>
 
 namespace
 {
@@ -43,6 +45,18 @@ namespace
 
 		return {start, std::max(length, MidiClip::MIN_LENGTH)};
 	}
+}
+
+float VelocityLine::at(double tick) const
+{
+	const auto length = end - start;
+	const auto share = std::abs(length) < 1.0 ? 1.0 : std::clamp((tick - start) / length, 0.0, 1.0);
+	return start_velocity + (end_velocity - start_velocity) * (float) share;
+}
+
+bool VelocityLine::covers(double tick) const
+{
+	return tick >= std::min(start, end) - reach && tick <= std::max(start, end) + reach;
 }
 
 NoteEditor::NoteEditor(Project& project, EditHistory& edits, Selection& selection) : project(project), edits(edits), selection(selection)
@@ -162,6 +176,49 @@ void NoteEditor::move_ends(std::int64_t ticks)
 void NoteEditor::change_velocities(float change)
 {
 	change_held("Note Velocity", gesture_key("velocity"), [&](Note& note) { note.velocity = std::clamp(note.velocity + change, MIN_VELOCITY, 1.0f); });
+}
+
+void NoteEditor::begin_velocity_line(ClipId id)
+{
+	begin_gesture();
+
+	if (held.size() > 1 && held_clip == id)
+		return;
+
+	held_clip = id;
+	held.clear();
+
+	if (const auto* clip = project.find_midi_clip(id))
+		std::ranges::copy_if(clip->notes, std::back_inserter(held), [clip](const Note& note) { return clip->plays(note); });
+}
+
+void NoteEditor::draw_velocity_line(const VelocityLine& line)
+{
+	const auto* clip = project.find_midi_clip(held_clip);
+
+	if (clip == nullptr)
+		return;
+
+	change_held("Note Velocity", gesture_key("velocity"), [&](Note& note) {
+		if (const auto tick = (double) clip->song_tick(note); !note.is_slide && line.covers(tick))
+			note.velocity = std::clamp(line.at(tick), MIN_VELOCITY, 1.0f);
+	});
+}
+
+void NoteEditor::toggle_slides()
+{
+	begin_gesture();
+	const auto turns_on = !std::ranges::all_of(held, &Note::is_slide);
+	change_held(turns_on ? "Make Slide" : "Make Note", {}, [turns_on](Note& note) { note.is_slide = turns_on; });
+}
+
+void NoteEditor::set_bend_range(TrackId id, int semitones)
+{
+	const auto* track = project.find_track(id);
+	semitones = std::clamp(semitones, 1, Track::MAX_BEND_RANGE);
+
+	if (track != nullptr && track->bend_range != semitones)
+		edits.begin("Bend Range", "bend-range:" + juce::String(id.value)).set(id, &Track::bend_range, semitones);
 }
 
 void NoteEditor::nudge_selected(std::int64_t ticks, int semitones)

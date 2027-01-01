@@ -63,6 +63,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::MOVE_NOTES_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -1); }},
 		{command::MOVE_NOTES_OCTAVE_UP, [this] { main_view.piano_roll.nudge_selected(0, OCTAVE); }},
 		{command::MOVE_NOTES_OCTAVE_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -OCTAVE); }},
+		{command::TOGGLE_SLIDES, [this] { this->context.notes.toggle_slides(); }},
 		{command::QUANTIZE, [this] { main_view.piano_roll.quantize(); }},
 		{command::MOVE_NOTES_LEFT, [this] { main_view.piano_roll.nudge_selected(-1, 0); }},
 		{command::MOVE_NOTES_RIGHT, [this] { main_view.piano_roll.nudge_selected(1, 0); }},

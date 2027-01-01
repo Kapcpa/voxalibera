@@ -1,5 +1,7 @@
 #include "core/project/model.h"
 
+#include "engine/plugins/builtin/builtin_plugins.h"
+
 #include <algorithm>
 
 namespace
@@ -71,6 +73,11 @@ std::vector<const Plugin*> plugins_of(const Track& track)
 bool is_instrument(const Track& track, PluginId id)
 {
 	return track.instrument && track.instrument->id == id;
+}
+
+bool bends_by_wheel(const Track& track)
+{
+	return track.instrument && track.instrument->format != BUILTIN_FORMAT;
 }
 
 int channel_count(TrackChannels channels)

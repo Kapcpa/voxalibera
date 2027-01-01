@@ -44,6 +44,7 @@ private:
 	void paint_rows(juce::Graphics& graphics) const;
 	void paint_grid(juce::Graphics& graphics) const;
 	void paint_notes(juce::Graphics& graphics, const MidiClip& clip, const Track& track) const;
+	void paint_slides(juce::Graphics& graphics, const MidiClip& clip) const;
 	void paint_outside(juce::Graphics& graphics, const MidiClip& clip) const;
 	void paint_playhead(juce::Graphics& graphics) const;
 	Zone zone_at(juce::Point<float> position, const MidiClip& clip, const Note& note) const;

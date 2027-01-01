@@ -1,8 +1,10 @@
 #include "ui/piano_roll/piano_roll_view.h"
 
+#include "core/project/note_slides.h"
 #include "ui/theme.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -11,6 +13,8 @@ namespace
 	constexpr int NEW_CLIP_WIDTH = 96;
 	constexpr int QUANTIZE_WIDTH = 80;
 	constexpr int STRENGTH_WIDTH = 112;
+	constexpr int SLIDE_WIDTH = 56;
+	constexpr int BEND_WIDTH = 80;
 	constexpr int BUTTON_GAP = 3;
 	constexpr int GROUP_GAP = 8;
 	constexpr double PERCENT = 100.0;
@@ -31,13 +35,61 @@ PianoRollView::PianoRollView(AppContext& context) : context(context), layout(con
 	quantize_button.setWantsKeyboardFocus(false);
 	quantize_button.setTooltip("Move the selected notes, or all of them, to the grid (Q)");
 	quantize_button.onClick = [this] { quantize(); };
+	set_up_slides();
 	set_up_strength();
 	velocity_label.setText("Velocity", juce::dontSendNotification);
 	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
 	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
 
-	for (auto* child : std::initializer_list<juce::Component*>{&title, &quantize_button, &strength, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
+	for (auto* child : std::initializer_list<juce::Component*>{&title, &slide_button, &bend_range, &quantize_button, &strength, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
 		addAndMakeVisible(child);
+}
+
+void PianoRollView::set_up_slides()
+{
+	slide_button.setWantsKeyboardFocus(false);
+	slide_button.setColour(juce::TextButton::buttonOnColourId, theme::ACCENT);
+	slide_button.setTooltip("Selected notes don't play, they pull the sounding note to their pitch (Shift+S)");
+	slide_button.onClick = [this] { context.notes.toggle_slides(); };
+
+	bend_range.setRange(1.0, Track::MAX_BEND_RANGE, 1.0);
+	bend_range.setMouseDragSensitivity(STRENGTH_DRAG_SENSITIVITY);
+	bend_range.setScrollWheelEnabled(false);
+	bend_range.setDoubleClickReturnValue(true, Track::DEFAULT_BEND_RANGE);
+	bend_range.setWantsKeyboardFocus(false);
+	bend_range.setColour(juce::Slider::trackColourId, juce::Colours::transparentBlack);
+	bend_range.setColour(juce::Slider::backgroundColourId, theme::WIDGET_BACKGROUND);
+	bend_range.setTooltip("Semitones of pitch bend. Set the same range in the plugin");
+	bend_range.textFromValueFunction = [](double value) { return juce::String::fromUTF8("Bend \xc2\xb1") + juce::String(juce::roundToInt(value)); };
+	bend_range.valueFromTextFunction = [](const juce::String& text) { return text.retainCharacters("0123456789").getDoubleValue(); };
+	bend_range.updateText();
+	bend_range.onValueChange = [this] { context.notes.set_bend_range(find_track(), juce::roundToInt(bend_range.getValue())); };
+}
+
+void PianoRollView::show_slides()
+{
+	const auto* clip = layout.clip();
+	const auto* track = layout.track();
+	const auto& selected = context.selection.notes;
+	const auto is_slide = [clip](const ClipNoteId& id) {
+		const auto* note = clip->find_note(id.note);
+		return note != nullptr && note->is_slide;
+	};
+
+	slide_button.setVisible(clip != nullptr);
+	slide_button.setEnabled(!selected.empty());
+	slide_button.setToggleState(clip != nullptr && !selected.empty() && std::ranges::all_of(selected, is_slide), juce::dontSendNotification);
+
+	const auto slides = clip != nullptr ? note_slides(*clip) : std::vector<NoteSlide>{};
+	const auto uses_wheel = track != nullptr && bends_by_wheel(*track) && !slides.empty();
+	bend_range.setVisible(uses_wheel);
+
+	if (!uses_wheel)
+		return;
+
+	const auto reaches_too_far = std::ranges::any_of(slides, [track](const NoteSlide& slide) { return std::abs(slide.to) > (float) track->bend_range; });
+	bend_range.setValue(track->bend_range, juce::dontSendNotification);
+	bend_range.setColour(juce::Slider::textBoxTextColourId, reaches_too_far ? theme::BYPASS : theme::TEXT);
 }
 
 void PianoRollView::set_up_strength()
@@ -182,6 +234,7 @@ void PianoRollView::refresh()
 	for (auto* child : std::initializer_list<juce::Component*>{&quantize_button, &strength, &ruler, &keys, &grid, &velocities, &velocity_label})
 		child->setVisible(has_clip);
 
+	show_slides();
 	repaint();
 }
 
@@ -238,6 +291,10 @@ void PianoRollView::resized()
 	strength.setBounds(header.removeFromRight(STRENGTH_WIDTH));
 	header.removeFromRight(BUTTON_GAP);
 	quantize_button.setBounds(header.removeFromRight(QUANTIZE_WIDTH));
+	header.removeFromRight(GROUP_GAP);
+	slide_button.setBounds(header.removeFromRight(SLIDE_WIDTH));
+	header.removeFromRight(BUTTON_GAP);
+	bend_range.setBounds(header.removeFromRight(BEND_WIDTH));
 	title.setBounds(header);
 	ruler.setBounds(area.removeFromTop(RulerView::HEIGHT).withTrimmedLeft(PianoKeys::WIDTH));
 	auto lane = area.removeFromBottom(VelocityLane::HEIGHT);

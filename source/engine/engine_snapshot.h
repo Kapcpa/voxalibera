@@ -66,6 +66,7 @@ struct TrackPlayback
 	StereoGains gains;
 	std::vector<ClipPlayback> clips;
 	std::vector<NoteEvent> notes;
+	NoteBends bends;
 	std::vector<DrumEvent> drum_events;
 	std::shared_ptr<DrumVoices> drum_voices;
 	DrumEvent audition;

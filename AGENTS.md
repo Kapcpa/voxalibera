@@ -243,6 +243,9 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - Notes have a `NoteId`, unique in their clip and not saved. `selection.notes` keeps the clip selected, and while it isn't empty Delete, copy, cut, duplicate and Esc work on notes. The clipboard holds clips or notes, never both.
 - `NoteEditor` holds the selected notes from `begin_gesture` and every change is counted from them, so a drag past a limit and back loses nothing.
 - Quantize (`Q`) works only in the shown clip: on the selected notes, or on all that play when none are. It moves starts to the grid by the chosen strength and keeps lengths; a note never leaves the clip.
+- A slide (`Shift+S` or the Slide button turns selected notes into slides and back) doesn't play. It pulls the nearest sounding note to its own pitch, its length is the time of the glide, and the note stays there until the next slide or its end. `note_slides` decides who follows whom, for drawing and for playback.
+- Our synth bends each note on its own (`VoiceBend`, a private message inside the app). Plugins get pitch wheel, which moves every note of the track, goes back to the centre when the next note starts and only reaches the track's bend range. The range must match the one set in the plugin; the field shows when the plugin has slides and turns orange when one reaches further.
+- Velocity lane: a bar dragged up or down changes the selected notes, a drag sideways or from an empty place draws a line over the notes it passes, or only over the selected ones when there are several.
 - Keys and clicked notes sound through `context.press_key` / `release_key`, which reach the track's chain also when it isn't armed (`MixRenderer::auditioned_keys`). Notes are silent while the song plays, keys aren't.
 
 ### Devices

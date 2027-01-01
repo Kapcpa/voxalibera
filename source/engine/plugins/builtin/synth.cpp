@@ -103,7 +103,9 @@ void Synth::process(juce::AudioBuffer<float>& buffer, int sample_count, const Pl
 		render(output + position, reached - position);
 		position = reached;
 
-		if (event.numBytes <= LONGEST_MESSAGE)
+		if (const auto bend = VoiceBend::parse(event.data, event.numBytes))
+			bend_voice(*bend);
+		else if (event.numBytes <= LONGEST_MESSAGE)
 			handle(event.getMessage());
 	}
 
@@ -151,9 +153,17 @@ void Synth::start_note(int pitch, float velocity)
 
 	voice.pitch = pitch;
 	voice.velocity = velocity;
+	voice.bend_semitones = 0.0f;
 	voice.key_down = true;
 	voice.started = ++notes_started;
 	voice.envelope.start();
+}
+
+void Synth::bend_voice(const VoiceBend& bend)
+{
+	for (auto& voice : voices)
+		if (voice.pitch == bend.pitch && voice.key_down)
+			voice.bend_semitones = (float) bend.steps / VoiceBend::STEPS_PER_SEMITONE;
 }
 
 void Synth::end_note(int pitch)
@@ -206,7 +216,7 @@ void Synth::render(float* output, int sample_count)
 
 void Synth::render_voice(Voice& voice, float* output, int sample_count, const EnvelopeShape& shape) const
 {
-	const auto hertz = CONCERT_PITCH_HERTZ * std::exp2(((float) voice.pitch - CONCERT_PITCH + bend_semitones) / SEMITONES_PER_OCTAVE);
+	const auto hertz = CONCERT_PITCH_HERTZ * std::exp2(((float) voice.pitch - CONCERT_PITCH + bend_semitones + voice.bend_semitones) / SEMITONES_PER_OCTAVE);
 	const auto step = hertz / (float) sample_rate;
 	const auto shape_of_wave = (Wave) juce::roundToInt(wave.value());
 
