@@ -4,10 +4,11 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iterator>
 
 namespace
 {
+	constexpr auto VELOCITY_ACTION = "Change Velocity of Note";
+
 	std::int64_t quantized_start(const MidiClip& clip, std::int64_t start, std::int64_t grid_step, const TimeSignature& signature)
 	{
 		const auto snapped = [&](std::int64_t tick) { return std::llround(snap_to_grid((double) tick / TICKS_PER_BEAT, grid_step, signature) * TICKS_PER_BEAT); };
@@ -45,18 +46,6 @@ namespace
 
 		return {start, std::max(length, MidiClip::MIN_LENGTH)};
 	}
-}
-
-float VelocityLine::at(double tick) const
-{
-	const auto length = end - start;
-	const auto share = std::abs(length) < 1.0 ? 1.0 : std::clamp((tick - start) / length, 0.0, 1.0);
-	return start_velocity + (end_velocity - start_velocity) * (float) share;
-}
-
-bool VelocityLine::covers(double tick) const
-{
-	return tick >= std::min(start, end) - reach && tick <= std::max(start, end) + reach;
 }
 
 NoteEditor::NoteEditor(Project& project, EditHistory& edits, Selection& selection) : project(project), edits(edits), selection(selection)
@@ -175,33 +164,22 @@ void NoteEditor::move_ends(std::int64_t ticks)
 
 void NoteEditor::change_velocities(float change)
 {
-	change_held("Note Velocity", gesture_key("velocity"), [&](Note& note) { note.velocity = std::clamp(note.velocity + change, MIN_VELOCITY, 1.0f); });
+	change_held(VELOCITY_ACTION, gesture_key("velocity"), [&](Note& note) { note.velocity = std::clamp(note.velocity + change, MIN_VELOCITY, 1.0f); });
 }
 
-void NoteEditor::begin_velocity_line(ClipId id)
+void NoteEditor::begin_velocities(ClipId id)
 {
-	begin_gesture();
-
-	if (held.size() > 1 && held_clip == id)
-		return;
-
+	const auto* clip = project.find_midi_clip(id);
+	++gesture;
 	held_clip = id;
-	held.clear();
-
-	if (const auto* clip = project.find_midi_clip(id))
-		std::ranges::copy_if(clip->notes, std::back_inserter(held), [clip](const Note& note) { return clip->plays(note); });
+	held = clip != nullptr ? clip->notes : std::vector<Note>{};
 }
 
-void NoteEditor::draw_velocity_line(const VelocityLine& line)
+void NoteEditor::set_velocities(const std::vector<NoteVelocity>& velocities)
 {
-	const auto* clip = project.find_midi_clip(held_clip);
-
-	if (clip == nullptr)
-		return;
-
-	change_held("Note Velocity", gesture_key("velocity"), [&](Note& note) {
-		if (const auto tick = (double) clip->song_tick(note); !note.is_slide && line.covers(tick))
-			note.velocity = std::clamp(line.at(tick), MIN_VELOCITY, 1.0f);
+	change_held(VELOCITY_ACTION, gesture_key("velocity"), [&](Note& note) {
+		if (const auto wanted = std::ranges::find(velocities, note.id, &NoteVelocity::note); wanted != velocities.end())
+			note.velocity = std::clamp(wanted->velocity, MIN_VELOCITY, 1.0f);
 	});
 }
 

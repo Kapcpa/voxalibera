@@ -40,6 +40,8 @@ PianoRollView::PianoRollView(AppContext& context) : context(context), layout(con
 	velocity_label.setText("Velocity", juce::dontSendNotification);
 	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
 	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
+	velocity_label.setTooltip("How hard each note is hit. Drag across the bars to set them, with several notes selected they move together");
+	velocities.on_point = [this](const std::vector<NoteId>& notes) { grid.point_at(notes); };
 
 	for (auto* child : std::initializer_list<juce::Component*>{&title, &slide_button, &bend_range, &quantize_button, &strength, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
 		addAndMakeVisible(child);

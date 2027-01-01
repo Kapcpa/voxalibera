@@ -8,16 +8,10 @@
 
 struct Clipboard;
 
-struct VelocityLine
+struct NoteVelocity
 {
-	double start = 0.0;
-	double end = 0.0;
-	float start_velocity = 0.0f;
-	float end_velocity = 0.0f;
-	double reach = 0.0;
-
-	float at(double tick) const;
-	bool covers(double tick) const;
+	NoteId note;
+	float velocity = 0.0f;
 };
 
 class NoteEditor
@@ -37,8 +31,8 @@ public:
 	void move_starts(std::int64_t ticks);
 	void move_ends(std::int64_t ticks);
 	void change_velocities(float change);
-	void begin_velocity_line(ClipId clip);
-	void draw_velocity_line(const VelocityLine& line);
+	void begin_velocities(ClipId clip);
+	void set_velocities(const std::vector<NoteVelocity>& velocities);
 	void toggle_slides();
 	void set_bend_range(TrackId track, int semitones);
 	void nudge_selected(std::int64_t ticks, int semitones);

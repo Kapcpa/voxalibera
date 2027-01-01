@@ -1,45 +1,57 @@
 #pragma once
 
+#include "ui/piano_roll/key_audition.h"
 #include "ui/piano_roll/note_layout.h"
 
+#include <functional>
 #include <optional>
+#include <vector>
 
 class VelocityLane : public juce::Component
 {
 public:
-	static constexpr int HEIGHT = 56;
+	static constexpr int HEIGHT = 80;
 
 	VelocityLane(AppContext& context, const NoteLayout& layout);
+
+	std::function<void(const std::vector<NoteId>&)> on_point;
 
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
 	void mouseMove(const juce::MouseEvent& event) override;
+	void mouseExit(const juce::MouseEvent& event) override;
 
 private:
 	enum class GestureKind
 	{
-		undecided,
-		velocity,
-		line,
+		paint,
+		move_selected,
 	};
 
 	struct LaneGesture
 	{
-		GestureKind kind = GestureKind::undecided;
-		NoteId note;
-		juce::Line<float> line;
+		GestureKind kind = GestureKind::paint;
+		juce::Point<float> reached;
+		std::vector<NoteVelocity> painted;
 	};
 
 	float top_of(float velocity) const;
 	float bar_range() const;
-	const Note* note_at(juce::Point<float> position) const;
 	float velocity_at(float y) const;
-	void choose_kind(const juce::MouseEvent& event);
-	void draw_line(const juce::MouseEvent& event);
+	bool is_selected(const Note& note) const;
+	bool has_group() const;
+	std::vector<const Note*> notes_under(float x) const;
+	void point_at(float x);
+	void paint_to(juce::Point<float> position);
+	void play_pointed();
+	void paint_bar(juce::Graphics& graphics, const MidiClip& clip, const Track& track, const Note& note) const;
+	void paint_value(juce::Graphics& graphics, const MidiClip& clip) const;
 
 	AppContext& context;
 	const NoteLayout& layout;
+	KeyAudition audition;
 	std::optional<LaneGesture> gesture;
+	std::vector<NoteId> pointed;
 };

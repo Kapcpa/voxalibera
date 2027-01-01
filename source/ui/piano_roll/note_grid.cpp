@@ -16,6 +16,9 @@ namespace
 	constexpr float SELECTED_BORDER = 1.5f;
 	constexpr float SLIDE_BORDER = 1.0f;
 	constexpr float SLIDE_LINE = 1.5f;
+	constexpr float POINTED_LINE = 1.0f;
+	constexpr float POINTED_LINE_ALPHA = 0.5f;
+	constexpr float POINTED_BRIGHTNESS = 0.5f;
 	constexpr float NOTE_MARGIN = 0.5f;
 	constexpr float PLAYHEAD_WIDTH = 1.5f;
 	constexpr float OUTSIDE_ALPHA = 0.7f;
@@ -23,6 +26,12 @@ namespace
 
 NoteGrid::NoteGrid(AppContext& context, const NoteLayout& layout) : context(context), layout(layout), audition(context)
 {
+}
+
+void NoteGrid::point_at(const std::vector<NoteId>& notes)
+{
+	pointed = notes;
+	repaint();
 }
 
 void NoteGrid::paint(juce::Graphics& graphics)
@@ -85,11 +94,18 @@ void NoteGrid::paint_notes(juce::Graphics& graphics, const MidiClip& clip, const
 
 	for (const auto& note : clip.notes) {
 		const auto area = layout.area_of(clip, note).reduced(NOTE_MARGIN);
+		const auto is_pointed = std::ranges::find(pointed, note.id) != pointed.end();
+
+		if (is_pointed) {
+			graphics.setColour(theme::TEXT.withAlpha(POINTED_LINE_ALPHA));
+			graphics.fillRect(juce::Rectangle<float>(area.getX(), area.getBottom(), POINTED_LINE, std::max(0.0f, visible.getBottom() - area.getBottom())));
+		}
 
 		if (!area.intersects(visible))
 			continue;
 
-		graphics.setColour(note.is_slide ? theme::WINDOW_BACKGROUND : note_colour(track, note.velocity));
+		const auto colour = note.is_slide ? theme::WINDOW_BACKGROUND : note_colour(track, note.velocity);
+		graphics.setColour(is_pointed ? colour.brighter(POINTED_BRIGHTNESS) : colour);
 		graphics.fillRoundedRectangle(area, CORNER_RADIUS);
 
 		if (note.is_slide) {

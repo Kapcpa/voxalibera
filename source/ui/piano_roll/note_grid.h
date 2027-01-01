@@ -11,6 +11,8 @@ class NoteGrid : public juce::Component
 public:
 	NoteGrid(AppContext& context, const NoteLayout& layout);
 
+	void point_at(const std::vector<NoteId>& notes);
+
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
@@ -61,5 +63,6 @@ private:
 	KeyAudition audition;
 	std::optional<NoteGesture> gesture;
 	std::optional<BandGesture> band;
+	std::vector<NoteId> pointed;
 	bool added_with_last_click = false;
 };

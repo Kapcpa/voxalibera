@@ -2,24 +2,31 @@
 
 #include "ui/theme.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace
 {
-	constexpr float BAR_WIDTH = 4.0f;
-	constexpr float HEAD_SIZE = 7.0f;
-	constexpr float GRAB_DISTANCE = 7.0f;
-	constexpr float LINE_WIDTH = 1.5f;
-	constexpr float LINE_REACH = 4.0f;
+	constexpr float STEM_WIDTH = 3.0f;
+	constexpr float TOP_WIDTH = 3.0f;
+	constexpr float BODY_ALPHA = 0.3f;
+	constexpr float UNTOUCHED_ALPHA = 0.3f;
+	constexpr float POINTED_BRIGHTNESS = 0.5f;
+	constexpr float NOTE_MARGIN = 0.5f;
+	constexpr float GRAB_DISTANCE = 4.0f;
+	constexpr float SAME_START_DISTANCE = 2.0f;
+	constexpr float PAINT_STEP = 2.0f;
 	constexpr float TOP_MARGIN = 6.0f;
-	constexpr float SELECTED_BORDER = 1.5f;
+	constexpr float HALF = 0.5f;
+	constexpr float PERCENT = 100.0f;
 	constexpr float OUTSIDE_ALPHA = 0.7f;
-	constexpr float VALUE_WIDTH = 32.0f;
-	constexpr float VALUE_HEIGHT = 14.0f;
+	constexpr float VALUE_WIDTH = 76.0f;
+	constexpr float VALUE_HEIGHT = 16.0f;
+	constexpr float VALUE_GAP = 4.0f;
 	constexpr float VALUE_FONT_SIZE = 12.0f;
 }
 
-VelocityLane::VelocityLane(AppContext& context, const NoteLayout& layout) : context(context), layout(layout)
+VelocityLane::VelocityLane(AppContext& context, const NoteLayout& layout) : context(context), layout(layout), audition(context)
 {
 }
 
@@ -33,11 +40,62 @@ float VelocityLane::top_of(float velocity) const
 	return (float) getHeight() - velocity * bar_range();
 }
 
+float VelocityLane::velocity_at(float y) const
+{
+	return std::clamp(((float) getHeight() - y) / bar_range(), NoteEditor::MIN_VELOCITY, 1.0f);
+}
+
+bool VelocityLane::is_selected(const Note& note) const
+{
+	return context.selection.contains(ClipNoteId{layout.clip_id, note.id});
+}
+
+bool VelocityLane::has_group() const
+{
+	const auto* clip = layout.clip();
+	return clip != nullptr && std::ranges::count_if(clip->notes, [this](const Note& note) { return !note.is_slide && is_selected(note); }) > 1;
+}
+
+std::vector<const Note*> VelocityLane::notes_under(float x) const
+{
+	const auto* clip = layout.clip();
+	std::vector<const Note*> found;
+
+	if (clip == nullptr)
+		return found;
+
+	const auto takes_selected_only = has_group();
+	const auto start_of = [&](const Note& note) { return layout.time.tick_to_x(clip->song_tick(note)); };
+	auto last_start = 0.0f;
+
+	for (const auto& note : clip->notes) {
+		const auto start = start_of(note);
+
+		if (note.is_slide || !clip->plays(note) || start > x + GRAB_DISTANCE || (takes_selected_only && !is_selected(note)))
+			continue;
+
+		if (!found.empty() && start > last_start + SAME_START_DISTANCE)
+			found.clear();
+
+		if (found.empty())
+			last_start = start;
+
+		found.push_back(&note);
+	}
+
+	if (std::ranges::any_of(found, [this](const Note* note) { return is_selected(*note); }))
+		std::erase_if(found, [this](const Note* note) { return !is_selected(*note); });
+
+	std::erase_if(found, [&](const Note* note) { return x > layout.area_of(*clip, *note).getRight() + GRAB_DISTANCE; });
+	return found;
+}
+
 void VelocityLane::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::WINDOW_BACKGROUND);
 	graphics.setColour(theme::PANEL_BORDER);
 	graphics.drawHorizontalLine(0, 0.0f, (float) getWidth());
+	graphics.drawHorizontalLine((int) top_of(HALF), 0.0f, (float) getWidth());
 
 	const auto* clip = layout.clip();
 	const auto* track = layout.track();
@@ -45,84 +103,117 @@ void VelocityLane::paint(juce::Graphics& graphics)
 	if (clip == nullptr || track == nullptr)
 		return;
 
-	const auto paint_bar = [&](const Note& note, bool is_selected) {
-		const auto x = layout.time.tick_to_x(clip->song_tick(note));
-
-		if (x < -HEAD_SIZE || x > (float) getWidth())
-			return;
-
-		const auto top = top_of(note.velocity);
-		const auto bar = juce::Rectangle<float>(x, top, BAR_WIDTH, (float) getHeight() - top);
-		const auto head = juce::Rectangle<float>(HEAD_SIZE, HEAD_SIZE).withCentre({bar.getCentreX(), top});
-		graphics.setColour(note_colour(*track, note.velocity));
-		graphics.fillRect(bar);
-		graphics.fillEllipse(head);
-
-		if (is_selected) {
-			graphics.setColour(theme::TEXT);
-			graphics.drawEllipse(head, SELECTED_BORDER);
-		}
-	};
-
-	for (const auto is_selected : {false, true})
+	for (const auto selected : {false, true})
 		for (const auto& note : clip->notes)
-			if (!note.is_slide && context.selection.contains(ClipNoteId{clip->id, note.id}) == is_selected)
-				paint_bar(note, is_selected);
+			if (!note.is_slide && is_selected(note) == selected)
+				paint_bar(graphics, *clip, *track, note);
 
 	const auto area = getLocalBounds().toFloat();
 	graphics.setColour(theme::TAKE_LANES.withAlpha(OUTSIDE_ALPHA));
 	graphics.fillRect(area.withRight(std::clamp(layout.time.tick_to_x(clip->start), 0.0f, area.getRight())));
 	graphics.fillRect(area.withLeft(std::clamp(layout.time.tick_to_x(clip->end()), 0.0f, area.getRight())));
-
-	if (gesture && gesture->kind == GestureKind::line) {
-		graphics.setColour(theme::TEXT);
-		graphics.drawLine(gesture->line, LINE_WIDTH);
-	}
-
-	if (const auto* note = gesture && gesture->kind == GestureKind::velocity ? clip->find_note(gesture->note) : nullptr) {
-		const auto value = juce::Rectangle<float>(layout.time.tick_to_x(clip->song_tick(*note)) + HEAD_SIZE, 1.0f, VALUE_WIDTH, VALUE_HEIGHT).constrainedWithin(area);
-		graphics.setColour(theme::MENU_BACKGROUND);
-		graphics.fillRect(value);
-		graphics.setColour(theme::TEXT);
-		graphics.setFont(juce::FontOptions(VALUE_FONT_SIZE));
-		graphics.drawText(juce::String(juce::roundToInt(note->velocity * MidiClip::MAX_VELOCITY)), value, juce::Justification::centred, false);
-	}
+	paint_value(graphics, *clip);
 }
 
-const Note* VelocityLane::note_at(juce::Point<float> position) const
+void VelocityLane::paint_bar(juce::Graphics& graphics, const MidiClip& clip, const Track& track, const Note& note) const
 {
+	const auto bar = layout.area_of(clip, note).reduced(NOTE_MARGIN, 0.0f).withTop(top_of(note.velocity)).withBottom((float) getHeight());
+
+	if (!bar.intersects(getLocalBounds().toFloat()))
+		return;
+
+	const auto is_pointed = std::ranges::find(pointed, note.id) != pointed.end();
+	auto colour = is_selected(note) ? theme::TEXT : note_colour(track, note.velocity);
+
+	if (is_pointed)
+		colour = colour.brighter(POINTED_BRIGHTNESS);
+	else if (has_group() && !is_selected(note))
+		colour = colour.withMultipliedAlpha(UNTOUCHED_ALPHA);
+
+	graphics.setColour(colour.withMultipliedAlpha(BODY_ALPHA));
+	graphics.fillRect(bar);
+	graphics.setColour(colour);
+	graphics.fillRect(bar.withWidth(std::min(STEM_WIDTH, bar.getWidth())));
+	graphics.fillRect(bar.withHeight(std::min(TOP_WIDTH, bar.getHeight())));
+}
+
+void VelocityLane::paint_value(juce::Graphics& graphics, const MidiClip& clip) const
+{
+	const auto* note = pointed.empty() ? nullptr : clip.find_note(pointed.front());
+
+	if (note == nullptr)
+		return;
+
+	const auto name = pointed.size() == 1 ? pitch_name(note->pitch) : juce::String((int) pointed.size()) + " notes";
+	const auto text = name + "  " + juce::String(juce::roundToInt(note->velocity * PERCENT)) + " %";
+	const auto bar = layout.area_of(clip, *note);
+	const auto area = getLocalBounds().toFloat();
+	const auto y = note->velocity < HALF ? VALUE_GAP : area.getBottom() - VALUE_HEIGHT;
+	const auto value = juce::Rectangle<float>(bar.getX() + VALUE_GAP, y, VALUE_WIDTH, VALUE_HEIGHT).constrainedWithin(area);
+	graphics.setColour(theme::MENU_BACKGROUND);
+	graphics.fillRect(value);
+	graphics.setColour(theme::TEXT);
+	graphics.setFont(juce::FontOptions(VALUE_FONT_SIZE));
+	graphics.drawText(text, value, juce::Justification::centred, false);
+}
+
+void VelocityLane::point_at(float x)
+{
+	std::vector<NoteId> found;
+
+	for (const auto* note : notes_under(x))
+		found.push_back(note->id);
+
+	setMouseCursor(found.empty() ? juce::MouseCursor::NormalCursor : juce::MouseCursor::UpDownResizeCursor);
+
+	if (found == pointed)
+		return;
+
+	pointed = std::move(found);
+	repaint();
+
+	if (on_point)
+		on_point(pointed);
+
+	if (gesture && gesture->kind == GestureKind::paint)
+		play_pointed();
+}
+
+void VelocityLane::play_pointed()
+{
+	audition.release();
+
 	const auto* clip = layout.clip();
-	const Note* found = nullptr;
-	auto found_distance = GRAB_DISTANCE;
-	auto found_is_selected = false;
+	const auto* track = layout.track();
+	const auto* note = clip == nullptr || pointed.empty() ? nullptr : clip->find_note(pointed.front());
 
-	if (clip == nullptr)
-		return nullptr;
+	if (note != nullptr && track != nullptr && !context.engine.transport.is_playing())
+		audition.press(track->id, note->pitch, note->velocity);
+}
 
-	for (const auto& note : clip->notes) {
-		if (note.is_slide)
-			continue;
+void VelocityLane::paint_to(juce::Point<float> position)
+{
+	const auto from = gesture->reached;
+	const auto steps = std::max(1, (int) std::ceil(std::abs(position.x - from.x) / PAINT_STEP));
+	auto& painted = gesture->painted;
 
-		const auto distance_x = std::abs(position.x - layout.time.tick_to_x(clip->song_tick(note)) - BAR_WIDTH / 2.0f);
-		const auto distance_y = std::abs(position.y - top_of(note.velocity));
-		const auto is_selected = context.selection.contains(ClipNoteId{clip->id, note.id});
+	for (int step = 1; step <= steps; ++step) {
+		const auto at = from + (position - from) * ((float) step / (float) steps);
 
-		if (distance_x > GRAB_DISTANCE || (found_is_selected && !is_selected))
-			continue;
+		for (const auto* note : notes_under(at.x)) {
+			const auto velocity = velocity_at(at.y);
 
-		if (const auto distance = distance_x + distance_y; found == nullptr || (is_selected && !found_is_selected) || distance < found_distance) {
-			found = &note;
-			found_distance = distance;
-			found_is_selected = is_selected;
+			if (const auto known = std::ranges::find(painted, note->id, &NoteVelocity::note); known != painted.end())
+				known->velocity = velocity;
+			else
+				painted.push_back({note->id, velocity});
 		}
 	}
 
-	return found;
-}
-
-float VelocityLane::velocity_at(float y) const
-{
-	return std::clamp(((float) getHeight() - y) / bar_range(), 0.0f, 1.0f);
+	gesture->reached = position;
+	context.notes.set_velocities(painted);
+	point_at(position.x);
+	repaint();
 }
 
 void VelocityLane::mouseDown(const juce::MouseEvent& event)
@@ -135,43 +226,16 @@ void VelocityLane::mouseDown(const juce::MouseEvent& event)
 	if (!context.selection.contains(layout.clip_id))
 		context.selection.select_only(layout.clip_id);
 
-	const auto* note = note_at(event.position);
-
-	if (event.mods.isShiftDown()) {
-		if (note != nullptr)
-			context.selection.toggle(ClipNoteId{layout.clip_id, note->id});
-
+	if (has_group()) {
+		gesture = LaneGesture{GestureKind::move_selected, event.position, {}};
+		context.notes.begin_gesture();
 		return;
 	}
 
-	gesture = LaneGesture{GestureKind::undecided, note != nullptr ? note->id : NoteId{}, {}};
-}
-
-void VelocityLane::choose_kind(const juce::MouseEvent& event)
-{
-	const auto is_sideways = std::abs(event.getDistanceFromDragStartX()) > std::abs(event.getDistanceFromDragStartY());
-
-	if (is_sideways || !gesture->note.is_valid()) {
-		gesture->kind = GestureKind::line;
-		context.notes.begin_velocity_line(layout.clip_id);
-		return;
-	}
-
-	gesture->kind = GestureKind::velocity;
-
-	if (const auto id = ClipNoteId{layout.clip_id, gesture->note}; !context.selection.contains(id))
-		context.selection.select_notes({id});
-
-	context.notes.begin_gesture();
-}
-
-void VelocityLane::draw_line(const juce::MouseEvent& event)
-{
-	const auto from = event.mouseDownPosition;
-	const auto to = event.position;
-	gesture->line = {from, to};
-	context.notes.draw_velocity_line({layout.tick_under(from.x), layout.tick_under(to.x), velocity_at(from.y), velocity_at(to.y), layout.tick_under(LINE_REACH) - layout.tick_under(0.0f)});
-	repaint();
+	gesture = LaneGesture{GestureKind::paint, event.position, {}};
+	context.notes.begin_velocities(layout.clip_id);
+	paint_to(event.position);
+	play_pointed();
 }
 
 void VelocityLane::mouseDrag(const juce::MouseEvent& event)
@@ -179,29 +243,40 @@ void VelocityLane::mouseDrag(const juce::MouseEvent& event)
 	if (!gesture || !event.mouseWasDraggedSinceMouseDown())
 		return;
 
-	if (gesture->kind == GestureKind::undecided)
-		choose_kind(event);
-
-	if (gesture->kind == GestureKind::line)
-		draw_line(event);
-	else
-		context.notes.change_velocities(-(float) event.getDistanceFromDragStartY() / bar_range());
-}
-
-void VelocityLane::mouseUp(const juce::MouseEvent&)
-{
-	if (gesture && gesture->kind == GestureKind::undecided) {
-		if (gesture->note.is_valid())
-			context.selection.select_notes({{layout.clip_id, gesture->note}});
-		else
-			context.selection.clear_notes();
+	if (gesture->kind == GestureKind::paint) {
+		paint_to(event.position);
+		return;
 	}
 
+	context.notes.change_velocities(-(float) event.getDistanceFromDragStartY() / bar_range());
+	repaint();
+}
+
+void VelocityLane::mouseUp(const juce::MouseEvent& event)
+{
+	audition.release();
+
+	if (gesture && gesture->kind == GestureKind::move_selected && !event.mouseWasDraggedSinceMouseDown())
+		context.selection.clear_notes();
+
 	gesture.reset();
+	point_at(event.position.x);
 	repaint();
 }
 
 void VelocityLane::mouseMove(const juce::MouseEvent& event)
 {
-	setMouseCursor(note_at(event.position) != nullptr ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+	point_at(event.position.x);
+}
+
+void VelocityLane::mouseExit(const juce::MouseEvent&)
+{
+	if (gesture || pointed.empty())
+		return;
+
+	pointed.clear();
+	repaint();
+
+	if (on_point)
+		on_point(pointed);
 }

@@ -222,34 +222,3 @@ TEST_CASE("slides and the bend range are saved, and toggling is one undo step")
 	notes.toggle_slides();
 	CHECK(!project.find_midi_clip(clip)->notes.front().is_slide);
 }
-
-TEST_CASE("a velocity line changes the notes it passes, or only several selected ones")
-{
-	Project project;
-	EditHistory edits{project};
-	Selection selection;
-	TrackEditor tracks{project, edits, selection};
-	NoteEditor notes{project, edits, selection};
-	const auto clip = notes.add_clip(tracks.add({"Keys", TrackChannels::stereo, {}, TrackKind::instrument}), 0);
-	std::vector<NoteId> ids;
-
-	for (int index = 0; index < 5; ++index)
-		ids.push_back(notes.add_note(clip, index * BEAT, BEAT / 2, C4));
-
-	const auto velocity = [&](int index) { return project.find_midi_clip(clip)->find_note(ids[(size_t) index])->velocity; };
-	notes.begin_velocity_line(clip);
-	notes.draw_velocity_line({0.0, 4.0 * BEAT, 1.0f, 0.2f, 0.0});
-	CHECK(velocity(4) == Catch::Approx(0.2f));
-	notes.draw_velocity_line({0.0, 2.0 * BEAT, 1.0f, 0.2f, 0.0});
-	CHECK(velocity(0) == Catch::Approx(1.0f));
-	CHECK(velocity(1) == Catch::Approx(0.6f));
-	CHECK(velocity(2) == Catch::Approx(0.2f));
-	CHECK(velocity(4) == Catch::Approx(NoteEditor::NEW_VELOCITY));
-
-	selection.select_notes({{clip, ids[0]}, {clip, ids[4]}});
-	notes.begin_velocity_line(clip);
-	notes.draw_velocity_line({4.0 * BEAT, 0.0, 0.5f, 0.3f, 0.0});
-	CHECK(velocity(0) == Catch::Approx(0.3f));
-	CHECK(velocity(1) == Catch::Approx(0.6f));
-	CHECK(velocity(4) == Catch::Approx(0.5f));
-}

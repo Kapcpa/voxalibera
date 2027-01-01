@@ -4,6 +4,7 @@
 #include "core/editing/track_editor.h"
 #include "core/saving/project_file.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 namespace
@@ -232,4 +233,22 @@ TEST_CASE("an octave past the last key moves nothing")
 	CHECK(roll.at(note).pitch == 120);
 	roll.notes.nudge_selected(0, -12);
 	CHECK(roll.at(note).pitch == 108);
+}
+
+TEST_CASE("velocities painted in one drag are one undo step and leave other notes")
+{
+	Roll roll;
+	const auto first = roll.notes.add_note(roll.clip, BAR, BEAT, C4);
+	const auto second = roll.notes.add_note(roll.clip, BAR + BEAT, BEAT, C4);
+	const auto third = roll.notes.add_note(roll.clip, BAR + 2 * BEAT, BEAT, C4);
+	roll.notes.begin_velocities(roll.clip);
+	roll.notes.set_velocities({{first, 0.9f}});
+	roll.notes.set_velocities({{first, 0.7f}, {second, -1.0f}});
+	CHECK(roll.at(first).velocity == Catch::Approx(0.7f));
+	CHECK(roll.at(second).velocity == Catch::Approx(NoteEditor::MIN_VELOCITY));
+	CHECK(roll.at(third).velocity == Catch::Approx(NoteEditor::NEW_VELOCITY));
+
+	roll.edits.undo();
+	CHECK(roll.at(first).velocity == Catch::Approx(NoteEditor::NEW_VELOCITY));
+	CHECK(roll.at(second).velocity == Catch::Approx(NoteEditor::NEW_VELOCITY));
 }
