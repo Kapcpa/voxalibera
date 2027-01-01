@@ -190,3 +190,46 @@ TEST_CASE("deleting selected notes leaves the clip and the others")
 	roll.edits.undo();
 	CHECK(roll.shown().notes.size() == 2);
 }
+
+TEST_CASE("quantize moves starts by its strength and keeps lengths")
+{
+	Roll roll;
+	const auto early = roll.notes.add_note(roll.clip, BAR + BEAT - 40, 500, C4);
+	const auto late = roll.notes.add_note(roll.clip, BAR + 2 * BEAT + 60, 500, E4);
+	roll.notes.quantize(roll.clip, BEAT / 4, 0.5f);
+	CHECK(roll.at(late).position == 2 * BEAT + 30);
+	CHECK(roll.at(early).position == BEAT - 40);
+
+	roll.selection.clear_notes();
+	roll.notes.quantize(roll.clip, BEAT / 4, 1.0f);
+	CHECK(roll.at(early).position == BEAT);
+	CHECK(roll.at(late).position == 2 * BEAT);
+	CHECK(roll.at(late).length == 500);
+
+	roll.edits.undo();
+	CHECK(roll.at(early).position == BEAT - 40);
+}
+
+TEST_CASE("quantize keeps playing notes in the clip and leaves hidden ones")
+{
+	Roll roll;
+	const auto hidden = roll.notes.add_note(roll.clip, BAR + 50, BEAT, C4);
+	const auto first = roll.notes.add_note(roll.clip, BAR + BEAT + 110, BEAT, C4);
+	const auto last = roll.notes.add_note(roll.clip, 5 * BAR - 10, BEAT, C4);
+	roll.clips.set_midi_start(roll.clip, BAR + BEAT + 100);
+	roll.selection.clear_notes();
+	roll.notes.quantize(roll.clip, BEAT / 4, 1.0f);
+	CHECK(roll.at(hidden).position == 50);
+	CHECK(roll.shown().song_tick(roll.at(first)) == BAR + BEAT + 100);
+	CHECK(roll.shown().song_tick(roll.at(last)) == 5 * BAR - BEAT / 4);
+}
+
+TEST_CASE("an octave past the last key moves nothing")
+{
+	Roll roll;
+	const auto note = roll.notes.add_note(roll.clip, BAR, BEAT, 120);
+	roll.notes.nudge_selected(0, 12);
+	CHECK(roll.at(note).pitch == 120);
+	roll.notes.nudge_selected(0, -12);
+	CHECK(roll.at(note).pitch == 108);
+}

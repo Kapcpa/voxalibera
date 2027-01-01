@@ -55,6 +55,9 @@ namespace command
 	constexpr juce::CommandID MOVE_NOTES_DOWN = 81;
 	constexpr juce::CommandID MOVE_NOTES_LEFT = 82;
 	constexpr juce::CommandID MOVE_NOTES_RIGHT = 83;
+	constexpr juce::CommandID MOVE_NOTES_OCTAVE_UP = 84;
+	constexpr juce::CommandID MOVE_NOTES_OCTAVE_DOWN = 85;
+	constexpr juce::CommandID QUANTIZE = 86;
 	constexpr juce::CommandID AUDIO_SETTINGS = 30;
 	constexpr juce::CommandID INTERFACE_SETTINGS = 31;
 	constexpr juce::CommandID PLUGIN_SETTINGS = 32;

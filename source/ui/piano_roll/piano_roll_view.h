@@ -14,6 +14,7 @@ public:
 	ClipId clip() const { return isVisible() ? shown_clip : ClipId{}; }
 	void nudge_selected(int grid_steps, int semitones);
 	void duplicate_selected();
+	void quantize();
 
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
@@ -23,6 +24,7 @@ private:
 	ClipId find_clip() const;
 	TrackId find_track() const;
 	std::int64_t playhead_tick() const;
+	void set_up_strength();
 	void show_clip(ClipId id);
 	void fit_to_clip(const MidiClip& clip);
 	void follow_playhead();
@@ -36,6 +38,8 @@ private:
 	TrackId followed_track;
 	NoteLayout layout;
 	juce::Label title;
+	juce::TextButton quantize_button{"Quantize"};
+	juce::Slider strength{juce::Slider::LinearBarVertical, juce::Slider::TextBoxBelow};
 	juce::TextButton new_clip_button{"+ New Clip"};
 	RulerView ruler;
 	PianoKeys keys;

@@ -26,6 +26,7 @@ public:
 	void move_ends(std::int64_t ticks);
 	void change_velocities(float change);
 	void nudge_selected(std::int64_t ticks, int semitones);
+	void quantize(ClipId clip, std::int64_t grid_step, float strength);
 	void duplicate_selected(std::int64_t grid_step);
 	void paste(const Clipboard& clipboard, ClipId clip, std::int64_t song_tick);
 	void remove(const ClipNoteId& note);

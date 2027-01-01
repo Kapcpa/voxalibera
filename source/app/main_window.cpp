@@ -15,6 +15,7 @@ namespace
 		return grid;
 	}
 
+	constexpr int OCTAVE = 12;
 	constexpr int FRAMES_PER_SECOND = 30;
 	constexpr int MIN_WIDTH = 1000;
 	constexpr int MIN_HEIGHT = 700;
@@ -60,6 +61,9 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::TOGGLE_PIANO_ROLL, [this] { set_piano_roll_visible(!main_view.is_piano_roll_visible()); }},
 		{command::MOVE_NOTES_UP, [this] { main_view.piano_roll.nudge_selected(0, 1); }},
 		{command::MOVE_NOTES_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -1); }},
+		{command::MOVE_NOTES_OCTAVE_UP, [this] { main_view.piano_roll.nudge_selected(0, OCTAVE); }},
+		{command::MOVE_NOTES_OCTAVE_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -OCTAVE); }},
+		{command::QUANTIZE, [this] { main_view.piano_roll.quantize(); }},
 		{command::MOVE_NOTES_LEFT, [this] { main_view.piano_roll.nudge_selected(-1, 0); }},
 		{command::MOVE_NOTES_RIGHT, [this] { main_view.piano_roll.nudge_selected(1, 0); }},
 		{command::TOGGLE_BUSES, [this] { this->context.toggle_buses(); }},

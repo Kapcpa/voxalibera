@@ -238,10 +238,11 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - In the same place as the chain and the drum rack: View > Piano Roll, `P`, or a double click on a MIDI clip. Its top edge can be dragged; the height is kept in settings.
 - It shows one clip: the selected one, otherwise the last one shown, or one of the instrument track just selected. Notes outside the clip's edges are greyed out. New Clip adds up to 4 bars at the playhead's bar, after the clip already there and up to the next one.
 - It has its own `TimelineViewport`, so ruler, grid, snapping, wheel and following the playhead are the timeline's code. The grid itself is the project's. It follows the playhead only inside the shown clip.
-- Gestures are the ones used elsewhere: a click on an empty place adds a note and dragging sets its length, a second click on a note removes it (automation), body moves and edges resize (clips), Shift+click toggles. Shift+drag on an empty place selects with a frame, arrows move notes by a semitone or a grid step.
+- Gestures are the ones used elsewhere: a click on an empty place adds a note and dragging sets its length, a second click on a note removes it (automation), body moves and edges resize (clips), Shift+click toggles. Shift+drag on an empty place selects with a frame, arrows move notes by a semitone or a grid step, Shift with up and down by an octave.
 - A note moves sideways only after 8 pixels, so transposing a recorded note doesn't pull it to the grid.
 - Notes have a `NoteId`, unique in their clip and not saved. `selection.notes` keeps the clip selected, and while it isn't empty Delete, copy, cut, duplicate and Esc work on notes. The clipboard holds clips or notes, never both.
 - `NoteEditor` holds the selected notes from `begin_gesture` and every change is counted from them, so a drag past a limit and back loses nothing.
+- Quantize (`Q`) works only in the shown clip: on the selected notes, or on all that play when none are. It moves starts to the grid by the chosen strength and keeps lengths; a note never leaves the clip.
 - Keys and clicked notes sound through `context.press_key` / `release_key`, which reach the track's chain also when it isn't armed (`MixRenderer::auditioned_keys`). Notes are silent while the song plays, keys aren't.
 
 ### Devices

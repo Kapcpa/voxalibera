@@ -6,6 +6,17 @@
 
 namespace
 {
+	std::int64_t quantized_start(const MidiClip& clip, std::int64_t start, std::int64_t grid_step, const TimeSignature& signature)
+	{
+		const auto snapped = [&](std::int64_t tick) { return std::llround(snap_to_grid((double) tick / TICKS_PER_BEAT, grid_step, signature) * TICKS_PER_BEAT); };
+		auto target = snapped(start);
+
+		if (target >= clip.end())
+			target = snapped(target - grid_step);
+
+		return std::max<std::int64_t>(clip.start, target);
+	}
+
 	void sort_by_position(std::vector<Note>& notes)
 	{
 		std::ranges::stable_sort(notes, {}, &Note::position);
@@ -156,7 +167,33 @@ void NoteEditor::change_velocities(float change)
 void NoteEditor::nudge_selected(std::int64_t ticks, int semitones)
 {
 	begin_gesture();
-	move_selected(ticks, semitones);
+
+	if (std::ranges::all_of(held, [semitones](const Note& note) { return note.pitch + semitones >= 0 && note.pitch + semitones <= Note::MAX_PITCH; }))
+		move_selected(ticks, semitones);
+}
+
+void NoteEditor::quantize(ClipId id, std::int64_t grid_step, float strength)
+{
+	const auto* clip = project.find_midi_clip(id);
+
+	if (clip == nullptr || grid_step <= 0)
+		return;
+
+	const auto takes_all = std::ranges::none_of(selection.notes, [id](const ClipNoteId& selected) { return selected.clip == id; });
+	auto notes = clip->notes;
+
+	for (auto& note : notes) {
+		if (!clip->plays(note) || (!takes_all && !selection.contains(ClipNoteId{id, note.id})))
+			continue;
+
+		const auto start = clip->song_tick(note);
+		note.position += std::llround((double) (quantized_start(*clip, start, grid_step, project.tempo.signature) - start) * strength);
+	}
+
+	sort_by_position(notes);
+
+	if (notes != clip->notes)
+		edits.begin("Quantize").set(id, &MidiClip::notes, notes);
 }
 
 void NoteEditor::add_copies(const juce::String& action_name, ClipId id, std::vector<Note> copies, std::int64_t ticks)

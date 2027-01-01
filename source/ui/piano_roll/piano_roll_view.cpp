@@ -9,6 +9,13 @@ namespace
 	constexpr int HEADER_HEIGHT = 32;
 	constexpr int HEADER_MARGIN = 4;
 	constexpr int NEW_CLIP_WIDTH = 96;
+	constexpr int QUANTIZE_WIDTH = 80;
+	constexpr int STRENGTH_WIDTH = 112;
+	constexpr int BUTTON_GAP = 3;
+	constexpr int GROUP_GAP = 8;
+	constexpr double PERCENT = 100.0;
+	constexpr double STRENGTH_STEP = 5.0;
+	constexpr int STRENGTH_DRAG_SENSITIVITY = 150;
 	constexpr int MIDDLE_PITCH = 60;
 	constexpr double FIT_SHARE = 0.94;
 	constexpr double MIN_FIT_PIXELS_PER_BEAT = 16.0;
@@ -21,12 +28,31 @@ PianoRollView::PianoRollView(AppContext& context) : context(context), layout(con
 {
 	new_clip_button.setWantsKeyboardFocus(false);
 	new_clip_button.onClick = [this] { this->context.notes.add_clip(find_track(), playhead_tick()); };
+	quantize_button.setWantsKeyboardFocus(false);
+	quantize_button.setTooltip("Move the selected notes, or all of them, to the grid (Q)");
+	quantize_button.onClick = [this] { quantize(); };
+	set_up_strength();
 	velocity_label.setText("Velocity", juce::dontSendNotification);
 	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
 	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
 
-	for (auto* child : std::initializer_list<juce::Component*>{&title, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
+	for (auto* child : std::initializer_list<juce::Component*>{&title, &quantize_button, &strength, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
 		addAndMakeVisible(child);
+}
+
+void PianoRollView::set_up_strength()
+{
+	strength.setRange(0.0, PERCENT, STRENGTH_STEP);
+	strength.setValue(PERCENT, juce::dontSendNotification);
+	strength.setMouseDragSensitivity(STRENGTH_DRAG_SENSITIVITY);
+	strength.setScrollWheelEnabled(false);
+	strength.setDoubleClickReturnValue(true, PERCENT);
+	strength.setWantsKeyboardFocus(false);
+	strength.setColour(juce::Slider::trackColourId, juce::Colours::transparentBlack);
+	strength.setColour(juce::Slider::backgroundColourId, theme::WIDGET_BACKGROUND);
+	strength.textFromValueFunction = [](double value) { return "Strength " + juce::String(juce::roundToInt(value)) + " %"; };
+	strength.valueFromTextFunction = [](const juce::String& text) { return text.retainCharacters("0123456789.").getDoubleValue(); };
+	strength.updateText();
 }
 
 ClipId PianoRollView::find_clip() const
@@ -153,7 +179,7 @@ void PianoRollView::refresh()
 	title.setText(describe_clip(), juce::dontSendNotification);
 	new_clip_button.setEnabled(find_track().is_valid());
 
-	for (auto* child : std::initializer_list<juce::Component*>{&ruler, &keys, &grid, &velocities, &velocity_label})
+	for (auto* child : std::initializer_list<juce::Component*>{&quantize_button, &strength, &ruler, &keys, &grid, &velocities, &velocity_label})
 		child->setVisible(has_clip);
 
 	repaint();
@@ -186,6 +212,11 @@ void PianoRollView::duplicate_selected()
 	context.notes.duplicate_selected(layout.time.grid_step());
 }
 
+void PianoRollView::quantize()
+{
+	context.notes.quantize(clip(), layout.time.grid_step(), (float) (strength.getValue() / PERCENT));
+}
+
 void PianoRollView::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::PANEL_BACKGROUND);
@@ -203,6 +234,10 @@ void PianoRollView::resized()
 	auto area = getLocalBounds();
 	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_MARGIN);
 	new_clip_button.setBounds(header.removeFromRight(NEW_CLIP_WIDTH));
+	header.removeFromRight(GROUP_GAP);
+	strength.setBounds(header.removeFromRight(STRENGTH_WIDTH));
+	header.removeFromRight(BUTTON_GAP);
+	quantize_button.setBounds(header.removeFromRight(QUANTIZE_WIDTH));
 	title.setBounds(header);
 	ruler.setBounds(area.removeFromTop(RulerView::HEIGHT).withTrimmedLeft(PianoKeys::WIDTH));
 	auto lane = area.removeFromBottom(VelocityLane::HEIGHT);

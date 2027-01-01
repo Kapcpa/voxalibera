@@ -26,7 +26,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
 - `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects, choose a track's instrument.
 - `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, for audio and MIDI clips, comp takes, keep the comp.
-- `editing/note_editor` - `NoteEditor`: add a MIDI clip, draw, move, resize, duplicate, paste and delete its notes, change their velocity.
+- `editing/note_editor` - `NoteEditor`: add a MIDI clip, draw, move, resize, quantize, duplicate, paste and delete its notes, change their velocity.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
