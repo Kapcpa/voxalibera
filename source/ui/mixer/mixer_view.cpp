@@ -24,10 +24,6 @@ void MixerView::connect(MixerStrip& strip)
 		if (on_show_plugins)
 			on_show_plugins(id);
 	};
-	strip.on_show_automation = [this](TrackId id) {
-		if (on_show_automation)
-			on_show_automation(id);
-	};
 }
 
 LevelMeter* MixerView::meter_for(TrackId id)
