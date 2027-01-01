@@ -262,6 +262,8 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 	playback.monitors_input = track.armed && track.input.is_connected();
 	playback.midi_source = track.armed && track.kind == TrackKind::instrument ? midi.source_for(track.midi_input) : NO_MIDI_SOURCE;
 
+	playback.instrument_track = track.kind == TrackKind::instrument ? track.id.value : 0;
+
 	playback.volume = automation_in_samples(curve_of_positions(ParameterAddress::Kind::volume, track.volume_automation), rate);
 	playback.pan = automation_in_samples(track.pan_automation, rate);
 
@@ -272,8 +274,10 @@ TrackPlayback EnginePublisher::build_track(const Track& track, double rate, cons
 	playback.plugins = chain_for(track);
 	playback.effects = chain_automation(track, playback.plugins.get(), rate);
 
-	if (rate > 0.0)
+	if (rate > 0.0) {
 		playback.notes = note_events(track.midi_clips, project.tempo, rate);
+		playback.bends = note_bends(track.midi_clips, project.tempo, rate, bends_by_wheel(track) ? track.bend_range : 0);
+	}
 
 	for (const auto& clip : track.clips) {
 		if (!clip.active)

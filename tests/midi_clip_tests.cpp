@@ -241,6 +241,27 @@ TEST_CASE("too many notes at once are dropped instead of growing the buffer")
 	CHECK(stage.nothing_hangs());
 }
 
+TEST_CASE("an auditioned key plays its track only, also when stopped, and stopping lets it go")
+{
+	Stage stage({});
+	stage.snapshot.tracks[0].instrument_track = 7;
+	stage.renderer.auditioned_keys.push({3, E4, 100});
+	stage.renderer.auditioned_keys.push({7, C4, 100});
+	stage.run(1);
+	CHECK(stage.listener->heard == std::vector<Heard>{{0, C4, true}});
+
+	stage.renderer.auditioned_keys.push({7, C4, 0});
+	stage.run(1);
+	CHECK(stage.listener->heard.back() == Heard{BLOCK, C4, false});
+
+	stage.transport.play();
+	stage.renderer.auditioned_keys.push({7, G4, 100});
+	stage.run(1);
+	stage.transport.stop();
+	stage.run(1);
+	CHECK(stage.nothing_hangs());
+}
+
 TEST_CASE("a clip's notes become events at the device's rate")
 {
 	Song song;
@@ -259,7 +280,7 @@ TEST_CASE("a clip's velocity shifts all its notes and keeps their own")
 	auto events = song.events();
 	CHECK(events[0].velocity == 87);
 	CHECK(events[1].velocity == 24);
-	CHECK(song.midi_clips()[0].notes[1] == note(BEAT, 2 * BEAT, E4, 0.5f));
+	CHECK(juce::exactlyEqual(song.midi_clips()[0].notes[1].velocity, 0.5f));
 	CHECK(read_project(write_project(song.project, "test"))->project.tracks.front().midi_clips[0].velocity_offset == -40);
 
 	song.clips.set_velocity_offset(song.clip, -500);

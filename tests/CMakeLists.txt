@@ -20,10 +20,10 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/drum_rack_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/kit_panning.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/pattern_editor.cpp
-    ${PROJECT_SOURCE_DIR}/source/core/project/clip_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/core/drum_rack/step_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/chain_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/clip_editor.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/editing/note_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/route_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/editing/track_editor.cpp
     ${PROJECT_SOURCE_DIR}/source/core/media/sample_pool.cpp
@@ -32,6 +32,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/core/saving/drum_rack_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/clip_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/edit_history.cpp
+    ${PROJECT_SOURCE_DIR}/source/core/project/note_slides.cpp
     ${PROJECT_SOURCE_DIR}/source/core/project/model.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/automation_json.cpp
     ${PROJECT_SOURCE_DIR}/source/core/saving/midi_clip_json.cpp
@@ -52,6 +53,7 @@ target_sources(voxalibera_tests PRIVATE
     ${PROJECT_SOURCE_DIR}/source/engine/playback/passthrough.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_chain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/plugins/plugin_processor.cpp
+    ${PROJECT_SOURCE_DIR}/source/engine/playback/note_bends.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/played_notes.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/playback/ramped_gain.cpp
     ${PROJECT_SOURCE_DIR}/source/engine/files/recording_session.cpp

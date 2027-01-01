@@ -2,6 +2,7 @@
 
 #include "engine/dsp/envelope.h"
 #include "engine/dsp/filters.h"
+#include "engine/playback/note_bends.h"
 #include "engine/plugins/builtin/builtin_processor.h"
 
 #include <array>
@@ -26,11 +27,13 @@ private:
 		bool key_down = false;
 		float velocity = 0.0f;
 		float phase = 0.0f;
+		float bend_semitones = 0.0f;
 		std::int64_t started = 0;
 	};
 
 	void handle(const juce::MidiMessage& message);
 	void start_note(int pitch, float velocity);
+	void bend_voice(const VoiceBend& bend);
 	void end_note(int pitch);
 	void release_pedal();
 	void end_all();

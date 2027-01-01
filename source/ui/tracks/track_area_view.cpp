@@ -7,10 +7,6 @@
 
 namespace
 {
-	constexpr double WHEEL_SCROLL_PIXELS = 240.0;
-	constexpr double WHEEL_ZOOM_SPEED = 2.0;
-	constexpr double FOLLOW_RIGHT_EDGE = 0.9;
-	constexpr double FOLLOW_LEFT_MARGIN = 0.1;
 	constexpr int ADD_BUTTON_MARGIN = 4;
 }
 
@@ -113,33 +109,12 @@ void TrackAreaView::follow_playhead()
 	if ((!playing && !jumped) || tracks.timeline_view().getWidth() <= 0)
 		return;
 
-	const auto x = viewport.beat_to_x(tracks.timeline_view().playhead_beat());
-	const auto right_edge = playing ? tracks.timeline_view().getWidth() * FOLLOW_RIGHT_EDGE : (double) tracks.timeline_view().getWidth();
-
-	if (x >= 0.0 && x <= right_edge)
-		return;
-
-	viewport.first_beat = std::max(0.0, tracks.timeline_view().playhead_beat() - tracks.timeline_view().getWidth() * FOLLOW_LEFT_MARGIN / viewport.pixels_per_beat);
-	++viewport.revision;
+	viewport.follow_playhead(tracks.timeline_view().playhead_beat(), tracks.timeline_view().getWidth(), playing);
 }
 
 void TrackAreaView::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
 {
-	if (event.mods.isCommandDown()) {
-		viewport.zoom_around(event.position.x - (float) tracks.timeline_view().getX(), std::exp(wheel.deltaY * WHEEL_ZOOM_SPEED));
-		return;
-	}
-
-	const auto horizontal = event.mods.isShiftDown() || std::abs(wheel.deltaX) > std::abs(wheel.deltaY);
-
-	if (horizontal) {
-		const auto delta = std::abs(wheel.deltaX) > std::abs(wheel.deltaY) ? wheel.deltaX : wheel.deltaY;
-		viewport.scroll_beats(-delta * WHEEL_SCROLL_PIXELS / viewport.pixels_per_beat);
-		return;
-	}
-
-	viewport.scroll_y -= (int) (wheel.deltaY * WHEEL_SCROLL_PIXELS);
-	++viewport.revision;
+	viewport.follow_wheel(event, wheel, tracks.timeline_view().getX());
 }
 
 void TrackAreaView::paint(juce::Graphics& graphics)

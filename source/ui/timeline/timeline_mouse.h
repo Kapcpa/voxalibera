@@ -5,6 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <optional>
 
 enum class ClipZone
@@ -52,6 +53,8 @@ public:
 	void drag(const juce::MouseEvent& event);
 	void up(const juce::MouseEvent& event);
 	juce::MouseCursor cursor_at(juce::Point<int> position) const;
+	std::function<void()> on_open_notes;
+
 	const std::optional<ClipGesture>& gesture() const { return current; }
 	const std::optional<CompGesture>& comp_gesture() const { return comp; }
 

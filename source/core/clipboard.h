@@ -33,6 +33,7 @@ struct CopiedClips
 	std::vector<CopiedMidiClip> midi_clips;
 };
 
+std::vector<Note> selected_notes(const Selection& selection, const Project& project);
 CopiedClips copies_of(const Selection& selection, const Project& project);
 
 struct CopiedSpan
@@ -46,7 +47,9 @@ CopiedSpan span_of(const CopiedClips& copies, const Tempo& tempo, double rate);
 struct Clipboard
 {
 	void copy(const Selection& selection, const Project& project, double device_rate);
+	void copy_notes(const Selection& selection, const Project& project);
 	void clear();
 
 	CopiedClips copies;
+	std::vector<Note> notes;
 };

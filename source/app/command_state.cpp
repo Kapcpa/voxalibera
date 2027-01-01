@@ -8,6 +8,9 @@ namespace
 {
 	juce::String describe_deletion(const Selection& selection, const Project& project)
 	{
+		if (!selection.notes.empty())
+			return selection.notes.size() == 1 ? "Delete Note" : "Delete Notes";
+
 		if (!selection.steps.empty())
 			return selection.steps.size() == 1 ? "Delete Step" : "Delete Steps";
 
@@ -46,7 +49,15 @@ bool is_available(juce::CommandID id, const AppContext& context)
 		case command::SPLIT:
 			return !context.selection.clips.empty() && !context.recorder.is_recording();
 		case command::DELETE_SELECTION:
-			return !context.selection.tracks.empty() || !context.selection.clips.empty() || !context.selection.steps.empty() || context.selection.plugin.is_valid();
+			return !context.selection.tracks.empty() || !context.selection.clips.empty() || !context.selection.steps.empty() || !context.selection.notes.empty() || context.selection.plugin.is_valid();
+		case command::MOVE_NOTES_UP:
+		case command::MOVE_NOTES_DOWN:
+		case command::MOVE_NOTES_OCTAVE_UP:
+		case command::MOVE_NOTES_OCTAVE_DOWN:
+		case command::TOGGLE_SLIDES:
+		case command::MOVE_NOTES_LEFT:
+		case command::MOVE_NOTES_RIGHT:
+			return !context.selection.notes.empty();
 		case command::TRACK_SETTINGS:
 			return !context.selection.tracks.empty() && context.project.has_input(context.selection.tracks.front()) && !context.recorder.is_recording();
 		case command::ARM_TRACKS:
@@ -87,6 +98,12 @@ void describe_state(juce::CommandID id, const AppContext& context, const MainVie
 
 	if (id == command::TOGGLE_DRUM_RACK)
 		info.setTicked(view.is_drum_rack_visible());
+
+	if (id == command::QUANTIZE && !view.piano_roll.clip().is_valid())
+		info.setActive(false);
+
+	if (id == command::TOGGLE_PIANO_ROLL)
+		info.setTicked(view.is_piano_roll_visible());
 
 	if (id == command::TOGGLE_BUSES)
 		info.setTicked(context.project.shows_buses);

@@ -1,5 +1,7 @@
 #include "core/project/model.h"
 
+#include "engine/plugins/builtin/builtin_plugins.h"
+
 #include <algorithm>
 
 namespace
@@ -11,6 +13,24 @@ namespace
 	{
 		return std::ranges::any_of(clips, [id](const auto& clip) { return clip.id == id; });
 	}
+}
+
+const Note* MidiClip::find_note(NoteId note) const
+{
+	const auto found = std::ranges::find(notes, note, &Note::id);
+	return found == notes.end() ? nullptr : &*found;
+}
+
+void MidiClip::number_notes()
+{
+	auto last = NoteId{};
+
+	for (const auto& note : notes)
+		last = std::max(last, note.id);
+
+	for (auto& note : notes)
+		if (!note.id.is_valid())
+			note.id = NoteId{++last.value};
 }
 
 Track master_track()
@@ -53,6 +73,11 @@ std::vector<const Plugin*> plugins_of(const Track& track)
 bool is_instrument(const Track& track, PluginId id)
 {
 	return track.instrument && track.instrument->id == id;
+}
+
+bool bends_by_wheel(const Track& track)
+{
+	return track.instrument && track.instrument->format != BUILTIN_FORMAT;
 }
 
 int channel_count(TrackChannels channels)

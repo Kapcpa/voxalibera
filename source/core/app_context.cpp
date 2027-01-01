@@ -110,8 +110,32 @@ void AppContext::audition(TrackId sound)
 		engine.mixer.auditions.push(sound.value);
 }
 
+void AppContext::press_key(TrackId track, int pitch, float velocity)
+{
+	if (engine.running.load())
+		engine.mixer.auditioned_keys.push({track.value, pitch, std::clamp(juce::roundToInt(velocity * MidiClip::MAX_VELOCITY), 1, MidiClip::MAX_VELOCITY)});
+}
+
+void AppContext::release_key(TrackId track, int pitch)
+{
+	engine.mixer.auditioned_keys.push({track.value, pitch, 0});
+}
+
+void AppContext::deselect()
+{
+	if (selection.notes.empty())
+		selection.deselect_clips();
+	else
+		selection.clear_notes();
+}
+
 void AppContext::delete_selection()
 {
+	if (!selection.notes.empty()) {
+		notes.remove_selected();
+		return;
+	}
+
 	if (!selection.steps.empty()) {
 		steps.remove_selected();
 		return;

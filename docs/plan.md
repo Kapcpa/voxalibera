@@ -4,7 +4,7 @@ Rough development plan. Each milestone ends with something usable, so the app is
 
 ## Where we are
 
-Milestones 1 to 4 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, exporting the mix to WAV, buses, groups and sends, automation, and our own reverb, delay, compressor, limiter and EQs. Next is milestone 5 (Beats).
+Milestones 1 to 5 are done: recording and playback of mono and stereo tracks, timeline, mixer, projects with autosave and crash recovery, VST3 and LV2 effect chains with latency compensation (on tracks and the master), audio import, clip editing (trim, split, fades, gain, copy and paste across tracks), grid and loop, take lanes with comping, reordering tracks, exporting the mix to WAV, buses, groups and sends, automation, and our own reverb, delay, compressor, limiter and EQs, and the drum rack. Of milestone 6 (MIDI), instrument tracks, MIDI input, clips, recording and the piano roll are done; takes come after the first release.
 
 ## Architecture to settle before milestone 1
 
@@ -138,6 +138,12 @@ Later: step probability, rolls, a length per sound, recording from pads, one bui
 CPU strategies, in order of need: freeze (render a track with its effects to a file in the background and play that instead, until it's unfrozen), spreading independent tracks across processor cores, anticipative processing (render tracks that aren't live ahead of time on worker threads, keeping only live tracks at low latency).
 
 Writing automation from faders and knobs (write, touch, latch), presets for effects (a plugin's state as a file, factory presets for our own).
+
+More built-in instruments, after Windows and the first release:
+
+- A bigger synth next to the simple one: two oscillators with unison, sub and noise, FM between them, a filter with its own envelope for each note, two LFOs, a few modulation slots, mono and glide. About 40-50 parameters in one window, not a rival to Surge.
+- Its presets, own and factory, kept the same way as the effects' ones.
+- A sampler: any file played across the keys.
 
 Clip launcher (session grid), CLAP, out-of-process plugin sandboxing, time-stretch (Rubber Band), stem separation (offline, open models), DAWproject import/export, scripting (Lua), tempo changes and time-signature changes, video.
 

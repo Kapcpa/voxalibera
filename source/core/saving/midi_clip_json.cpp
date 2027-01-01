@@ -15,6 +15,10 @@ namespace
 		object->setProperty("length", (juce::int64) note.length);
 		object->setProperty("pitch", note.pitch);
 		object->setProperty("velocity", note.velocity);
+
+		if (note.is_slide)
+			object->setProperty("slide", true);
+
 		return object.get();
 	}
 
@@ -25,6 +29,7 @@ namespace
 		note.length = std::max<std::int64_t>(1, read_samples(json, "length"));
 		note.pitch = (int) read(json, "pitch", -1);
 		note.velocity = std::clamp((float) read(json, "velocity", 1.0), 0.0f, 1.0f);
+		note.is_slide = (bool) read(json, "slide", false);
 		return note;
 	}
 }
@@ -46,5 +51,6 @@ MidiClip read_midi_clip(const juce::var& json)
 	MidiClip clip{ClipId{(int) read(json, "id", 0)}, read_samples(json, "start"), read_samples(json, "offset"), read_samples(json, "length"), read_list(json, "notes", read_note), std::clamp((int) read(json, "velocity-offset", 0), -MidiClip::MAX_VELOCITY, MidiClip::MAX_VELOCITY)};
 	std::erase_if(clip.notes, [](const Note& note) { return note.pitch < 0 || note.pitch > Note::MAX_PITCH; });
 	std::ranges::stable_sort(clip.notes, {}, &Note::position);
+	clip.number_notes();
 	return clip;
 }

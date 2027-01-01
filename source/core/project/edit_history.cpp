@@ -189,6 +189,7 @@ ClipId Edit::add_midi_clip(TrackId track_id, MidiClip clip)
 		return {};
 
 	clip.id = current_project().allocate_clip_id();
+	clip.number_notes();
 	const auto id = clip.id;
 
 	record({

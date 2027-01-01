@@ -27,6 +27,7 @@ using TrackId = Id<struct TrackTag>;
 using PluginId = Id<struct PluginTag>;
 using ClipId = Id<struct ClipTag>;
 using PatternId = Id<struct PatternTag>;
+using NoteId = Id<struct NoteTag>;
 
 struct Clip
 {
@@ -74,7 +75,10 @@ struct Note
 	int repeats = 1;
 	std::array<float, MAX_REPEATS> accents{};
 	std::int64_t offset = 0;
+	NoteId id = {};
+	bool is_slide = false;
 
+	std::int64_t end() const { return position + length; }
 	std::int64_t limited_offset(std::int64_t wanted) const { return std::clamp(wanted, std::max(-position, -length / 2), length / 2); }
 	float velocity_of(int repeat) const { return repeats == 1 ? velocity : std::clamp(velocity + accents[(size_t) repeat], 0.0f, 1.0f); }
 	bool operator==(const Note&) const = default;
@@ -130,6 +134,17 @@ struct MidiClip
 	int velocity_of(const Note& note) const { return std::clamp((int) std::lround(note.velocity * MAX_VELOCITY) + velocity_offset, 1, MAX_VELOCITY); }
 	bool plays(const Note& note) const { return note.position >= offset && note.position < offset + length; }
 	std::int64_t end_of(const Note& note) const { return std::min(note.position + note.length, offset + length); }
+	std::int64_t song_tick(const Note& note) const { return start + note.position - offset; }
+	const Note* find_note(NoteId note) const;
+	void number_notes();
+};
+
+struct ClipNoteId
+{
+	ClipId clip;
+	NoteId note;
+
+	bool operator==(const ClipNoteId&) const = default;
 };
 
 struct TrackColour
@@ -241,6 +256,8 @@ struct Track
 {
 	static constexpr float MIN_VOLUME_DB = -60.0f;
 	static constexpr float MAX_VOLUME_DB = 6.0f;
+	static constexpr int DEFAULT_BEND_RANGE = 2;
+	static constexpr int MAX_BEND_RANGE = 48;
 
 	TrackId id;
 	TrackKind kind = TrackKind::audio;
@@ -270,12 +287,14 @@ struct Track
 	std::vector<Pattern> patterns;
 	std::vector<PatternClip> pattern_clips;
 	std::vector<MidiClip> midi_clips;
+	int bend_range = DEFAULT_BEND_RANGE;
 };
 
 Track master_track();
 std::vector<Plugin*> plugins_of(Track& track);
 std::vector<const Plugin*> plugins_of(const Track& track);
 bool is_instrument(const Track& track, PluginId id);
+bool bends_by_wheel(const Track& track);
 int channel_count(TrackChannels channels);
 juce::String describe_channels(TrackChannels channels);
 juce::String describe_input(const TrackInput& input, TrackChannels channels);

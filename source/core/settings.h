@@ -12,6 +12,8 @@ struct Settings
 {
 	static constexpr int DEFAULT_JACK_BUFFER_SIZE = 128;
 
+	static constexpr int DEFAULT_PIANO_ROLL_HEIGHT = 320;
+
 	static Settings load();
 	static juce::File file();
 	void save() const;
@@ -29,4 +31,5 @@ struct Settings
 	std::map<juce::String, HardwareControlValues> hardware_controls;
 	juce::StringArray plugin_folders;
 	juce::StringArray disabled_midi_inputs;
+	int piano_roll_height = DEFAULT_PIANO_ROLL_HEIGHT;
 };

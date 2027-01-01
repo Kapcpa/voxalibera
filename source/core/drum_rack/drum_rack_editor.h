@@ -1,6 +1,5 @@
 #pragma once
 
-#include "core/drum_rack/kit_panning.h"
 #include "core/editing/track_editor.h"
 
 class DrumRackEditor

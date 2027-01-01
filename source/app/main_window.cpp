@@ -15,6 +15,7 @@ namespace
 		return grid;
 	}
 
+	constexpr int OCTAVE = 12;
 	constexpr int FRAMES_PER_SECOND = 30;
 	constexpr int MIN_WIDTH = 1000;
 	constexpr int MIN_HEIGHT = 700;
@@ -50,18 +51,22 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::CLEAN_UP_PROJECT, [this] { project_dialogs.clean_up(); }},
 		{command::IMPORT_FILE, [this] { import_file(); }},
 		{command::EXPORT_MIX, [this] { show_export_dialog(); }},
-		{command::COPY, [this] { this->context.clipboard.copy(this->context.selection, this->context.project, this->context.engine.sample_rate.load()); }},
-		{command::PASTE, [this] {
-			 this->context.clips.paste_clips(this->context.clipboard, this->context.engine.transport.position(), this->context.engine.sample_rate.load());
-		 }},
-		{command::DUPLICATE, [this] { this->context.clips.duplicate_selected(this->context.engine.sample_rate.load()); }},
-		{command::CUT, [this] {
-			 this->context.clipboard.copy(this->context.selection, this->context.project, this->context.engine.sample_rate.load());
-			 this->context.clips.remove_selected();
-		 }},
+		{command::COPY, [this] { copy_selection(); }},
+		{command::PASTE, [this] { paste(); }},
+		{command::DUPLICATE, [this] { duplicate_selection(); }},
+		{command::CUT, [this] { cut_selection(); }},
 		{command::TOGGLE_MIXER, [this] { toggle_mixer(); }},
 		{command::TOGGLE_PLUGIN_CHAIN, [this] { toggle_plugin_chain(); }},
 		{command::TOGGLE_DRUM_RACK, [this] { set_drum_rack_visible(!main_view.is_drum_rack_visible()); }},
+		{command::TOGGLE_PIANO_ROLL, [this] { set_piano_roll_visible(!main_view.is_piano_roll_visible()); }},
+		{command::MOVE_NOTES_UP, [this] { main_view.piano_roll.nudge_selected(0, 1); }},
+		{command::MOVE_NOTES_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -1); }},
+		{command::MOVE_NOTES_OCTAVE_UP, [this] { main_view.piano_roll.nudge_selected(0, OCTAVE); }},
+		{command::MOVE_NOTES_OCTAVE_DOWN, [this] { main_view.piano_roll.nudge_selected(0, -OCTAVE); }},
+		{command::TOGGLE_SLIDES, [this] { this->context.notes.toggle_slides(); }},
+		{command::QUANTIZE, [this] { main_view.piano_roll.quantize(); }},
+		{command::MOVE_NOTES_LEFT, [this] { main_view.piano_roll.nudge_selected(-1, 0); }},
+		{command::MOVE_NOTES_RIGHT, [this] { main_view.piano_roll.nudge_selected(1, 0); }},
 		{command::TOGGLE_BUSES, [this] { this->context.toggle_buses(); }},
 		{command::PLAY_STOP, [this] { this->context.toggle_playback(); }},
 		{command::RETURN_TO_START, [this] {
@@ -106,7 +111,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 		{command::INTERFACE_SETTINGS, [this] { show_settings(SettingsView::INTERFACE_PAGE); }},
 		{command::MIDI_SETTINGS, [this] { show_settings(SettingsView::MIDI_PAGE); }},
 		{command::PLUGIN_SETTINGS, [this] { show_settings(SettingsView::PLUGIN_PAGE); }},
-		{command::DESELECT, [this] { this->context.selection.deselect_clips(); }},
+		{command::DESELECT, [this] { this->context.deselect(); }},
 		{command::KEYBOARD_SHORTCUTS, [this] { show_shortcuts(); }},
 		{command::ABOUT, [this] { show_about(); }},
 	};
@@ -137,6 +142,7 @@ MainWindow::MainWindow(const juce::String& name, AppContext& context) : Document
 	plugin_browser.on_finished = [this] { close_overlay(); };
 	main_view.plugin_chain.on_browse = [this](TrackId track, size_t position) { show_plugin_browser(track, position); };
 	main_view.plugin_chain.on_browse_instruments = [this](TrackId track) { show_instrument_browser(track); };
+	main_view.track_area.open_notes_with([this] { set_piano_roll_visible(true); });
 	main_view.track_area.on_add_track = [this] { show_new_track_dialog(); };
 	main_view.track_area.on_edit_track = [this](TrackId track) {
 		if (this->context.project.has_input(track) && is_allowed_now(command::TRACK_SETTINGS) && !this->context.recorder.is_recording())
@@ -334,6 +340,55 @@ void MainWindow::set_drum_rack_visible(bool visible)
 
 	main_view.set_drum_rack_visible(visible);
 	command_manager.commandStatusChanged();
+}
+
+void MainWindow::set_piano_roll_visible(bool visible)
+{
+	if (visible && (context.selection.plugin.is_valid() || context.selection.gap))
+		context.selection.clear_chain();
+
+	if (!visible)
+		context.selection.clear_notes();
+
+	main_view.set_piano_roll_visible(visible);
+	command_manager.commandStatusChanged();
+}
+
+void MainWindow::copy_selection()
+{
+	if (context.selection.notes.empty())
+		context.clipboard.copy(context.selection, context.project, context.engine.sample_rate.load());
+	else
+		context.clipboard.copy_notes(context.selection, context.project);
+}
+
+void MainWindow::cut_selection()
+{
+	copy_selection();
+
+	if (context.selection.notes.empty())
+		context.clips.remove_selected();
+	else
+		context.notes.remove_selected();
+}
+
+void MainWindow::paste()
+{
+	const auto position = context.engine.transport.position();
+	const auto rate = context.engine.sample_rate.load();
+
+	if (context.clipboard.notes.empty())
+		context.clips.paste_clips(context.clipboard, position, rate);
+	else
+		context.notes.paste(context.clipboard, main_view.piano_roll.clip(), samples_to_ticks(position, context.project.tempo, rate));
+}
+
+void MainWindow::duplicate_selection()
+{
+	if (context.selection.notes.empty())
+		context.clips.duplicate_selected(context.engine.sample_rate.load());
+	else
+		main_view.piano_roll.duplicate_selected();
 }
 
 void MainWindow::show_plugins_of(TrackId track)

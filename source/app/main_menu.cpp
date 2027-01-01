@@ -63,11 +63,11 @@ namespace
 
 	const std::vector<Menu> MENUS{
 		{"File", {command::NEW_PROJECT, command::OPEN_PROJECT, RECENT_MENU, SEPARATOR, command::SAVE_PROJECT, command::SAVE_PROJECT_AS, SEPARATOR, command::IMPORT_FILE, command::EXPORT_MIX, SEPARATOR, command::CLEAN_UP_PROJECT, SEPARATOR, command::QUIT}},
-		{"Edit", {command::UNDO, command::REDO, SEPARATOR, command::CUT, command::COPY, command::PASTE, command::DUPLICATE, command::DELETE_SELECTION, SEPARATOR, command::SPLIT, command::DESELECT, SEPARATOR, GRID_MENU}},
+		{"Edit", {command::UNDO, command::REDO, SEPARATOR, command::CUT, command::COPY, command::PASTE, command::DUPLICATE, command::DELETE_SELECTION, SEPARATOR, command::SPLIT, command::QUANTIZE, command::TOGGLE_SLIDES, command::DESELECT, SEPARATOR, GRID_MENU}},
 		{"Track", {command::NEW_TRACK, SEPARATOR, command::ARM_TRACKS, command::EXPAND_TRACKS, SEPARATOR, command::MOVE_TRACKS_UP, command::MOVE_TRACKS_DOWN, SEPARATOR, command::TRACK_SETTINGS}},
 		{"Mix", {command::MUTE_TRACKS, command::SOLO_TRACKS, command::BYPASS_TRACK_PLUGINS, SEPARATOR, command::GROUP_INTO_BUS, command::SEND_TO_NEW_BUS, command::NEW_BUS}},
 		{"Transport", {command::PLAY_STOP, command::RECORD, command::RETURN_TO_START, SEPARATOR, command::TOGGLE_LOOP, command::TOGGLE_METRONOME, command::TOGGLE_COUNT_IN}},
-		{"View", {command::TOGGLE_MIXER, command::TOGGLE_PLUGIN_CHAIN, command::TOGGLE_DRUM_RACK, command::TOGGLE_BUSES}},
+		{"View", {command::TOGGLE_MIXER, command::TOGGLE_PLUGIN_CHAIN, command::TOGGLE_DRUM_RACK, command::TOGGLE_PIANO_ROLL, command::TOGGLE_BUSES}},
 		{"Settings", {command::AUDIO_SETTINGS, command::INTERFACE_SETTINGS, command::MIDI_SETTINGS, command::PLUGIN_SETTINGS}},
 		{"Help", {command::KEYBOARD_SHORTCUTS, SEPARATOR, command::ABOUT}},
 	};

@@ -1,5 +1,6 @@
 #include "core/drum_rack/drum_rack_editor.h"
 
+#include "core/drum_rack/kit_panning.h"
 #include "core/media/sample_pool.h"
 
 #include <algorithm>

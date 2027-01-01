@@ -26,6 +26,7 @@ public:
 	void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 	double playhead_beat() const;
+	void open_notes_with(std::function<void()> open) { mouse.on_open_notes = std::move(open); }
 
 private:
 	ImportPlace import_place_at(int x, int y) const;
