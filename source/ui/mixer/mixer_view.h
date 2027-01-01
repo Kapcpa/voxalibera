@@ -20,7 +20,6 @@ public:
 	void resized() override;
 
 	std::function<void(TrackId)> on_show_plugins;
-	std::function<void(TrackId)> on_show_automation;
 
 private:
 	void connect(MixerStrip& strip);

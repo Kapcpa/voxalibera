@@ -26,10 +26,8 @@ public:
 	void mouseDown(const juce::MouseEvent& event) override;
 
 	std::function<void(TrackId)> on_show_plugins;
-	std::function<void(TrackId)> on_show_automation;
 
 private:
-	void show_menu();
 	bool is_sound() const { return context.project.find_rack_of(id) != nullptr; }
 	void follow_automation();
 	void show_pan(float position);
