@@ -3,7 +3,6 @@
 #include "ui/piano_roll/key_audition.h"
 #include "ui/piano_roll/note_layout.h"
 
-#include <functional>
 #include <optional>
 #include <vector>
 
@@ -17,9 +16,6 @@ public:
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
 	void mouseMove(const juce::MouseEvent& event) override;
-	void mouseExit(const juce::MouseEvent& event) override;
-
-	std::function<void(std::optional<int>)> on_hover;
 
 private:
 	enum class Zone
@@ -57,7 +53,7 @@ private:
 	void drag_body(const juce::MouseEvent& event);
 	void drag_edge(const juce::MouseEvent& event);
 	void play(int pitch, float velocity);
-	void hover(juce::Point<float> position);
+	void show_cursor(juce::Point<float> position);
 
 	AppContext& context;
 	const NoteLayout& layout;

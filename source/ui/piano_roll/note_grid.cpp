@@ -267,28 +267,19 @@ void NoteGrid::mouseUp(const juce::MouseEvent& event)
 
 	gesture.reset();
 	band.reset();
-	hover(event.position);
+	show_cursor(event.position);
 	repaint();
 }
 
 void NoteGrid::mouseMove(const juce::MouseEvent& event)
 {
-	hover(event.position);
+	show_cursor(event.position);
 }
 
-void NoteGrid::mouseExit(const juce::MouseEvent&)
-{
-	if (on_hover)
-		on_hover(std::nullopt);
-}
-
-void NoteGrid::hover(juce::Point<float> position)
+void NoteGrid::show_cursor(juce::Point<float> position)
 {
 	const auto* clip = layout.clip();
 	const auto* note = layout.note_at(position);
 	const auto on_edge = clip != nullptr && note != nullptr && zone_at(position, *clip, *note) != Zone::body;
 	setMouseCursor(on_edge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-
-	if (on_hover)
-		on_hover(contains(position.toInt()) ? std::optional(layout.pitch_at(position.y)) : std::nullopt);
 }

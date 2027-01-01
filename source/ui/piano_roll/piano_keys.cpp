@@ -14,15 +14,6 @@ PianoKeys::PianoKeys(AppContext& context, const NoteLayout& layout) : layout(lay
 {
 }
 
-void PianoKeys::show_hovered(std::optional<int> pitch)
-{
-	if (hovered == pitch)
-		return;
-
-	hovered = pitch;
-	repaint();
-}
-
 void PianoKeys::paint(juce::Graphics& graphics)
 {
 	graphics.fillAll(theme::FADER_CAP);
@@ -65,10 +56,10 @@ void PianoKeys::paint_key(juce::Graphics& graphics, int pitch) const
 {
 	const auto area = area_of(pitch);
 	const auto is_black = is_black_key(pitch);
-	const auto is_marked = audition.pitch() == pitch || hovered == pitch;
+	const auto is_pressed = audition.pitch() == pitch;
 
-	graphics.setColour(is_marked ? theme::ACCENT : is_black ? theme::GROOVE
-															: theme::FADER_CAP);
+	graphics.setColour(is_pressed ? theme::ACCENT : is_black ? theme::GROOVE
+															 : theme::FADER_CAP);
 	graphics.fillRect(area);
 
 	if (!is_black) {
@@ -76,10 +67,10 @@ void PianoKeys::paint_key(juce::Graphics& graphics, int pitch) const
 		graphics.fillRect(area.withTop(area.getBottom() - 1.0f));
 	}
 
-	if (pitch % OCTAVE != 0 && !is_marked)
+	if (pitch % OCTAVE != 0 && !is_pressed)
 		return;
 
-	graphics.setColour(is_marked ? theme::ACCENT_TEXT : theme::WINDOW_BACKGROUND);
+	graphics.setColour(is_pressed ? theme::ACCENT_TEXT : theme::WINDOW_BACKGROUND);
 	graphics.drawText(pitch_name(pitch), is_black ? area : area.withTrimmedLeft(area.getWidth() * BLACK_KEY_SHARE), juce::Justification::centred, false);
 }
 

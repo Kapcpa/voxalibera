@@ -12,8 +12,6 @@ public:
 
 	PianoKeys(AppContext& context, const NoteLayout& layout);
 
-	void show_hovered(std::optional<int> pitch);
-
 	void paint(juce::Graphics& graphics) override;
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
@@ -26,5 +24,4 @@ private:
 
 	const NoteLayout& layout;
 	KeyAudition audition;
-	std::optional<int> hovered;
 };

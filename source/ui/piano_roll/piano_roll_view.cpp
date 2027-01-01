@@ -21,7 +21,6 @@ PianoRollView::PianoRollView(AppContext& context) : context(context), layout(con
 {
 	new_clip_button.setWantsKeyboardFocus(false);
 	new_clip_button.onClick = [this] { this->context.notes.add_clip(find_track(), playhead_tick()); };
-	grid.on_hover = [this](std::optional<int> pitch) { keys.show_hovered(pitch); };
 	velocity_label.setText("Velocity", juce::dontSendNotification);
 	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
 	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
