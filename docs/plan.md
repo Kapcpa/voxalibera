@@ -139,6 +139,12 @@ CPU strategies, in order of need: freeze (render a track with its effects to a f
 
 Writing automation from faders and knobs (write, touch, latch), presets for effects (a plugin's state as a file, factory presets for our own).
 
+More built-in instruments, after Windows and the first release:
+
+- A bigger synth next to the simple one: two oscillators with unison, sub and noise, FM between them, a filter with its own envelope for each note, two LFOs, a few modulation slots, mono and glide. About 40-50 parameters in one window, not a rival to Surge.
+- Its presets, own and factory, kept the same way as the effects' ones.
+- A sampler: any file played across the keys.
+
 Clip launcher (session grid), CLAP, out-of-process plugin sandboxing, time-stretch (Rubber Band), stem separation (offline, open models), DAWproject import/export, scripting (Lua), tempo changes and time-signature changes, video.
 
 ## Good first contributions
