@@ -13,6 +13,24 @@ namespace
 	}
 }
 
+const Note* MidiClip::find_note(NoteId note) const
+{
+	const auto found = std::ranges::find(notes, note, &Note::id);
+	return found == notes.end() ? nullptr : &*found;
+}
+
+void MidiClip::number_notes()
+{
+	auto last = NoteId{};
+
+	for (const auto& note : notes)
+		last = std::max(last, note.id);
+
+	for (auto& note : notes)
+		if (!note.id.is_valid())
+			note.id = NoteId{++last.value};
+}
+
 Track master_track()
 {
 	Track master;

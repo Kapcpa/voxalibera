@@ -142,7 +142,7 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - The audio thread only copies input samples into each writer's lock-free buffer and collects waveform peaks into a `LockFreeQueue`; the disk thread writes the files and refreshes the WAV header every couple of seconds, so a crash leaves a valid file.
 - Count-in (`project.count_in`, only when starting from a stop): `transport.record(count_in_samples)` moves the playhead one bar back and keeps `record_from` at the start point. Blocks before it are pre-roll: clips play, the metronome clicks even when it's off, and `RecordingSession::write` skips everything before `record_from`, to the sample.
 - On stop, `Recorder` waits until the engine has really stopped recording, then adds all takes as clips in one "Record" edit, shifted by the device's reported latency (`source_offset`).
-- Recording in a loop writes one continuous file. The clip shows the last full pass (`last_full_pass`) and the earlier passes stay in the file for take lanes. While recording, the live take shows the pass in progress (`current_pass`).
+- Recording in a loop writes one continuous file. Each pass becomes a take on its own lane. While recording, the live take shows the pass in progress (`current_pass`).
 - MIDI: the same session copies the events of each armed instrument track into a queue, stamped with the samples recorded so far, count-in included (negative). `MidiTake` turns them into notes on the message thread, for the live clip and for the final one. Only notes are kept, no pedal, bend or controllers yet, and nothing is on disk until the recording stops.
 - Recorded notes are shifted by the output latency plus one block, since a live key plays one block late. A note up to 1/32 before the start lands on it. Passes of a loop go into one clip until there are MIDI take lanes.
 - Takes go to the project's folder; before the first save that's a temporary folder under `~/.local/share/voxalibera/unsaved/`. Files are never deleted silently (see `docs/projects.md`).
@@ -232,6 +232,17 @@ The UI writes those atomics and saves `Settings`; the engine never sees `Setting
 - Pattern clips work like audio clips and show notes instead of a waveform: no gestures of their own, an edge only trims, `Ctrl+D` repeats. They have no gain or fades and stay on their rack.
 - Pan Kit sets the pan of every sound once, as a starting point to change in the mixer, in one undo step. It goes by the sound's name, then its file's name; the sample itself only orders the toms their names don't (high, low, floor), by pitch, since a floor tom can be the brightest, and places sounds it doesn't recognise (low in the center, higher ones wider, on alternating sides).
 - Dropped files become sounds; one file dropped on a sound's name replaces its sample. Dropping on the rack's row in the tracks area works too. Files are copied into the project like any import.
+
+### Piano roll panel
+
+- In the same place as the chain and the drum rack: View > Piano Roll, `P`, or a double click on a MIDI clip. Its top edge can be dragged; the height is kept in settings.
+- It shows one clip: the selected one, otherwise the last one shown, or one of the instrument track just selected. Notes outside the clip's edges are greyed out. New Clip adds up to 4 bars at the playhead's bar, after the clip already there and up to the next one.
+- It has its own `TimelineViewport`, so ruler, grid, snapping, wheel and following the playhead are the timeline's code. The grid itself is the project's. It follows the playhead only inside the shown clip.
+- Gestures are the ones used elsewhere: a click on an empty place adds a note and dragging sets its length, a second click on a note removes it (automation), body moves and edges resize (clips), Shift+click toggles. Shift+drag on an empty place selects with a frame, arrows move notes by a semitone or a grid step.
+- A note moves sideways only after 8 pixels, so transposing a recorded note doesn't pull it to the grid.
+- Notes have a `NoteId`, unique in their clip and not saved. `selection.notes` keeps the clip selected, and while it isn't empty Delete, copy, cut, duplicate and Esc work on notes. The clipboard holds clips or notes, never both.
+- `NoteEditor` holds the selected notes from `begin_gesture` and every change is counted from them, so a drag past a limit and back loses nothing.
+- Keys and clicked notes sound through `context.press_key` / `release_key`, which reach the track's chain also when it isn't armed (`MixRenderer::auditioned_keys`). Notes are silent while the song plays, keys aren't.
 
 ### Devices
 

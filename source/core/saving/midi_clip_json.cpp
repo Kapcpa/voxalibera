@@ -46,5 +46,6 @@ MidiClip read_midi_clip(const juce::var& json)
 	MidiClip clip{ClipId{(int) read(json, "id", 0)}, read_samples(json, "start"), read_samples(json, "offset"), read_samples(json, "length"), read_list(json, "notes", read_note), std::clamp((int) read(json, "velocity-offset", 0), -MidiClip::MAX_VELOCITY, MidiClip::MAX_VELOCITY)};
 	std::erase_if(clip.notes, [](const Note& note) { return note.pitch < 0 || note.pitch > Note::MAX_PITCH; });
 	std::ranges::stable_sort(clip.notes, {}, &Note::position);
+	clip.number_notes();
 	return clip;
 }

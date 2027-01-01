@@ -10,6 +10,10 @@ namespace
 {
 	constexpr float CLIP_MARGIN = 3.0f;
 	constexpr double MIN_GRID_LINE_SPACING = 6.0;
+	constexpr double WHEEL_SCROLL_PIXELS = 240.0;
+	constexpr double WHEEL_ZOOM_SPEED = 2.0;
+	constexpr double FOLLOW_RIGHT_EDGE = 0.9;
+	constexpr double FOLLOW_LEFT_MARGIN = 0.1;
 }
 
 int track_height(const Track& track)
@@ -63,6 +67,35 @@ void TimelineViewport::zoom_around(double x, double factor)
 void TimelineViewport::scroll_beats(double beats)
 {
 	first_beat = std::max(0.0, first_beat + beats);
+	++revision;
+}
+
+void TimelineViewport::follow_wheel(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel, double left)
+{
+	if (event.mods.isCommandDown()) {
+		zoom_around(event.position.x - left, std::exp(wheel.deltaY * WHEEL_ZOOM_SPEED));
+		return;
+	}
+
+	const auto sideways = std::abs(wheel.deltaX) > std::abs(wheel.deltaY);
+
+	if (event.mods.isShiftDown() || sideways) {
+		scroll_beats(-(sideways ? wheel.deltaX : wheel.deltaY) * WHEEL_SCROLL_PIXELS / pixels_per_beat);
+		return;
+	}
+
+	scroll_y -= (int) (wheel.deltaY * WHEEL_SCROLL_PIXELS);
+	++revision;
+}
+
+void TimelineViewport::follow_playhead(double beat, int width, bool playing)
+{
+	const auto x = beat_to_x(beat);
+
+	if (x >= 0.0 && x <= (playing ? width * FOLLOW_RIGHT_EDGE : (double) width))
+		return;
+
+	first_beat = std::max(0.0, beat - width * FOLLOW_LEFT_MARGIN / pixels_per_beat);
 	++revision;
 }
 

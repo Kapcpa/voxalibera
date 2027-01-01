@@ -26,6 +26,7 @@ Application state. `project/` is the song document, `saving/` its file format, `
 - `editing/route_editor` - `RouteEditor`: buses, outputs and sends.
 - `editing/chain_editor` - `ChainEditor`: add, move, remove and bypass effects, choose a track's instrument.
 - `editing/clip_editor` - `ClipEditor`: move the selection in time and across tracks, split, paste, duplicate, delete, gain, fades and trims, for audio and MIDI clips, comp takes, keep the comp.
+- `editing/note_editor` - `NoteEditor`: add a MIDI clip, draw, move, resize, duplicate, paste and delete its notes, change their velocity.
 - `automation/automation_editor` - `AutomationEditor`: adding, moving, bending and deleting automation points, and which lanes a track shows.
 - `selection` - which tracks and clips are selected, or the master (for its effect chain); outside undo.
 - `settings` - `settings.json`: device, test monitor, hardware controls, extra plugin folders, MIDI inputs turned off.
@@ -160,6 +161,11 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `drum_rack/knob` - a knob with its name, for both kinds of controls.
 - `drum_rack/sound_row` - one sound: name, mute, solo and its steps; a click plays it.
 - `drum_rack/sound_controls` - tune, decay and choke group of the selected sound; its volume and pan are on its mixer strip.
+- `piano_roll/piano_roll_view` - the panel: picks the clip to show, fits it, New Clip, puts the parts together.
+- `piano_roll/note_layout` - where notes and pitches are on screen, what is under the mouse, note colours.
+- `piano_roll/note_grid` - the notes and every gesture on them.
+- `piano_roll/piano_keys`, `piano_roll/velocity_lane` - the keyboard on the left and the velocities below.
+- `piano_roll/key_audition` - holds the one key that sounds while the mouse is down.
 - `mixer/mixer_view` - the master strip on the left, then one strip per track (a rack's sounds follow it unless folded) and per bus, scrolling sideways.
 - `mixer/fold_button` - the narrow bar right of a rack's strip that folds its sounds.
 - `mixer/mixer_strip` - pan, values, fader with meter, FX, mute, solo and a colour name plate; the master keeps the same sections so all faders line up, and has its own FX button; a dot marks automation.
@@ -170,6 +176,7 @@ Views. They read state every frame and call into `core/` on user input; they nev
 - `widgets/message_dialog` - a message with a row of buttons (Save changes, problems, About), shown in the overlay.
 - `theme` - all colours, and `ThemeLookAndFeel`, which applies them to every JUCE widget and draws our own faders and knobs.
 - `widgets/plugins_button` - the FX button of track headers and mixer strips: lit when the track has effects, orange when they are bypassed.
+- `widgets/panel_edge` - the edge that changes a panel's height.
 - `widgets/activity_dot` - a dot that lights up while MIDI arrives.
 - `widgets/chevron` - the arrow that expands and collapses things.
 - `widgets/meter_view` - draws a `LevelMeter`, horizontally with labels (settings) or vertically (mixer).

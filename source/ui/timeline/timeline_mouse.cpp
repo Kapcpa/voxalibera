@@ -96,6 +96,12 @@ void TimelineMouse::down(const juce::MouseEvent& event)
 	if (!context.selection.contains(clip->id))
 		context.selection.select_only(clip->id);
 
+	if (event.getNumberOfClicks() == 2 && context.project.find_midi_clip(clip->id) != nullptr && on_open_notes) {
+		context.selection.select_only(clip->id);
+		on_open_notes();
+		return;
+	}
+
 	const auto* model_clip = context.project.find_clip(clip->id);
 	const auto* midi_clip = context.project.find_midi_clip(clip->id);
 	current = ClipGesture{zone_at(event.getPosition(), *clip), clip->id, start_of(clip->id), layout.viewport.x_to_beat(event.x), layout.track_index_at(event.y), model_clip != nullptr ? model_clip->gain_db : 0.0f, midi_clip != nullptr ? midi_clip->velocity_offset : 0, {}};

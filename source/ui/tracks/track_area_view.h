@@ -15,7 +15,7 @@ public:
 
 	void update();
 	void toggle_selected_lanes();
-	void show_automation(TrackId id);
+	void open_notes_with(std::function<void()> open) { tracks.open_notes_with(std::move(open)); }
 	void paint(juce::Graphics& graphics) override;
 	void resized() override;
 	void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
@@ -26,6 +26,7 @@ public:
 
 private:
 	void show_changes();
+	void show_automation(TrackId id);
 	void follow_playhead();
 
 	AppContext& context;

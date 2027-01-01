@@ -61,6 +61,11 @@ private:
 	void toggle_plugin_chain();
 	void show_plugin_chain();
 	void set_drum_rack_visible(bool visible);
+	void set_piano_roll_visible(bool visible);
+	void copy_selection();
+	void cut_selection();
+	void paste();
+	void duplicate_selection();
 	void show_plugins_of(TrackId track);
 	void show_settings(int page);
 	void show_about();

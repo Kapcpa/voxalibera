@@ -68,6 +68,7 @@ void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* c
 		cut_drums(snapshot);
 
 	strike_auditions(snapshot);
+	take_auditioned_keys();
 
 	for (int offset = 0; offset < sample_count; offset += CHUNK_SAMPLES) {
 		const auto chunk = std::min(CHUNK_SAMPLES, sample_count - offset);
@@ -78,6 +79,7 @@ void MixRenderer::render(const EngineSnapshot& snapshot, Inputs inputs, float* c
 		render_chunk(snapshot, inputs, buffer_offset + offset, chunk, chunk_block);
 		write_outputs(outputs, output_count, buffer_offset + offset, chunk);
 		releases_keys = false;
+		taken_key_count = 0;
 		block.starts = false;
 	}
 }
@@ -97,6 +99,24 @@ void MixRenderer::strike_auditions(const EngineSnapshot& snapshot)
 		for (const auto& track : snapshot.tracks)
 			if (track.drum_voices != nullptr && track.sound == sound)
 				track.drum_voices->strike(track.audition);
+}
+
+void MixRenderer::take_auditioned_keys()
+{
+	while (taken_key_count < taken_keys.size() && auditioned_keys.pop(taken_keys[taken_key_count]))
+		++taken_key_count;
+}
+
+void MixRenderer::play_auditioned_keys(const TrackPlayback& track)
+{
+	for (const auto& key : std::span(taken_keys).first(taken_key_count)) {
+		if (track.instrument_track == 0 || key.track != track.instrument_track)
+			continue;
+
+		const auto message = key.velocity > 0 ? juce::MidiMessage::noteOn(1, key.pitch, (juce::uint8) key.velocity) : juce::MidiMessage::noteOff(1, key.pitch);
+		notes.addEvent(message, 0);
+		track.keys->auditioned.follow({message.getRawData(), (size_t) message.getRawDataSize()});
+	}
 }
 
 void MixRenderer::render_chunk(const EngineSnapshot& snapshot, Inputs inputs, int offset, int sample_count, Transport::Block block)
@@ -170,11 +190,16 @@ void MixRenderer::collect_notes(const TrackPlayback& track, Inputs inputs, int o
 	if (releases_keys || keys.source != track.midi_source || keys.chain != track.plugins.get())
 		keys.held.release_into(notes, 0);
 
+	if (releases_keys || keys.chain != track.plugins.get())
+		keys.auditioned.release_into(notes, 0);
+
 	keys.source = track.midi_source;
 	keys.chain = track.plugins.get();
 
 	if (block.playing)
 		play_notes(track, sample_count, block, source_position, before_loop_end);
+
+	play_auditioned_keys(track);
 
 	for (const auto& event : inputs.midi) {
 		const auto sample = event.sample - offset;

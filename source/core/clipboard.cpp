@@ -5,6 +5,18 @@
 #include <algorithm>
 #include <limits>
 
+std::vector<Note> selected_notes(const Selection& selection, const Project& project)
+{
+	std::vector<Note> notes;
+
+	for (const auto& selected : selection.notes)
+		if (const auto* clip = project.find_midi_clip(selected.clip))
+			if (const auto* note = clip->find_note(selected.note))
+				notes.push_back(*note);
+
+	return notes;
+}
+
 CopiedClips copies_of(const Selection& selection, const Project& project)
 {
 	CopiedClips copies;
@@ -71,9 +83,27 @@ void Clipboard::copy(const Selection& selection, const Project& project, double 
 		entry.clip.start -= start_tick;
 
 	copies = std::move(copied);
+	notes.clear();
+}
+
+void Clipboard::copy_notes(const Selection& selection, const Project& project)
+{
+	auto copied = selected_notes(selection, project);
+
+	if (copied.empty())
+		return;
+
+	const auto first = std::ranges::min(copied, {}, &Note::position).position;
+
+	for (auto& note : copied)
+		note.position -= first;
+
+	notes = std::move(copied);
+	copies = {};
 }
 
 void Clipboard::clear()
 {
 	copies = {};
+	notes.clear();
 }

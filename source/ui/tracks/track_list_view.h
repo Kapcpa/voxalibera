@@ -26,6 +26,7 @@ public:
 	void show_midi_activity();
 	void reveal(TrackId id);
 	void repaint_timeline() { timeline.repaint(); }
+	void open_notes_with(std::function<void()> open) { timeline.open_notes_with(std::move(open)); }
 	const TimelineView& timeline_view() const { return timeline; }
 
 	void paint(juce::Graphics& graphics) override;

@@ -110,6 +110,7 @@ Settings Settings::load()
 	settings.hardware_controls = read_hardware_controls(read(*root, "hardware-controls", {}));
 	settings.plugin_folders = read_names(read(*root, "plugin-folders", {}));
 	settings.disabled_midi_inputs = read_names(read(*root, "disabled-midi-inputs", {}));
+	settings.piano_roll_height = read(*root, "piano-roll-height", settings.piano_roll_height);
 
 	return settings;
 }
@@ -128,6 +129,7 @@ void Settings::save() const
 	root->setProperty("hardware-controls", write_hardware_controls(hardware_controls));
 	root->setProperty("plugin-folders", write_names(plugin_folders));
 	root->setProperty("disabled-midi-inputs", write_names(disabled_midi_inputs));
+	root->setProperty("piano-roll-height", piano_roll_height);
 
 	file().getParentDirectory().createDirectory();
 	file().replaceWithText(juce::JSON::toString(root.get()));

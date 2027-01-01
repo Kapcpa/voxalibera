@@ -31,6 +31,7 @@ namespace command
 	constexpr juce::CommandID TOGGLE_PLUGIN_CHAIN = 21;
 	constexpr juce::CommandID TOGGLE_BUSES = 22;
 	constexpr juce::CommandID TOGGLE_DRUM_RACK = 23;
+	constexpr juce::CommandID TOGGLE_PIANO_ROLL = 34;
 	constexpr juce::CommandID TOGGLE_LOOP = 24;
 	constexpr juce::CommandID PLAY_STOP = 25;
 	constexpr juce::CommandID RETURN_TO_START = 26;
@@ -50,6 +51,10 @@ namespace command
 	constexpr juce::CommandID GROUP_INTO_BUS = 70;
 	constexpr juce::CommandID SEND_TO_NEW_BUS = 71;
 	constexpr juce::CommandID EXPAND_TRACKS = 72;
+	constexpr juce::CommandID MOVE_NOTES_UP = 80;
+	constexpr juce::CommandID MOVE_NOTES_DOWN = 81;
+	constexpr juce::CommandID MOVE_NOTES_LEFT = 82;
+	constexpr juce::CommandID MOVE_NOTES_RIGHT = 83;
 	constexpr juce::CommandID AUDIO_SETTINGS = 30;
 	constexpr juce::CommandID INTERFACE_SETTINGS = 31;
 	constexpr juce::CommandID PLUGIN_SETTINGS = 32;

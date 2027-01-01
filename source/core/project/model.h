@@ -27,6 +27,7 @@ using TrackId = Id<struct TrackTag>;
 using PluginId = Id<struct PluginTag>;
 using ClipId = Id<struct ClipTag>;
 using PatternId = Id<struct PatternTag>;
+using NoteId = Id<struct NoteTag>;
 
 struct Clip
 {
@@ -74,7 +75,9 @@ struct Note
 	int repeats = 1;
 	std::array<float, MAX_REPEATS> accents{};
 	std::int64_t offset = 0;
+	NoteId id = {};
 
+	std::int64_t end() const { return position + length; }
 	std::int64_t limited_offset(std::int64_t wanted) const { return std::clamp(wanted, std::max(-position, -length / 2), length / 2); }
 	float velocity_of(int repeat) const { return repeats == 1 ? velocity : std::clamp(velocity + accents[(size_t) repeat], 0.0f, 1.0f); }
 	bool operator==(const Note&) const = default;
@@ -130,6 +133,17 @@ struct MidiClip
 	int velocity_of(const Note& note) const { return std::clamp((int) std::lround(note.velocity * MAX_VELOCITY) + velocity_offset, 1, MAX_VELOCITY); }
 	bool plays(const Note& note) const { return note.position >= offset && note.position < offset + length; }
 	std::int64_t end_of(const Note& note) const { return std::min(note.position + note.length, offset + length); }
+	std::int64_t song_tick(const Note& note) const { return start + note.position - offset; }
+	const Note* find_note(NoteId note) const;
+	void number_notes();
+};
+
+struct ClipNoteId
+{
+	ClipId clip;
+	NoteId note;
+
+	bool operator==(const ClipNoteId&) const = default;
 };
 
 struct TrackColour

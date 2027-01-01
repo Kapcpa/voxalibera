@@ -12,6 +12,7 @@
 #include "core/drum_rack/step_editor.h"
 #include "core/editing/chain_editor.h"
 #include "core/editing/clip_editor.h"
+#include "core/editing/note_editor.h"
 #include "core/editing/route_editor.h"
 #include "core/editing/track_editor.h"
 #include "core/log.h"
@@ -38,6 +39,9 @@ struct AppContext
 	void toggle_playback();
 	void toggle_recording();
 	void audition(TrackId sound);
+	void press_key(TrackId track, int pitch, float velocity);
+	void release_key(TrackId track, int pitch);
+	void deselect();
 	void delete_selection();
 	void remove_selected_plugin();
 	void return_to_start();
@@ -80,6 +84,7 @@ struct AppContext
 	PatternEditor patterns{project, edits, selection};
 	StepEditor steps{project, edits, selection};
 	ClipEditor clips{project, edits, selection};
+	NoteEditor notes{project, edits, selection};
 	AutomationEditor automation{project, edits};
 	PeakStore peaks;
 	PeakBuilder peak_builder;

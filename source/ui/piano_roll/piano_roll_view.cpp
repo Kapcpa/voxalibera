@@ -1,0 +1,219 @@
+#include "ui/piano_roll/piano_roll_view.h"
+
+#include "ui/theme.h"
+
+#include <algorithm>
+
+namespace
+{
+	constexpr int HEADER_HEIGHT = 32;
+	constexpr int HEADER_MARGIN = 4;
+	constexpr int NEW_CLIP_WIDTH = 96;
+	constexpr int MIDDLE_PITCH = 60;
+	constexpr double FIT_SHARE = 0.94;
+	constexpr double MIN_FIT_PIXELS_PER_BEAT = 16.0;
+	constexpr double MAX_FIT_PIXELS_PER_BEAT = 160.0;
+	constexpr float HINT_FONT_SIZE = 14.0f;
+	constexpr float LABEL_FONT_SIZE = 11.0f;
+}
+
+PianoRollView::PianoRollView(AppContext& context) : context(context), layout(context, viewport, shown_clip), ruler(context, viewport), keys(context, layout), grid(context, layout), velocities(context, layout)
+{
+	new_clip_button.setWantsKeyboardFocus(false);
+	new_clip_button.onClick = [this] { this->context.notes.add_clip(find_track(), playhead_tick()); };
+	grid.on_hover = [this](std::optional<int> pitch) { keys.show_hovered(pitch); };
+	velocity_label.setText("Velocity", juce::dontSendNotification);
+	velocity_label.setFont(juce::FontOptions(LABEL_FONT_SIZE));
+	velocity_label.setColour(juce::Label::textColourId, theme::DIM_TEXT);
+
+	for (auto* child : std::initializer_list<juce::Component*>{&title, &new_clip_button, &ruler, &keys, &grid, &velocities, &velocity_label})
+		addAndMakeVisible(child);
+}
+
+ClipId PianoRollView::find_clip() const
+{
+	const auto& project = context.project;
+
+	for (const auto id : context.selection.clips)
+		if (project.find_midi_clip(id) != nullptr)
+			return id;
+
+	const auto selected = context.selection.tracks.empty() ? TrackId{} : context.selection.tracks.front();
+
+	if (project.find_midi_clip(shown_clip) != nullptr && (selected == followed_track || !project.is_instrument_track(selected)))
+		return shown_clip;
+
+	if (!project.is_instrument_track(selected))
+		return {};
+
+	const auto& clips = project.find_track(selected)->midi_clips;
+	const auto tick = playhead_tick();
+	const auto under_playhead = std::ranges::find_if(clips, [tick](const MidiClip& clip) { return tick >= clip.start && tick < clip.end(); });
+
+	if (under_playhead != clips.end())
+		return under_playhead->id;
+
+	return clips.empty() ? ClipId{} : std::ranges::min_element(clips, {}, &MidiClip::start)->id;
+}
+
+TrackId PianoRollView::find_track() const
+{
+	if (const auto* track = layout.track())
+		return track->id;
+
+	const auto selected = std::ranges::find_if(context.selection.tracks, [this](TrackId id) { return context.project.is_instrument_track(id); });
+
+	if (selected != context.selection.tracks.end())
+		return *selected;
+
+	const auto first = std::ranges::find(context.project.tracks, TrackKind::instrument, &Track::kind);
+	return first == context.project.tracks.end() ? TrackId{} : first->id;
+}
+
+std::int64_t PianoRollView::playhead_tick() const
+{
+	return samples_to_ticks(context.engine.transport.position(), context.project.tempo, context.engine.sample_rate.load());
+}
+
+void PianoRollView::show_clip(ClipId id)
+{
+	followed_track = context.selection.tracks.empty() ? TrackId{} : context.selection.tracks.front();
+
+	if (id == shown_clip)
+		return;
+
+	shown_clip = id;
+	fits_clip = false;
+}
+
+void PianoRollView::fit_to_clip(const MidiClip& clip)
+{
+	const auto beats = (double) clip.length / TICKS_PER_BEAT;
+	viewport.pixels_per_beat = std::clamp(grid.getWidth() * FIT_SHARE / beats, MIN_FIT_PIXELS_PER_BEAT, MAX_FIT_PIXELS_PER_BEAT);
+	const auto margin = grid.getWidth() * (1.0 - FIT_SHARE) / 2.0 / viewport.pixels_per_beat;
+	viewport.first_beat = std::max(0.0, (double) clip.start / TICKS_PER_BEAT - margin);
+
+	auto middle = MIDDLE_PITCH;
+
+	if (!clip.notes.empty()) {
+		const auto [lowest, highest] = std::ranges::minmax(clip.notes, {}, &Note::pitch);
+		middle = (lowest.pitch + highest.pitch) / 2;
+	}
+
+	viewport.scroll_y = (Note::MAX_PITCH - middle) * NoteLayout::ROW_HEIGHT - grid.getHeight() / 2;
+	++viewport.revision;
+	fits_clip = true;
+}
+
+void PianoRollView::follow_playhead()
+{
+	const auto* clip = layout.clip();
+	const auto tick = playhead_tick();
+
+	if (clip != nullptr && context.engine.transport.is_playing() && tick >= clip->start && tick < clip->end())
+		viewport.follow_playhead((double) tick / TICKS_PER_BEAT, grid.getWidth(), true);
+}
+
+void PianoRollView::limit_scroll()
+{
+	viewport.scroll_y = std::clamp(viewport.scroll_y, 0, std::max(0, NoteLayout::ALL_ROWS_HEIGHT - grid.getHeight()));
+}
+
+void PianoRollView::update()
+{
+	if (!isVisible()) {
+		shown_project_revision = -1;
+		return;
+	}
+
+	if (context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision)
+		show_clip(find_clip());
+
+	if (const auto* clip = layout.clip(); clip != nullptr && !fits_clip && grid.getWidth() > 0)
+		fit_to_clip(*clip);
+
+	follow_playhead();
+	limit_scroll();
+
+	if (context.project.revision != shown_project_revision || context.selection.revision != shown_selection_revision || viewport.revision != shown_viewport_revision) {
+		shown_project_revision = context.project.revision;
+		shown_selection_revision = context.selection.revision;
+		shown_viewport_revision = viewport.revision;
+		refresh();
+	}
+
+	if (const auto position = context.engine.transport.position(); position != shown_position) {
+		shown_position = position;
+		grid.repaint();
+	}
+}
+
+void PianoRollView::refresh()
+{
+	const auto has_clip = layout.clip() != nullptr;
+	title.setText(describe_clip(), juce::dontSendNotification);
+	new_clip_button.setEnabled(find_track().is_valid());
+
+	for (auto* child : std::initializer_list<juce::Component*>{&ruler, &keys, &grid, &velocities, &velocity_label})
+		child->setVisible(has_clip);
+
+	repaint();
+}
+
+juce::String PianoRollView::describe_clip() const
+{
+	const auto* clip = layout.clip();
+	const auto* track = context.project.find_track(find_track());
+
+	if (track == nullptr)
+		return "Piano Roll";
+
+	if (clip == nullptr)
+		return track->name;
+
+	const auto bar = ticks_per_bar(context.project.tempo.signature);
+	const auto first = clip->start / bar + 1;
+	const auto last = (clip->end() - 1) / bar + 1;
+	return track->name + (first == last ? ", bar " + juce::String(first) : ", bars " + juce::String(first) + "-" + juce::String(last));
+}
+
+void PianoRollView::nudge_selected(int grid_steps, int semitones)
+{
+	context.notes.nudge_selected(grid_steps * layout.time.grid_step(), semitones);
+}
+
+void PianoRollView::duplicate_selected()
+{
+	context.notes.duplicate_selected(layout.time.grid_step());
+}
+
+void PianoRollView::paint(juce::Graphics& graphics)
+{
+	graphics.fillAll(theme::PANEL_BACKGROUND);
+
+	if (layout.clip() != nullptr)
+		return;
+
+	graphics.setColour(theme::DIM_TEXT);
+	graphics.setFont(juce::FontOptions(HINT_FONT_SIZE));
+	graphics.drawText(find_track().is_valid() ? "Select a MIDI clip or add a new one" : "Add an instrument track first", getLocalBounds().withTrimmedTop(HEADER_HEIGHT), juce::Justification::centred, false);
+}
+
+void PianoRollView::resized()
+{
+	auto area = getLocalBounds();
+	auto header = area.removeFromTop(HEADER_HEIGHT).reduced(HEADER_MARGIN);
+	new_clip_button.setBounds(header.removeFromRight(NEW_CLIP_WIDTH));
+	title.setBounds(header);
+	ruler.setBounds(area.removeFromTop(RulerView::HEIGHT).withTrimmedLeft(PianoKeys::WIDTH));
+	auto lane = area.removeFromBottom(VelocityLane::HEIGHT);
+	velocity_label.setBounds(lane.removeFromLeft(PianoKeys::WIDTH));
+	velocities.setBounds(lane);
+	keys.setBounds(area.removeFromLeft(PianoKeys::WIDTH));
+	grid.setBounds(area);
+}
+
+void PianoRollView::mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel)
+{
+	viewport.follow_wheel(event, wheel, PianoKeys::WIDTH);
+}

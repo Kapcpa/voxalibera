@@ -21,6 +21,8 @@ struct TimelineViewport
 	double x_to_beat(double x) const { return first_beat + x / pixels_per_beat; }
 	void zoom_around(double x, double factor);
 	void scroll_beats(double beats);
+	void follow_wheel(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel, double left);
+	void follow_playhead(double beat, int width, bool playing);
 
 	double pixels_per_beat = 24.0;
 	double first_beat = 0.0;

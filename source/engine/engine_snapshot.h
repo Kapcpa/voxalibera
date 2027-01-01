@@ -48,6 +48,7 @@ struct RoutePlayback
 struct TrackKeys
 {
 	HeldKeys held;
+	HeldKeys auditioned;
 	PlayedNotes played;
 	int source = NO_MIDI_SOURCE;
 	const PluginChain* chain = nullptr;
@@ -69,6 +70,7 @@ struct TrackPlayback
 	std::shared_ptr<DrumVoices> drum_voices;
 	DrumEvent audition;
 	int sound = 0;
+	int instrument_track = 0;
 	std::shared_ptr<PluginChain> plugins;
 	int latency_after = 0;
 	std::vector<RoutePlayback> routes{RoutePlayback{}};
