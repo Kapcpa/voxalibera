@@ -22,6 +22,7 @@ public:
 
 private:
 	ClipId find_clip() const;
+	ClipId playing_over(const MidiClip& silent) const;
 	TrackId find_track() const;
 	std::int64_t playhead_tick() const;
 	void set_up_slides();

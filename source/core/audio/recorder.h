@@ -65,6 +65,10 @@ private:
 	void finish();
 	void add_recorded_audio(Edit& edit, std::int64_t start);
 	void add_recorded_midi(Edit& edit);
+
+	template <typename AnyClip>
+	void show_take(Edit& edit, TrackId track, const AnyClip* added);
+
 	MidiTakeRange midi_range() const;
 	std::int64_t device_latency() const;
 	std::int64_t midi_latency() const;

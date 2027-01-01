@@ -241,6 +241,12 @@ void TimelineView::paint_midi_clips(juce::Graphics& graphics)
 
 	for (size_t index = 0; index < tracks.size(); ++index)
 		for (const auto& clip : tracks[index].midi_clips) {
+			if (shows_lanes(tracks[index]))
+				paint_take(graphics, tracks[index], clip, layout.lane_clip_area(index, clip.lane, clip.start, clip.length));
+
+			if (!clip.active)
+				continue;
+
 			const auto selected = context.selection.contains(clip.id);
 			const auto row = selected ? (size_t) ((int) index + moved_rows) : index;
 			const auto area = layout.note_clip_area(row, clip.start + (selected ? moved_ticks() : 0), clip.length);
@@ -274,15 +280,29 @@ void TimelineView::paint_take(juce::Graphics& graphics, const Track& track, cons
 	paint_clip(graphics, area, {media_display_name(clip.file), colour, context.peaks.find(clip.file), clip.source_offset, clip.length, layout.sample_rate(), channel_count(track.channels), false, false, clip.gain_db, clip.fade_in, clip.fade_out});
 }
 
+void TimelineView::paint_take(juce::Graphics& graphics, const Track& track, const MidiClip& clip, juce::Rectangle<float> area)
+{
+	if (area.getRight() < 0.0f || area.getX() > (float) getWidth())
+		return;
+
+	ClipAppearance shown;
+	shown.name = track.name;
+	shown.colour = clip.active ? juce::Colour(track.colour) : theme::INACTIVE_TAKE;
+	shown.length = clip.length;
+	shown.notes = clip_notes(clip);
+	shown.velocity_offset = clip.velocity_offset;
+	paint_clip(graphics, area, shown);
+}
+
 void TimelineView::paint_comp_gesture(juce::Graphics& graphics)
 {
 	const auto& gesture = mouse.comp_gesture();
 
-	if (!gesture || gesture->grab_sample == gesture->current_sample)
+	if (!gesture || gesture->grab == gesture->current)
 		return;
 
-	const auto first = std::min(gesture->grab_sample, gesture->current_sample);
-	const auto last = std::max(gesture->grab_sample, gesture->current_sample);
+	const auto first = std::min(gesture->grab, gesture->current);
+	const auto last = std::max(gesture->grab, gesture->current);
 
 	graphics.setColour(theme::DROP_TARGET);
 	graphics.fillRect(layout.lane_clip_area(gesture->track_index, gesture->lane, first, last - first));

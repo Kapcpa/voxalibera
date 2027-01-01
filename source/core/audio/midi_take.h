@@ -11,8 +11,6 @@ struct MidiTakeRange
 	std::int64_t recorded = 0;
 	std::int64_t latency = 0;
 	Transport::Loop loop{};
-
-	std::int64_t heard() const { return recorded - latency; }
 };
 
 class MidiTake
@@ -21,7 +19,7 @@ public:
 	static constexpr std::int64_t EARLY_TICKS = TICKS_PER_BEAT / 8;
 
 	void add(const RecordedMidiEvent& event);
-	MidiClip clip(const MidiTakeRange& range, const Tempo& tempo, double sample_rate) const;
+	std::vector<MidiClip> passes(const MidiTakeRange& range, const Tempo& tempo, double sample_rate) const;
 
 private:
 	static constexpr std::int64_t HELD = -1;

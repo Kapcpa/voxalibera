@@ -57,7 +57,10 @@ std::vector<NoteEvent> note_events(const std::vector<MidiClip>& clips, const Tem
 {
 	std::vector<NoteEvent> events;
 
-	for (const auto& clip : clips)
+	for (const auto& clip : clips) {
+		if (!clip.active)
+			continue;
+
 		for (const auto& note : clip.notes) {
 			if (note.is_slide || !clip.plays(note))
 				continue;
@@ -66,6 +69,7 @@ std::vector<NoteEvent> note_events(const std::vector<MidiClip>& clips, const Tem
 			const auto start = to_sample(note.position);
 			events.push_back({start, std::max(start + 1, to_sample(clip.end_of(note))), note.pitch, clip.velocity_of(note)});
 		}
+	}
 
 	std::ranges::stable_sort(events, {}, &NoteEvent::start);
 	return events;
@@ -77,6 +81,9 @@ NoteBends note_bends(const std::vector<MidiClip>& clips, const Tempo& tempo, dou
 	std::vector<std::int64_t> note_starts;
 
 	for (const auto& clip : clips) {
+		if (!clip.active)
+			continue;
+
 		for (const auto& slide : note_slides(clip))
 			bends.sorted.push_back({slide.note_pitch, sample_of(clip, slide.start, tempo, sample_rate), sample_of(clip, slide.end, tempo, sample_rate), slide.from, slide.to});
 

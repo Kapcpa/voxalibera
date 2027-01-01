@@ -44,13 +44,13 @@ MidiTakeRange Recorder::midi_range() const
 
 std::vector<LiveMidiClip> Recorder::live_midi_clips() const
 {
-	if (start_sample() == RecordingSession::NOT_STARTED || midi_range().heard() <= 0)
+	if (start_sample() == RecordingSession::NOT_STARTED || midi_range().recorded <= midi_range().latency)
 		return {};
 
 	std::vector<LiveMidiClip> clips;
 
 	for (const auto& [track, take] : live_midi)
-		clips.push_back({track, take.clip(midi_range(), project.tempo, engine.sample_rate.load())});
+		clips.push_back({track, take.passes(midi_range(), project.tempo, engine.sample_rate.load()).back()});
 
 	return clips;
 }
@@ -248,6 +248,13 @@ void Recorder::finish()
 	state = State::idle;
 }
 
+template <typename AnyClip>
+void Recorder::show_take(Edit& edit, TrackId track, const AnyClip* added)
+{
+	if (added != nullptr && added->lane > 0 && !project.find_track(track)->expanded)
+		edit.set(track, &Track::expanded, true);
+}
+
 void Recorder::add_recorded_midi(Edit& edit)
 {
 	const auto range = midi_range();
@@ -256,10 +263,17 @@ void Recorder::add_recorded_midi(Edit& edit)
 		if (const auto dropped = session->midi_takes[position]->dropped.load(); dropped > 0)
 			log_event("Recording dropped " + juce::String(dropped) + " MIDI events");
 
-		auto clip = live_midi[position].take.clip(range, project.tempo, engine.sample_rate.load());
+		if (range.recorded <= range.latency)
+			continue;
 
-		if (range.heard() > 0 && !clip.notes.empty())
-			edit.add_midi_clip(live_midi[position].track, std::move(clip));
+		auto passes = live_midi[position].take.passes(range, project.tempo, engine.sample_rate.load());
+		std::erase_if(passes, [](const MidiClip& pass) { return pass.notes.empty(); });
+
+		if (passes.size() == 1)
+			passes.front().active = true;
+
+		for (const auto& pass : passes)
+			show_take(edit, live_midi[position].track, project.find_midi_clip(add_take(edit, project, live_midi[position].track, pass)));
 	}
 }
 
@@ -295,10 +309,7 @@ void Recorder::add_recorded_audio(Edit& edit, std::int64_t start)
 			clip.length = convert_samples(pass.length, device_rate, timeline);
 			clip.source_length = convert_samples(written, device_rate, timeline);
 
-			const auto* added = project.find_clip(add_take(edit, project, track, clip));
-
-			if (added != nullptr && added->lane > 0 && !project.find_track(track)->expanded)
-				edit.set(track, &Track::expanded, true);
+			show_take(edit, track, project.find_clip(add_take(edit, project, track, clip)));
 		}
 	}
 }
